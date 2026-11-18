@@ -155,6 +155,11 @@ measure-extra: $(JAR) results/machine.txt ## Замеры для слайдов 
 	"$(JAVA)" -jar $(JAR) -foe true 'BranchBench.sumIfLarge$$' \
 		-jvmArgsAppend "-Xms1g -Xmx1g -XX:-UseSuperWord" -rf json -rff results/extra/BranchNoSuperWord.json; \
 	$(PROBE) | tee results/extra/stride-probe.txt; \
+	for variant in no-osr:-XX:-UseOnStackReplacement single-compiler:-XX:-TieredCompilation \
+			notify10:-XX:Tier3BackedgeNotifyFreqLog=10; do \
+		name=$${variant%%:*}; flag=$${variant#*:}; \
+		"$(JAVA)" $$flag -cp $(JAR) meetup.jit.ToggleLiveDemo 100000 12 | tee results/extra/demo-$$name.txt; \
+	done; \
 	for name in GcDefault BranchNoSuperWord; do \
 		sed -E 's#("jvm" : )"[^"]*"#\1"java"#' results/extra/$$name.json > results/extra/$$name.json.tmp; \
 		mv results/extra/$$name.json.tmp results/extra/$$name.json; \
