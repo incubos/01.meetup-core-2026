@@ -1394,15 +1394,16 @@ function slideLines() {
   ];
 }
 
-// Times of one pass in milliseconds from the output of StrideProbe: group title -> name of the loop -> time
+// Results from the output of StrideProbe: group title -> name of the loop -> time of a pass in milliseconds
+// and the time of a block or of a read in nanoseconds
 function probeGroups() {
   const groups = new Map();
   let group = null;
   for (const row of lines('extra/stride-probe.txt')) {
-    const match = row.match(/^ {2}(.+?)\s+([\d.,]+) ms\s+[\d.,]+ ns per block$/);
+    const match = row.match(/^ {2}(.+?)\s+([\d.,]+) ms\s+([\d.,]+) ns per (?:block|read)$/);
     if (match && group) {
       if (group.has(match[1])) throw new Error(`stride-probe: строка «${match[1]}» повторяется в группе`);
-      group.set(match[1], Number(match[2].replace(',', '.')));
+      group.set(match[1], { ms: Number(match[2].replace(',', '.')), ns: Number(match[3].replace(',', '.')) });
     } else if (row.trim() && !row.startsWith(' ') && !row.startsWith('Array of')) {
       group = new Map();
       groups.set(row, group);
@@ -1414,11 +1415,12 @@ function probeGroups() {
 // Claims of the README section about the step of 16 that rest on the output of StrideProbe
 function probeClaims() {
   const groups = probeGroups();
-  const time = (title, name) => {
+  const result = (title, name) => {
     const value = groups.get(title)?.get(name);
     if (value === undefined) throw new Error(`stride-probe: нет строки «${name}» в группе «${title}»`);
     return value;
   };
+  const time = (title, name) => result(title, name).ms;
   const nearlyEqual = (a, b) => a < b * 1.1 && b < a * 1.1;
 
   const bytes = name => time('step in bytes, one read per step', name);
@@ -1449,6 +1451,22 @@ function probeClaims() {
   const [forward, backward] = [direction('128 B'), direction('128 B, backward')];
   expect('probe', nearlyEqual(forward, backward), 'обход назад не меняет шаг 128 байт', forward, backward);
 
+  const extra = name => time('step of 128 bytes and one extra read every 64 iterations', name);
+  const alone = extra('128 B, no extra read');
+  const odd = ['64 B', '-64 B', '192 B', '320 B', '8256 B'].map(offset => extra(`128 B, extra read at ${offset}`));
+  const oddClaim = 'одно чтение нечётного 64-байтного блока раз в 64 итерации ускоряет шаг 128 байт';
+  expect('probe', odd.every(ms => ms < alone * 0.7), oddClaim, alone, ...odd);
+  const even = ['32 B', '128 B', '256 B', '8192 B'].map(offset => extra(`128 B, extra read at ${offset}`));
+  const evenClaim = 'чтение того же или чётного блока шаг 128 байт не ускоряет';
+  expect('probe', even.every(ms => ms > alone * 0.75 && ms < alone * 1.1), evenClaim, alone, ...even);
+
+  const chase = bytes => result('dependent reads, every read waits for the previous one', `step ${bytes} B`).ns;
+  const dense = [chase(64), chase(120)];
+  const sparse = [chase(128), chase(136), chase(192)];
+  expect('probe', dense[1] < dense[0] * 2, 'зависимое чтение при шаге 120 байт стоит как при шаге 64 байта', ...dense);
+  const costly = 'при шагах от 128 байт зависимое чтение более чем вчетверо дороже';
+  expect('probe', sparse.every(ns => ns > dense[0] * 4), costly, ...sparse);
+
   const size = (megabytes, name) => time(`array of ${megabytes} MB`, name);
   const small = [size(8, '128 B'), size(8, '64 B')];
   expect('probe', small[0] < small[1] * 0.6, 'на массиве 8 МБ шаг 128 байт вдвое быстрее шага 64 байта', ...small);
@@ -1469,6 +1487,12 @@ function extraClaims() {
   const part = (sorted - collected) / (sorted - inOrder);
   const claim = 'с G1 и молодым поколением по умолчанию возвращается лишь часть скорости';
   expect('slides', part > 0.1 && part < 0.8, claim, part);
+  const slow = path => slowWindows(demoRun(path).windows).length;
+  const controlClaim = 'в основном замере демо есть медленное окно после второго переключения';
+  expect('slides', slow('live/toggle.txt') > 0, controlClaim);
+  for (const variant of ['no-osr', 'single-compiler', 'notify10']) {
+    expect('slides', slow(`extra/demo-${variant}.txt`) === 0, `в варианте демо ${variant} медленного окна нет`);
+  }
   for (const sortedData of [false, true]) {
     const params = { size: 1000000, sorted: sortedData };
     const without = jmhIn('extra/BranchNoSuperWord.json', 'BranchBench', 'sumIfLarge', params);
