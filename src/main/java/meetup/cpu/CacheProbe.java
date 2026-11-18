@@ -7,6 +7,7 @@ import java.util.SplittableRandom;
  *
  * <p>The groups are the latency of a read by the size of the array, the line of the first level cache,
  * how long the fast mode lives after the last extra read, how far from the stream the extra read can be,
+ * which second read in every iteration speeds the stream up, whether the alignment of the stream matters,
  * an extra read from another array and the content of the array.
  *
  * <p>The time is the best of several passes. The cost of a block is the time of a pass divided by the number of
@@ -72,6 +73,12 @@ public final class CacheProbe {
                 small,
                 large);
         distance(
+                small,
+                large);
+        secondRead(
+                small,
+                large);
+        shiftedStream(
                 small,
                 large);
         otherArray(
@@ -183,6 +190,47 @@ public final class CacheProbe {
         }
     }
 
+    private static void secondRead(
+            long[] small,
+            long[] large) {
+        System.out.println("step of 128 bytes and a second read in every iteration at +offset");
+        report(
+                // The name in the report
+                "single read",
+                CacheProbe::single,
+                small,
+                large);
+        for (int bytes : new int[] {8, 16, 24, 32, 40, 48, 56, 64, 72, 80, 96, 120, 128, 136, 192, 256}) {
+            report(
+                    "second read at +" + bytes + " B",
+                    // The loop
+                    a -> pair(
+                            a,
+                            bytes / 8),
+                    small,
+                    large);
+        }
+    }
+
+    private static void shiftedStream(
+            long[] small,
+            long[] large) {
+        System.out.println("step of 128 bytes that starts at a shifted index, with a second read in every iteration");
+        for (int shift : new int[] {0, 32, 64, 96}) {
+            for (int bytes : new int[] {64, -64, 128}) {
+                report(
+                        "stream shifted by " + shift + " B, second read at " + (bytes > 0 ? "+" : "") + bytes + " B",
+                        // The loop
+                        a -> shifted(
+                                a,
+                                BLOCK_LONGS + shift / 8,
+                                bytes / 8),
+                        small,
+                        large);
+            }
+        }
+    }
+
     private static void otherArray(
             long[] small,
             long[] large) {
@@ -276,6 +324,45 @@ public final class CacheProbe {
         long s = 0;
         for (int i = 0; i < a.length; i += 16) {
             s += a[i];
+        }
+        return s;
+    }
+
+    /**
+     * Reads one long per 128-byte block.
+     */
+    private static long single(long[] a) {
+        long s = 0;
+        for (int i = 0; i < a.length - 2 * BLOCK_LONGS; i += BLOCK_LONGS) {
+            s += a[i];
+        }
+        return s;
+    }
+
+    /**
+     * Reads one long per 128-byte block and, in every iteration, one more long {@code delta} longs further.
+     */
+    private static long pair(
+            long[] a,
+            int delta) {
+        long s = 0;
+        for (int i = 0; i < a.length - 2 * BLOCK_LONGS; i += BLOCK_LONGS) {
+            s += a[i] + a[i + delta];
+        }
+        return s;
+    }
+
+    /**
+     * Reads one long per 128-byte block from the index {@code start} and, in every iteration, one more long
+     * {@code delta} longs further. The offset may be negative if the start leaves room for it.
+     */
+    private static long shifted(
+            long[] a,
+            int start,
+            int delta) {
+        long s = 0;
+        for (int i = start; i < a.length - 4 * BLOCK_LONGS; i += BLOCK_LONGS) {
+            s += a[i] + a[i + delta];
         }
         return s;
     }

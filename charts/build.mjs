@@ -1540,6 +1540,28 @@ function cacheClaims() {
   const farawayClaim = 'чтение на расстоянии от 512 КБ не ускоряет';
   expect('probe', faraway.every(ms => nearlyEqual(ms, never)), farawayClaim, never, ...faraway);
 
+  const secondTitle = 'step of 128 bytes and a second read in every iteration at +offset';
+  const secondAt = bytes => time(secondTitle, `second read at +${bytes} B`);
+  const single = time(secondTitle, 'single read');
+  const sameBlock = [8, 16, 24, 32, 40].map(secondAt);
+  const sameClaim = 'второе чтение в том же 64-байтном блоке замедляет шаг 128 байт';
+  expect('probe', sameBlock.every(ms => ms > single * 1.3), sameClaim, single, ...sameBlock);
+  const neighbours = [48, 56, 64, 72, 80, 96, 192].map(secondAt);
+  const neighbourClaim = 'второе чтение в соседнем блоке ускоряет шаг 128 байт';
+  expect('probe', neighbours.every(ms => ms < single * 0.85), neighbourClaim, single, ...neighbours);
+  const sameParity = [120, 128, 136, 256].map(secondAt);
+  const parityClaim = 'второе чтение в блоке той же чётности замедляет шаг 128 байт';
+  expect('probe', sameParity.every(ms => ms > single * 1.3), parityClaim, single, ...sameParity);
+
+  const shiftTitle = 'step of 128 bytes that starts at a shifted index, with a second read in every iteration';
+  for (const shift of [0, 32, 64, 96]) {
+    const shifted = offset => time(shiftTitle, `stream shifted by ${shift} B, second read at ${offset} B`);
+    const around = [shifted('+64'), shifted('-64')];
+    const wide = shifted('+128');
+    const shiftClaim = `при сдвиге потока на ${shift} байт соседний блок ускоряет, а блок той же чётности нет`;
+    expect('probe', around.every(ms => ms < wide * 0.6), shiftClaim, wide, ...around);
+  }
+
   const otherTitle = 'step of 128 bytes and one read every 64 iterations from another array';
   const other = [time(otherTitle, 'no extra read'), time(otherTitle, 'extra read at +64 B of the other array')];
   expect('probe', nearlyEqual(other[0], other[1]), 'чтение из другого массива поток не ускоряет', ...other);
