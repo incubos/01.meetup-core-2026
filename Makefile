@@ -34,6 +34,8 @@ NATIVE_IMAGE ?= $(shell brew --prefix graalvm)/bin/native-image
 
 # The probe of the strides runs in a JVM with a heap like the one of StrideBench
 PROBE := "$(JAVA)" -Xms2g -Xmx2g -XX:+AlwaysPreTouch -cp $(JAR) meetup.cpu.StrideProbe
+# The probe of the caches needs the same heap: two arrays of 512 MB are alive at the same time
+PROBE_CACHE := "$(JAVA)" -Xms2g -Xmx2g -XX:+AlwaysPreTouch -cp $(JAR) meetup.cpu.CacheProbe
 
 # JIT output goes to jit.log so it does not mix with the demo output
 DEMO := "$(JAVA)" -XX:+UnlockDiagnosticVMOptions -XX:-DisplayVMOutput -XX:+LogVMOutput -XX:LogFile=jit.log \
@@ -45,7 +47,7 @@ DEMO := "$(JAVA)" -XX:+UnlockDiagnosticVMOptions -XX:-DisplayVMOutput -XX:+LogVM
 .DEFAULT_GOAL := help
 .PHONY: help slides pdf build bench measure check-full check-quiet measure-jmh measure-node measure-live measure-extra \
 	results/machine.txt charts q1 trust flags demo demo-jit q2 q3 q4 gc gc-default q5 q6 probe steady native native-baked \
-	node-constant node-shapes node-shapes-real node-branch node-locality node-stride clean
+	probe-cache node-constant node-shapes node-shapes-real node-branch node-locality node-stride clean
 
 help: ## Показать этот список
 	@awk -F ':.*## ' '/^[a-z0-9-]+:.*## / { printf "  make %-18s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
@@ -155,6 +157,7 @@ measure-extra: $(JAR) results/machine.txt ## Замеры для слайдов 
 	"$(JAVA)" -jar $(JAR) -foe true 'BranchBench.sumIfLarge$$' \
 		-jvmArgsAppend "-Xms1g -Xmx1g -XX:-UseSuperWord" -rf json -rff results/extra/BranchNoSuperWord.json; \
 	$(PROBE) | tee results/extra/stride-probe.txt; \
+	$(PROBE_CACHE) | tee results/extra/cache-probe.txt; \
 	for variant in no-osr:-XX:-UseOnStackReplacement single-compiler:-XX:-TieredCompilation \
 			notify10:-XX:Tier3BackedgeNotifyFreqLog=10; do \
 		name=$${variant%%:*}; flag=$${variant#*:}; \
@@ -220,6 +223,9 @@ q6: $(JAR) ## Вопрос 6: шаги 1, 8 и 16 на массиве в 512 М�
 
 probe: $(JAR) ## Акт 3: почему шаг 16 медленнее шага 8, проба на массиве в 512 МБ, около 6 секунд
 	@$(PROBE)
+
+probe-cache: $(JAR) ## Акт 3: задержки кэшей, линия L1 и что включает быстрый режим шага 128 байт
+	@$(PROBE_CACHE)
 
 steady: $(JAR) ## Акт 1 без JMH на HotSpot: вес в static final и вес в параметре
 	"$(JAVA)" -Dfeature.weight=0 -cp $(JAR) meetup.jit.ToggleSteadyMain

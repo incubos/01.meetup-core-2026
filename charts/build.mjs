@@ -1394,17 +1394,17 @@ function slideLines() {
   ];
 }
 
-// Results from the output of StrideProbe: group title -> name of the loop -> time of a pass in milliseconds
+// Results from the output of a probe in results: group title -> name of the loop -> time of a pass in milliseconds
 // and the time of a block or of a read in nanoseconds
-function probeGroups() {
+function probeGroups(path) {
   const groups = new Map();
   let group = null;
-  for (const row of lines('extra/stride-probe.txt')) {
+  for (const row of lines(path)) {
     const match = row.match(/^ {2}(.+?)\s+([\d.,]+) ms\s+([\d.,]+) ns per (?:block|read)$/);
     if (match && group) {
-      if (group.has(match[1])) throw new Error(`stride-probe: строка «${match[1]}» повторяется в группе`);
+      if (group.has(match[1])) throw new Error(`${path}: строка «${match[1]}» повторяется в группе`);
       group.set(match[1], { ms: Number(match[2].replace(',', '.')), ns: Number(match[3].replace(',', '.')) });
-    } else if (row.trim() && !row.startsWith(' ') && !row.startsWith('Array of')) {
+    } else if (row.trim() && !row.startsWith(' ') && !/^(Array of|Best of) /.test(row)) {
       group = new Map();
       groups.set(row, group);
     }
@@ -1412,14 +1412,19 @@ function probeGroups() {
   return groups;
 }
 
-// Claims of the README section about the step of 16 that rest on the output of StrideProbe
-function probeClaims() {
-  const groups = probeGroups();
-  const result = (title, name) => {
+// The lookup of one result of a probe by the title of the group and the name of the loop. A missing row throws.
+function probeLookup(path) {
+  const groups = probeGroups(path);
+  return (title, name) => {
     const value = groups.get(title)?.get(name);
-    if (value === undefined) throw new Error(`stride-probe: нет строки «${name}» в группе «${title}»`);
+    if (value === undefined) throw new Error(`${path}: нет строки «${name}» в группе «${title}»`);
     return value;
   };
+}
+
+// Claims of the README section about the step of 16 that rest on the output of StrideProbe
+function probeClaims() {
+  const result = probeLookup('extra/stride-probe.txt');
   const time = (title, name) => result(title, name).ms;
   const nearlyEqual = (a, b) => a < b * 1.1 && b < a * 1.1;
 
@@ -1464,23 +1469,91 @@ function probeClaims() {
   expect('probe', even.every(ms => ms > Math.max(...odd.slice(0, 4)) * 1.8), twice, ...even, ...odd);
   const evenClaim = 'чтение того же или чётного блока даёт шаг 128 байт на 10–20 % быстрее цикла без чтения';
   expect('probe', even.every(ms => ms > alone * 0.8 && ms < alone * 0.9), evenClaim, alone, ...even);
+  const oddClaim = 'одно чтение нечётного 64-байтного блока раз в 64 итерации ускоряет шаг 128 байт';
+  expect('probe', odd.every(ms => ms < alone * 0.7), oddClaim, alone, ...odd);
 
   const chase = bytes => result('dependent reads, every read waits for the previous one', `step ${bytes} B`).ns;
   const dense = [chase(64), chase(120)];
   const sparse = [chase(128), chase(136), chase(192)];
   expect('probe', dense[1] < dense[0] * 2, 'зависимое чтение при шаге 120 байт стоит как при шаге 64 байта', ...dense);
-  const oddClaim = 'одно чтение нечётного 64-байтного блока раз в 64 итерации ускоряет шаг 128 байт';
-  expect('probe', odd.every(ms => ms < alone * 0.7), oddClaim, alone, ...odd);
   const costly = 'при шагах от 128 байт зависимое чтение более чем вчетверо дороже';
   expect('probe', sparse.every(ns => ns > dense[0] * 4), costly, ...sparse);
 
   const size = (megabytes, name) => time(`array of ${megabytes} MB`, name);
   const small = [size(8, '128 B'), size(8, '64 B')];
   expect('probe', small[0] < small[1] * 0.6, 'на массиве 8 МБ шаг 128 байт вдвое быстрее шага 64 байта', ...small);
-  for (const megabytes of [64, 128, 256]) {
+  const edge = [size(16, '128 B'), size(16, '64 B')];
+  expect('probe', edge[0] < edge[1], 'на массиве 16 МБ шаг 128 байт быстрее шага 64 байта', ...edge);
+  for (const megabytes of [32, 64, 128, 256]) {
     const large = [size(megabytes, '128 B'), size(megabytes, '64 B')];
     const text = `на массиве ${megabytes} МБ шаг 128 байт медленнее шага 64 байта в 1,4–1,7 раза`;
     expect('probe', large[0] > large[1] * 1.4 && large[0] < large[1] * 1.7, text, ...large);
+  }
+}
+
+// Claims of the README section about the step of 16 that rest on the output of CacheProbe
+function cacheClaims() {
+  const result = probeLookup('extra/cache-probe.txt');
+  const time = (title, name) => result(title, name).ms;
+  const nearlyEqual = (a, b) => a < b * 1.1 && b < a * 1.1;
+
+  const latencyTitle = 'dependent reads over a random cycle of 128-byte blocks, by the size of the array';
+  const latency = size => result(latencyTitle, size).ns;
+  const first = ['16 KB', '32 KB', '64 KB', '128 KB'].map(latency);
+  expect('probe', first.every(ns => ns < 2.5), 'зависимое чтение из L1 (до 128 КБ) стоит меньше 2,5 нс', ...first);
+  const second = ['256 KB', '512 KB', '1 MB', '2 MB', '4 MB', '8 MB'].map(latency);
+  const secondClaim = 'зависимое чтение из L2 (от 256 КБ до 8 МБ) стоит от 4 до 9 нс';
+  expect('probe', second.every(ns => ns > 4 && ns < 9), secondClaim, ...second);
+  const memory = ['128 MB', '512 MB'].map(latency);
+  const memoryClaim = 'чтение из памяти (от 128 МБ) стоит около 100 нс';
+  expect('probe', memory.every(ns => ns > 90 && ns < 115), memoryClaim, ...memory);
+  const edge = [latency('8 MB'), latency('16 MB'), latency('24 MB'), latency('32 MB')];
+  expect('probe', edge[1] < edge[0] * 2.5, 'на 16 МБ чтение ещё близко к L2', edge[0], edge[1]);
+  expect('probe', edge[2] > edge[0] * 3 && edge[3] > edge[1] * 3, 'за 16 МБ чтение в разы дороже', ...edge);
+
+  const lineTitle = 'random cycle over 4 MB, what follows the first read of a block';
+  const alone = result(lineTitle, 'one read per block').ns;
+  // Two reads of a block cost twice the average. The second one costs that minus the first one.
+  const secondRead = name => 2 * result(lineTitle, name).ns - alone;
+  const [far, near] = [secondRead('then a read at +64 B'), secondRead('then a read at +32 B')];
+  expect('probe', far > 4, 'второе чтение на 64 байта дальше стоит как чтение из L2: больше 4 нс', far);
+  expect('probe', near < 3, 'второе чтение на 32 байта дальше стоит как чтение из L1: меньше 3 нс', near);
+
+  const periodTitle = 'step of 128 bytes and one read at +64 B every `period` iterations';
+  const period = name => time(periodTitle, name);
+  const never = period('never');
+  const full = [16384, 4096, 64].map(count => period(`period ${count}`));
+  const fullClaim = 'чтение раз в 16384 итерации или чаще ускоряет поток';
+  expect('probe', full.every(ms => ms < never * 0.85), fullClaim, never, ...full);
+  const part = period('period 65536');
+  const partClaim = 'при периоде 65536 ускорение частичное';
+  expect('probe', part > full[2] * 1.1 && part < never * 0.95, partClaim, full[2], part, never);
+  const rare = [262144, 1048576, 4194304].map(count => period(`period ${count}`));
+  const rareClaim = 'чтение реже, чем раз в 262144 итерации, не ускоряет';
+  expect('probe', rare.every(ms => nearlyEqual(ms, never)), rareClaim, never, ...rare);
+
+  const distanceTitle = 'step of 128 bytes and one read every 64 iterations at +distance';
+  const distance = bytes => time(distanceTitle, `+${bytes} B`);
+  const close = [64, 192, 2112].map(distance);
+  expect('probe', close.every(ms => ms < never * 0.85), 'чтение на расстоянии до 2 КБ ускоряет поток', never, ...close);
+  const faraway = [524352, 4194368, 33554496].map(distance);
+  const farawayClaim = 'чтение на расстоянии от 512 КБ не ускоряет';
+  expect('probe', faraway.every(ms => nearlyEqual(ms, never)), farawayClaim, never, ...faraway);
+
+  const otherTitle = 'step of 128 bytes and one read every 64 iterations from another array';
+  const other = [time(otherTitle, 'no extra read'), time(otherTitle, 'extra read at +64 B of the other array')];
+  expect('probe', nearlyEqual(other[0], other[1]), 'чтение из другого массива поток не ускоряет', ...other);
+
+  const content = (kind, loop) => time('content of the array', `${kind}, ${loop}`);
+  const [step64, step128, neighbour] = ['64 B', '128 B', '128 B and neighbour'].map(loop => content('random', loop));
+  const slowClaim = 'на случайных значениях шаг 128 байт медленнее шага 64 байта';
+  expect('probe', step128 > step64 * 1.2, slowClaim, step64, step128);
+  const fastClaim = 'на случайных значениях соседнее чтение ускоряет шаг 128 байт';
+  expect('probe', neighbour < step128 * 0.85, fastClaim, step128, neighbour);
+  for (const kind of ['zeros', 'small numbers', 'address-like', 'random again']) {
+    const times = ['64 B', '128 B', '128 B and neighbour'].map(loop => [content('random', loop), content(kind, loop)]);
+    const same = times.every(([reference, value]) => reference < value * 1.05 && value < reference * 1.05);
+    expect('probe', same, `содержимое «${kind}» не меняет время цикла`, ...times.flat());
   }
 }
 
@@ -1488,6 +1561,7 @@ function probeClaims() {
 // A failing claim throws.
 function extraClaims() {
   probeClaims();
+  cacheClaims();
   const gc = order => jmhIn('extra/GcDefault.json', 'LocalityBench', 'sum', { size: 10000000, order });
   const [inOrder, sorted, collected] = [gc('ALLOCATION'), gc('SORTED'), gc('SORTED_THEN_YOUNG_GC')];
   expect('slides', sorted > inOrder * 2, 'с G1 сортировка тоже замедляет обход списка', sorted, inOrder);

@@ -1,0 +1,444 @@
+package meetup.cpu;
+
+import java.util.SplittableRandom;
+
+/**
+ * Measures the caches of the processor and what switches on the fast mode of the step of 128 bytes.
+ *
+ * <p>The groups are the latency of a read by the size of the array, the line of the first level cache,
+ * how long the fast mode lives after the last extra read, how far from the stream the extra read can be,
+ * an extra read from another array and the content of the array.
+ *
+ * <p>The time is the best of several passes. The cost of a block is the time of a pass divided by the number of
+ * 128-byte blocks of the array. The cost of a read is the time of a pass divided by the number of reads.
+ *
+ * <p>Run with {@code make probe-cache}.
+ */
+public final class CacheProbe {
+
+    private static final int PASSES = 9;
+
+    /**
+     * How many times a loop runs on a small array before its measured passes. A measured pass is a regular call of
+     * a method that already ran this many times.
+     */
+    private static final int WARMUP_CALLS = 30_000;
+
+    /**
+     * How many times a chase goes around its cycle before the measured passes.
+     */
+    private static final int WARMUP_CYCLES = 2;
+
+    private static final int BLOCK_LONGS = 16;
+
+    /**
+     * The distance of 64 bytes in longs: the neighbour block of the 64-byte block that the stream reads.
+     */
+    private static final int NEIGHBOUR = 8;
+
+    /**
+     * A period so long that the extra read happens only in the first block of a pass.
+     */
+    private static final int NEVER = 1 << 30;
+
+    private static final int EVERY_64 = 64;
+
+    /**
+     * The number of longs of the large array: 512 MB.
+     */
+    private static final int LARGE_LONGS = 64 * 1024 * 1024;
+
+    private static final int SMALL_LONGS = 8 * 1024;
+
+    static volatile long sink;
+
+    interface Pass {
+        long run(long[] a);
+    }
+
+    public static void main(String[] args) {
+        System.out.println("Best of " + PASSES + " passes");
+        latency();
+        firstReadOfBlock();
+        long[] small = fill(
+                SMALL_LONGS,
+                // The seed
+                1);
+        long[] large = fill(
+                LARGE_LONGS,
+                // The seed
+                42);
+        period(
+                small,
+                large);
+        distance(
+                small,
+                large);
+        otherArray(
+                small,
+                large);
+        content(
+                small,
+                large);
+    }
+
+    // ---- The groups ----
+
+    private static void latency() {
+        System.out.println("dependent reads over a random cycle of 128-byte blocks, by the size of the array");
+        long[] kilobytes = {16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 12288, 16384, 24576, 32768, 65536,
+                131072, 524288};
+        for (long size : kilobytes) {
+            int blocks = (int) (size * 1024 / (BLOCK_LONGS * 8));
+            long[] a = new long[blocks * BLOCK_LONGS];
+            int[] next = cycle(
+                    blocks,
+                    // The seed
+                    7);
+            for (int block = 0; block < blocks; block++) {
+                a[block * BLOCK_LONGS] = (long) next[block] * BLOCK_LONGS;
+            }
+            reportReads(
+                    size >= 1024 ? size / 1024 + " MB" : size + " KB",
+                    a,
+                    blocks);
+        }
+    }
+
+    private static void firstReadOfBlock() {
+        System.out.println("random cycle over 4 MB, what follows the first read of a block");
+        int blocks = 4 * 1024 * 1024 / (BLOCK_LONGS * 8);
+        int[] next = cycle(
+                blocks,
+                // The seed
+                11);
+        long[] alone = new long[blocks * BLOCK_LONGS];
+        for (int block = 0; block < blocks; block++) {
+            alone[block * BLOCK_LONGS] = (long) next[block] * BLOCK_LONGS;
+        }
+        reportReads(
+                // The name in the report
+                "one read per block",
+                alone,
+                blocks);
+        reportReads(
+                // The name in the report
+                "then a read at +64 B",
+                twoReads(
+                        next,
+                        NEIGHBOUR),
+                2 * blocks);
+        reportReads(
+                // The name in the report
+                "then a read at +32 B",
+                twoReads(
+                        next,
+                        // The same 64-byte block: 32 bytes are 4 longs
+                        4),
+                2 * blocks);
+    }
+
+    private static void period(
+            long[] small,
+            long[] large) {
+        System.out.println("step of 128 bytes and one read at +64 B every `period` iterations");
+        report(
+                // The name in the report
+                "never",
+                // The loop
+                a -> extra(
+                        a,
+                        NEVER,
+                        NEIGHBOUR),
+                small,
+                large);
+        for (int power : new int[] {22, 20, 18, 16, 14, 12, 6}) {
+            report(
+                    "period " + (1 << power),
+                    // The loop
+                    a -> extra(
+                            a,
+                            1 << power,
+                            NEIGHBOUR),
+                    small,
+                    large);
+        }
+    }
+
+    private static void distance(
+            long[] small,
+            long[] large) {
+        System.out.println("step of 128 bytes and one read every 64 iterations at +distance");
+        for (long bytes : new long[] {64, 192, 2112, 8256, 65600, 524352, 4194368, 33554496}) {
+            int delta = (int) (bytes / 8);
+            report(
+                    "+" + bytes + " B",
+                    // The loop
+                    a -> extra(
+                            a,
+                            EVERY_64,
+                            delta),
+                    small,
+                    large);
+        }
+    }
+
+    private static void otherArray(
+            long[] small,
+            long[] large) {
+        System.out.println("step of 128 bytes and one read every 64 iterations from another array");
+        long[] other = fill(
+                LARGE_LONGS,
+                // The seed
+                43);
+        report(
+                // The name in the report
+                "no extra read",
+                // The loop
+                a -> extra(
+                        a,
+                        NEVER,
+                        NEIGHBOUR),
+                small,
+                large);
+        report(
+                // The name in the report
+                "extra read at +64 B of the other array",
+                // The loop
+                a -> fromOther(
+                        a,
+                        other),
+                small,
+                large);
+    }
+
+    private static void content(
+            long[] small,
+            long[] large) {
+        System.out.println("content of the array");
+        SplittableRandom random = new SplittableRandom(5);
+        for (String kind : new String[] {"random", "zeros", "small numbers", "address-like", "random again"}) {
+            for (int i = 0; i < large.length; i++) {
+                large[i] = value(
+                        kind,
+                        random);
+            }
+            report(
+                    kind + ", 64 B",
+                    // The loop
+                    CacheProbe::strided8,
+                    small,
+                    large);
+            report(
+                    kind + ", 128 B",
+                    // The loop
+                    CacheProbe::strided16,
+                    small,
+                    large);
+            report(
+                    kind + ", 128 B and neighbour",
+                    // The loop
+                    a -> extra(
+                            a,
+                            EVERY_64,
+                            NEIGHBOUR),
+                    small,
+                    large);
+        }
+    }
+
+    /**
+     * A value of the kind that the group of the content measures. Address-like values look like addresses of
+     * user space: they are 8-byte aligned and lie in a range of 1 GB that starts at 0x600000000.
+     */
+    private static long value(
+            String kind,
+            SplittableRandom random) {
+        return switch (kind) {
+            case "zeros" -> 0L;
+            case "small numbers" -> random.nextInt(1000);
+            case "address-like" -> 0x0000_0006_0000_0000L + ((long) random.nextInt(1 << 27) << 3);
+            default -> random.nextLong();
+        };
+    }
+
+    // ---- The loops ----
+
+    private static long strided8(long[] a) {
+        long s = 0;
+        for (int i = 0; i < a.length; i += 8) {
+            s += a[i];
+        }
+        return s;
+    }
+
+    private static long strided16(long[] a) {
+        long s = 0;
+        for (int i = 0; i < a.length; i += 16) {
+            s += a[i];
+        }
+        return s;
+    }
+
+    /**
+     * Reads one long per 128-byte block and, every {@code period} blocks, one more long {@code delta} longs further.
+     * The period is a power of two.
+     */
+    private static long extra(
+            long[] a,
+            int period,
+            int delta) {
+        long s = 0;
+        int mask = period - 1;
+        int limit = a.length - delta - BLOCK_LONGS;
+        for (int i = BLOCK_LONGS, k = 0; i < limit; i += BLOCK_LONGS, k++) {
+            s += a[i];
+            if ((k & mask) == 0) {
+                s += a[i + delta];
+            }
+        }
+        return s;
+    }
+
+    /**
+     * Reads one long per 128-byte block and, every 64 blocks, the long that is 64 bytes further in another array.
+     */
+    private static long fromOther(
+            long[] a,
+            long[] other) {
+        long s = 0;
+        int limit = a.length - BLOCK_LONGS - NEIGHBOUR;
+        for (int i = BLOCK_LONGS, k = 0; i < limit; i += BLOCK_LONGS, k++) {
+            s += a[i];
+            if ((k & (EVERY_64 - 1)) == 0) {
+                s += other[i + NEIGHBOUR];
+            }
+        }
+        return s;
+    }
+
+    /**
+     * Follows a chain in which every element holds the index of the next one, so a read waits for the previous one.
+     * The chain is a cycle that starts at index zero. The loop goes around it {@code cycles} times.
+     */
+    private static long chase(
+            long[] chain,
+            int cycles) {
+        long reads = 0;
+        for (int cycle = 0; cycle < cycles; cycle++) {
+            int i = 0;
+            do {
+                i = (int) chain[i];
+                reads++;
+            } while (i != 0);
+        }
+        return reads;
+    }
+
+    // ---- The measurement ----
+
+    private static long[] fill(
+            int longs,
+            long seed) {
+        long[] a = new long[longs];
+        SplittableRandom random = new SplittableRandom(seed);
+        for (int i = 0; i < longs; i++) {
+            a[i] = random.nextLong();
+        }
+        return a;
+    }
+
+    /**
+     * A random cycle through all the blocks: {@code next[b]} is the block after {@code b}.
+     */
+    private static int[] cycle(
+            int blocks,
+            long seed) {
+        int[] order = new int[blocks];
+        for (int i = 0; i < blocks; i++) {
+            order[i] = i;
+        }
+        SplittableRandom random = new SplittableRandom(seed);
+        for (int i = blocks - 1; i > 0; i--) {
+            int j = random.nextInt(i);
+            int swap = order[i];
+            order[i] = order[j];
+            order[j] = swap;
+        }
+        int[] next = new int[blocks];
+        for (int k = 0; k < blocks; k++) {
+            next[order[k]] = order[(k + 1) % blocks];
+        }
+        return next;
+    }
+
+    /**
+     * A chain in which every block holds two reads. The first read leads {@code offset} longs further in the same
+     * block, the second one leads to the next block.
+     */
+    private static long[] twoReads(
+            int[] next,
+            int offset) {
+        long[] chain = new long[next.length * BLOCK_LONGS];
+        for (int block = 0; block < next.length; block++) {
+            chain[block * BLOCK_LONGS] = (long) block * BLOCK_LONGS + offset;
+            chain[block * BLOCK_LONGS + offset] = (long) next[block] * BLOCK_LONGS;
+        }
+        return chain;
+    }
+
+    private static void reportReads(
+            String name,
+            long[] chain,
+            int reads) {
+        // A pass goes around the cycle enough times to make about 30 million reads
+        int cycles = Math.max(
+                // At least one cycle
+                1,
+                30_000_000 / reads);
+        long total = chase(
+                chain,
+                WARMUP_CYCLES);
+        double best = Double.MAX_VALUE;
+        for (int i = 0; i < PASSES; i++) {
+            long start = System.nanoTime();
+            total += chase(
+                    chain,
+                    cycles);
+            best = Math.min(
+                    best,
+                    (System.nanoTime() - start) / 1e6);
+        }
+        sink = total;
+        System.out.printf(
+                "  %-38s %8.3f ms   %6.2f ns per read%n",
+                name,
+                best,
+                best * 1e6 / ((double) reads * cycles));
+    }
+
+    private static void report(
+            String name,
+            Pass pass,
+            long[] small,
+            long[] large) {
+        long total = 0;
+        for (int i = 0; i < WARMUP_CALLS; i++) {
+            total += pass.run(small);
+        }
+        double best = Double.MAX_VALUE;
+        for (int i = 0; i < PASSES; i++) {
+            long start = System.nanoTime();
+            total += pass.run(large);
+            best = Math.min(
+                    best,
+                    (System.nanoTime() - start) / 1e6);
+        }
+        sink = total;
+        System.out.printf(
+                "  %-38s %8.3f ms   %6.2f ns per block%n",
+                name,
+                best,
+                best * 1e6 / (large.length / (double) BLOCK_LONGS));
+    }
+}
