@@ -165,7 +165,8 @@ measure-extra: $(JAR) results/machine.txt ## Замеры для слайдов 
 		build/toggles-native -Dfeature.weight=0 | tee results/extra/native.txt; \
 		build/toggles-native-baked -Dfeature.weight=3 | tee results/extra/native-baked.txt; \
 	else \
-		echo "native-image не найден, замеры Native Image пропущены"; \
+		rm -f results/extra/native.txt results/extra/native-baked.txt; \
+		echo "native-image не найден: прежние результаты Native Image удалены, график 06 их требует"; \
 	fi
 
 charts: ## Перерисовать графики в slides/charts/ по результатам из results/
