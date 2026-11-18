@@ -1260,6 +1260,8 @@ charts['20-node-branch'] = () => {
   const branch = [ms('случайный, с веткой'), ms('отсортированный, с веткой')];
   const branchless = [ms('случайный, без ветки'), ms('отсортированный, без ветки')];
   expect('20', branch[0] > branch[1] * 2, 'в Node сортировка ускоряет цикл с условием', ...branch);
+  const unaffected = Math.max(...branchless) < Math.min(...branchless) * 1.25;
+  expect('20', unaffected, 'в Node без ветки порядок данных не влияет', ...branchless);
   expect('20', Math.max(...java) < Math.min(...java) * 1.25, 'в Java сортировка цикл не ускоряет', ...java);
   const group = (label, values) => ({ label, bars: orderPair(values) });
   return frame(
