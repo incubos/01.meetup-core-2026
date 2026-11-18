@@ -72,6 +72,7 @@ measure: check-quiet ## Полный замер на этой машине, ре
 check-quiet: ## Проверить, что машина достаточно свободна для замера (macOS)
 	@if [ "$$(uname)" != Darwin ]; then echo "Check skipped: it needs macOS top"; exit 0; fi; \
 	idle=$$(top -l 2 -s 2 -n 0 | grep "CPU usage" | tail -1 | sed -E "s/.* ([0-9]+)[.,][0-9]+% idle.*/\1/"); \
+	case "$$idle" in ''|*[!0-9]*) echo "Не удалось разобрать вывод top: $$idle"; exit 1;; esac; \
 	echo "Свободный процессор: $$idle%, нужно не меньше $(QUIET_IDLE)%"; \
 	if [ "$$idle" -lt "$(QUIET_IDLE)" ]; then \
 		echo "Машина занята. Больше всего процессора берут:"; \
