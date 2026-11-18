@@ -62,7 +62,8 @@ public class StrideBench {
     }
 
     /**
-     * Step 1 without SIMD: shows how much vectorization gives on data from the cache.
+     * Step 1 with automatic vectorization switched off.
+     * The same time as in stride1 means that C2 does not vectorize the loop of stride1.
      */
     @Benchmark
     @Fork(value = 2, jvmArgsAppend = {"-Xms2g", "-Xmx2g", "-XX:+AlwaysPreTouch", "-XX:-UseSuperWord"})
