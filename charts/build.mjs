@@ -1456,16 +1456,21 @@ function probeClaims() {
   const extra = name => time('step of 128 bytes and one extra read every 64 iterations', name);
   const alone = extra('128 B, no extra read');
   const odd = ['64 B', '-64 B', '192 B', '320 B', '8256 B'].map(offset => extra(`128 B, extra read at ${offset}`));
-  const oddClaim = 'одно чтение нечётного 64-байтного блока раз в 64 итерации ускоряет шаг 128 байт';
-  expect('probe', odd.every(ms => ms < alone * 0.7), oddClaim, alone, ...odd);
   const even = ['32 B', '128 B', '256 B', '8192 B'].map(offset => extra(`128 B, extra read at ${offset}`));
-  const evenClaim = 'чтение того же или чётного блока шаг 128 байт не ускоряет';
-  expect('probe', even.every(ms => ms > alone * 0.75 && ms < alone * 1.1), evenClaim, alone, ...even);
+  const slower = 'цикл с условным чтением без лишнего чтения медленнее простого цикла с шагом 128 байт';
+  expect('probe', alone > bytes('128 B') * 1.3, slower, alone, bytes('128 B'));
+  // The first four offsets of the odd blocks reach the full speed. The fifth one reaches only part of it.
+  const twice = 'чтение чётного блока оставляет шаг 128 байт вдвое медленнее быстрого режима';
+  expect('probe', even.every(ms => ms > Math.max(...odd.slice(0, 4)) * 1.8), twice, ...even, ...odd);
+  const evenClaim = 'чтение того же или чётного блока даёт шаг 128 байт на 10–20 % быстрее цикла без чтения';
+  expect('probe', even.every(ms => ms > alone * 0.8 && ms < alone * 0.9), evenClaim, alone, ...even);
 
   const chase = bytes => result('dependent reads, every read waits for the previous one', `step ${bytes} B`).ns;
   const dense = [chase(64), chase(120)];
   const sparse = [chase(128), chase(136), chase(192)];
   expect('probe', dense[1] < dense[0] * 2, 'зависимое чтение при шаге 120 байт стоит как при шаге 64 байта', ...dense);
+  const oddClaim = 'одно чтение нечётного 64-байтного блока раз в 64 итерации ускоряет шаг 128 байт';
+  expect('probe', odd.every(ms => ms < alone * 0.7), oddClaim, alone, ...odd);
   const costly = 'при шагах от 128 байт зависимое чтение более чем вчетверо дороже';
   expect('probe', sparse.every(ns => ns > dense[0] * 4), costly, ...sparse);
 
