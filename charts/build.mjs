@@ -86,17 +86,27 @@ function lines(path) {
 const NS_PER_WORD = { 'нс': 1, 'мкс': 1e3, 'мс': 1e6 };
 
 // Time in nanoseconds from the output line of a Node script that starts with a label.
-// With a section given, the label is searched below the line that starts with the section name.
+// With a section given, only the lines from the one that starts with the section name to the next empty line count.
+// The label must be found exactly once.
 function node(script, label, section) {
   const all = lines(`node/${script}.txt`);
-  const from = section === undefined ? 0 : all.findIndex(line => line.startsWith(section));
-  if (from < 0) throw new Error(`${script}: нет раздела «${section}»`);
-  for (const line of all.slice(from)) {
-    const rest = line.trim().startsWith(label) ? line.trim().slice(label.length) : null;
-    const match = rest?.match(/^\s+([\d.]+)\s+(нс|мкс|мс)$/);
-    if (match) return Number(match[1]) * NS_PER_WORD[match[2]];
+  let rows = all;
+  if (section !== undefined) {
+    const start = all.findIndex(line => line.startsWith(section));
+    if (start < 0) throw new Error(`${script}: нет раздела «${section}»`);
+    const end = all.findIndex((line, index) => index > start && !line.trim());
+    rows = all.slice(start, end < 0 ? all.length : end);
   }
-  throw new Error(`${script}: нет строки «${label}»`);
+  const found = rows.flatMap(row => {
+    const text = row.trim();
+    const match = text.startsWith(label) ? text.slice(label.length).match(/^\s+([\d.]+)\s+(нс|мкс|мс)$/) : null;
+    return match ? [Number(match[1]) * NS_PER_WORD[match[2]]] : [];
+  });
+  if (found.length !== 1) {
+    const where = section === undefined ? '' : ` в разделе «${section}»`;
+    throw new Error(`${script}: строк «${label}»${where}: ${found.length}, нужна одна`);
+  }
+  return found[0];
 }
 
 // Pass time for every step from the act3-stride.js output, in nanoseconds. The line is picked by its beginning.
