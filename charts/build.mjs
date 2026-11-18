@@ -43,9 +43,10 @@ function result(path) {
   return content;
 }
 
-function jmhRows(bench) {
-  if (!jmhFiles.has(bench)) jmhFiles.set(bench, JSON.parse(result(`jmh/${bench}.json`)));
-  return jmhFiles.get(bench);
+// Rows of a JMH result file, for example jmh/TogglesBench.json
+function jmhRows(path) {
+  if (!jmhFiles.has(path)) jmhFiles.set(path, JSON.parse(result(path)));
+  return jmhFiles.get(path);
 }
 
 // The largest acceptable measurement error as a share of the result.
@@ -56,10 +57,10 @@ const NOISE_LIMIT = 0.15;
 // is already tens of percent. A cycle of a 4 GHz core is 0.25 ns, so below a nanosecond the absolute error decides.
 const ABSOLUTE_NOISE_NS = 0.15;
 
-// Time of one benchmark call in nanoseconds. A noisy measurement never reaches a chart.
-function jmh(bench, method, params = {}) {
+// Time of one benchmark call in nanoseconds from the given result file. A noisy measurement never reaches a chart.
+function jmhIn(path, bench, method, params = {}) {
   const name = `${bench}.${method} ${JSON.stringify(params)}`;
-  const rows = jmhRows(bench).filter(
+  const rows = jmhRows(path).filter(
     row => row.benchmark.endsWith(`.${bench}.${method}`)
       && Object.entries(params).every(([param, value]) => row.params?.[param] === String(value)),
   );
@@ -74,9 +75,14 @@ function jmh(bench, method, params = {}) {
   return score * nsPerUnit;
 }
 
+// Time of one call in nanoseconds from the main measurement of the benchmark
+function jmh(bench, method, params = {}) {
+  return jmhIn(`jmh/${bench}.json`, bench, method, params);
+}
+
 // JDK version the benchmark ran on, for example "OpenJDK 25"
 function jdk(bench) {
-  return `OpenJDK ${jmhRows(bench)[0].jdkVersion.split('.')[0]}`;
+  return `OpenJDK ${jmhRows(`jmh/${bench}.json`)[0].jdkVersion.split('.')[0]}`;
 }
 
 function lines(path) {
@@ -125,6 +131,25 @@ function nodeStrides(prefix, steps) {
     }
     return values[0];
   });
+}
+
+// A run of ToggleSteadyMain in a Native Image: the two weights and the time of one call in nanoseconds by array size.
+// The time has one decimal digit. Digit grouping depends on the locale, so only digits are taken.
+function nativeRun(name) {
+  const rows = lines(`extra/${name}.txt`);
+  const weights = rows.map(row => row.match(/static final=(\d+), параметр=(\d+)/)).find(Boolean);
+  if (!weights) throw new Error(`extra/${name}.txt: нет строки с весами. Перемерьте: make measure-extra`);
+  const bySize = new Map();
+  for (const row of rows) {
+    const match = row.match(/^size=\s*(.+?)\s+static final:\s*(.+?) нс\/вызов\s+параметр:\s*(.+?) нс\/вызов/);
+    if (match) {
+      const [size, staticFinal, parameter] = match.slice(1).map(value => Number(value.replace(/\D/g, '')));
+      bySize.set(size, { staticFinal: staticFinal / 10, parameter: parameter / 10 });
+    }
+  }
+  const big = bySize.get(10000000);
+  if (!big) throw new Error(`extra/${name}.txt: нет строки для массива на 10 млн. Перемерьте: make measure-extra`);
+  return { staticWeight: Number(weights[1]), parameterWeight: Number(weights[2]), big };
 }
 
 // CPU model and Node version are read only when a chart needs them
@@ -514,6 +539,15 @@ charts['03-c2-folding'] = () => {
 
 // Who knows the value of the toggle at which moment, for ahead-of-time and just-in-time compilation
 charts['06-jit-vs-aot'] = () => {
+  // The weight 0 is passed at start: static final is initialized at run time and the loop stays
+  const started = nativeRun('native');
+  expect('06', started.staticWeight === 0 && started.parameterWeight === 0, 'native: вес 0 при запуске');
+  expect('06', started.big.staticFinal > 1e6, 'Native Image: цикл со static final остаётся', started.big.staticFinal);
+  // The weight 0 is baked at build time and the weight 3 passed at start does not reach static final
+  const baked = nativeRun('native-baked');
+  expect('06', baked.staticWeight === 0 && baked.parameterWeight === 3, 'native-baked: зашит 0, при запуске 3');
+  expect('06', baked.big.staticFinal < 100, 'Native Image: зашитый вес убирает цикл', baked.big.staticFinal);
+  expect('06', baked.big.parameter > 1e6, 'Native Image: цикл с параметром остаётся', baked.big.parameter);
   const columns = [300, 700, 1100];
   const cell = (column, top, fill, color, first, second) => [
     rect(columns[column], top, 380, 110, fill, { radius: 12 }),
@@ -1285,6 +1319,23 @@ function slideLines() {
   ];
 }
 
+// Claims of the slides that rest on results/extra: runs that change one setting against the main measurement.
+// A failing claim throws.
+function extraClaims() {
+  const gc = order => jmhIn('extra/GcDefault.json', 'LocalityBench', 'sum', { size: 10000000, order });
+  const [inOrder, sorted, collected] = [gc('ALLOCATION'), gc('SORTED'), gc('SORTED_THEN_YOUNG_GC')];
+  expect('slides', sorted > inOrder * 2, 'с G1 сортировка тоже замедляет обход списка', sorted, inOrder);
+  const part = (sorted - collected) / (sorted - inOrder);
+  const claim = 'с G1 и молодым поколением по умолчанию возвращается лишь часть скорости';
+  expect('slides', part > 0.1 && part < 0.8, claim, part);
+  for (const sortedData of [false, true]) {
+    const params = { size: 1000000, sorted: sortedData };
+    const without = jmhIn('extra/BranchNoSuperWord.json', 'BranchBench', 'sumIfLarge', params);
+    const same = branchBench('sumIfLarge', sortedData);
+    expect('slides', without < same * 1.25 && without > same / 1.25, 'без векторизации время то же', without, same);
+  }
+}
+
 // ---------- Build ----------
 
 // Text of slides.md without HTML comments. A comment turns into the same number of empty lines.
@@ -1368,6 +1419,12 @@ if (!wanted.length) {
   } catch (error) {
     failed++;
     console.error(`ОШИБКА   сверка текста слайдов: ${error.message}`);
+  }
+  try {
+    extraClaims();
+  } catch (error) {
+    failed++;
+    console.error(`ОШИБКА   дополнительные замеры: ${error.message}`);
   }
 }
 process.exit(failed ? 1 : 0);
