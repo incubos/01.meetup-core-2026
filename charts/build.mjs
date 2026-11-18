@@ -149,9 +149,10 @@ function plural(n, one, few, many) {
 function times(ratio) {
   // The thresholds are the points where the rounded number reaches the next unit: 999.5 thousands round to a million
   if (ratio >= 999500) {
-    const rough = Math.round(ratio / 1e6);
-    const unit = 10 ** Math.floor(Math.log10(rough));
-    const millions = Math.round(rough / unit) * unit;
+    // The ratio is rounded once, from its own value. Rounding a rounded number can move it to another digit.
+    const exact = Math.max(ratio / 1e6, 1);
+    const unit = 10 ** Math.floor(Math.log10(exact));
+    const millions = Math.round(exact / unit) * unit;
     return `в ${millions} ${plural(millions, 'миллион', 'миллиона', 'миллионов')} раз`;
   }
   if (ratio >= 999.5) {
