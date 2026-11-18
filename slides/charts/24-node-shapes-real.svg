@@ -22,5 +22,5 @@
 <text x="980" y="540" font-size="28" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">delete o.y</text>
 <text x="980" y="578" font-size="24" font-weight="400" fill="#64748b" text-anchor="start">объект становится «словарём»</text>
 <text x="50" y="826" font-size="26" font-weight="700" fill="#2563d9" text-anchor="start">Задавайте все поля при создании, даже пустые.</text>
-<text x="50" y="870" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">Вместо delete o.y пишите o.y = undefined: форма останется прежней.</text>
+<text x="50" y="870" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">Если поле можно оставить, не удаляйте его через delete: чтение соседнего поля станет медленнее.</text>
 </svg>
