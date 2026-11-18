@@ -24,9 +24,6 @@ final class GcUtil {
     /**
      * Triggers one young collection by allocating garbage until the eden space overflows.
      *
-     * <p>System.gc() does not work here. In Serial, G1 and Parallel it is a full collection, and the
-     * traversal of the sorted list stays just as slow afterwards.
-     *
      * <p>A young collection copies objects in the order it traverses the references,
      * which is the order of the array.
      */

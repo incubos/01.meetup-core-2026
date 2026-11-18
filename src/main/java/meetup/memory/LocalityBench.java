@@ -42,8 +42,6 @@ import java.util.concurrent.TimeUnit;
  * <p>JVM flags:
  * <ul>
  *   <li>Serial GC: a young collection copies objects in the order it traverses the references.
- *       With a 2 GB young generation a G1 young collection restores locality as well.
- *       Parallel GC with several collector threads restores it only partly, with one thread completely.
  *   <li>A large young generation: no collection happens during setup and measurement (check with -Xlog:gc).
  * </ul>
  *
