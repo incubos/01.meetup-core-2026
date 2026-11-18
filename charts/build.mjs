@@ -146,13 +146,14 @@ function plural(n, one, few, many) {
 // A ratio in Russian words: "в 13 раз", "в 2,1 раза", "в 10 миллионов раз".
 // Millions keep one significant digit: the divisor is a result of about a nanosecond, so more digits would be noise
 function times(ratio) {
-  if (ratio >= 1e6) {
+  // The thresholds are the points where the rounded number reaches the next unit: 999.5 thousands round to a million
+  if (ratio >= 999500) {
     const rough = Math.round(ratio / 1e6);
     const unit = 10 ** Math.floor(Math.log10(rough));
     const millions = Math.round(rough / unit) * unit;
     return `в ${millions} ${plural(millions, 'миллион', 'миллиона', 'миллионов')} раз`;
   }
-  if (ratio >= 1e3) {
+  if (ratio >= 999.5) {
     const thousands = Math.round(ratio / 1e3);
     return `в ${thousands} ${plural(thousands, 'тысячу', 'тысячи', 'тысяч')} раз`;
   }
