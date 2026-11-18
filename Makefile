@@ -60,7 +60,7 @@ pdf: ## Слайды в файл slides/slides.pdf
 
 # Gradle decides whether the jar is up to date. A list of source files in make would miss a deleted file.
 $(JAR): FORCE
-	./gradlew -q jar
+	@./gradlew -q jar
 
 FORCE:
 
