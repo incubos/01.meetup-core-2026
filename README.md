@@ -123,7 +123,7 @@ make bench BENCH='LocalityBench.sum$$' JMH="-p size=10000000 -f 1"
 `slides/charts/`.
 
 ```
-make measure    # все бенчмарки JMH, эксперименты на Node.js и живое демо
+make measure    # все бенчмарки JMH, эксперименты на Node.js, живое демо и дополнительные замеры
 make charts     # графики по результатам
 ```
 
