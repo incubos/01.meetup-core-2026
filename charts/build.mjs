@@ -620,6 +620,7 @@ charts['04-what-c2-trusts'] = () => {
     `Цикл на 1 млн элементов, вес равен 0. JMH, ${jdk('TrustBench')}, ${machine()}`,
     table({
       head: ['Где лежит вес', 'Для C2 это', 'Время вызова'],
+      x2: 630,
       rows: [
         row('staticFinalLong', 'static final long WEIGHT', 'константа', true),
         row('recordInStaticFinal', 'record в static final', 'константа: поля record доверенные', true),
@@ -628,7 +629,7 @@ charts['04-what-c2-trusts'] = () => {
         row(
           'staticFinalDouble',
           'static final double, mix(v) * 0.0',
-          'константа, но свернуть нельзя: NaN * 0.0 = NaN',
+          'константа, но x * 0.0 не всегда 0: NaN, ∞, −0.0',
           false,
         ),
       ],
