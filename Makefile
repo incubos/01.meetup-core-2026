@@ -1,0 +1,191 @@
+# All meetup commands. Run make help for the list of targets with descriptions.
+
+SHELL := /bin/bash
+
+JAR := build/libs/benchmarks.jar
+# The JDK comes from JAVA_HOME and falls back to PATH
+JAVA := $(if $(JAVA_HOME),$(JAVA_HOME)/bin/java,java)
+
+# Benchmark name filter and extra JMH arguments for the bench target
+BENCH ?=
+JMH ?=
+
+# Contents of the full measurement. Narrow it down with make measure-jmh BENCHES=StrideBench
+BENCHES ?= TogglesBench TrustBench FlagsBench BranchBench LocalityBench StrideBench
+NODE_SCRIPTS ?= act1-constant act1-shapes act1-shapes-real act2-branch act2-locality act3-stride
+
+# JMH settings for live demos: one fork, three warmup and three measurement iterations of one second each
+LIVE ?= -f 1 -wi 3 -i 3 -w 1 -r 1
+# JMH launch for live demos. The filter drops service lines and a failing benchmark fails the target
+SHOW := set -o pipefail; $(JAVA) -jar $(JAR)
+BRIEF := $(LIVE) 2>&1 | awk -f tools/brief.awk
+
+# Port of the slides server
+PORT ?= 8080
+
+# Minimum share of idle CPU in percent that a measurement needs. 0 turns the check off
+QUIET_IDLE ?= 75
+
+# The Homebrew graalvm formula does not put native-image on PATH
+NATIVE_IMAGE ?= $(shell brew --prefix graalvm)/bin/native-image
+
+# JIT output goes to jit.log so it does not mix with the demo output
+DEMO := $(JAVA) -XX:+UnlockDiagnosticVMOptions -XX:-DisplayVMOutput -XX:+LogVMOutput -XX:LogFile=jit.log \
+	-XX:+PrintCompilation -cp $(JAR) meetup.jit.ToggleLiveDemo
+
+.DEFAULT_GOAL := help
+.PHONY: help slides pdf build bench measure check-quiet measure-jmh measure-node measure-live results/machine.txt \
+	charts q1 trust flags demo demo-jit q2 q3 q4 gc gc-default q5 q6 steady native native-baked \
+	node-constant node-shapes node-shapes-real node-branch node-locality node-stride clean
+
+help: ## Показать этот список
+	@awk -F ':.*## ' '/^[a-z0-9-]+:.*## / { printf "  make %-18s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
+
+# --- Slides ---
+
+slides: ## Слайды в браузере: страница обновляется при каждом сохранении slides.md или theme.css
+	@echo "Слайды: http://localhost:$(PORT)/slides.md"
+	PORT=$(PORT) marp --server slides
+
+pdf: ## Слайды в файл slides/slides.pdf
+	marp --pdf --allow-local-files --theme-set slides/theme.css -o slides/slides.pdf -- slides/slides.md
+
+# --- Build ---
+
+$(JAR): build.gradle.kts settings.gradle.kts $(shell find src -name '*.java')
+	./gradlew -q jar
+
+build: $(JAR) ## Собрать build/libs/benchmarks.jar
+
+# --- Measurements ---
+
+bench: $(JAR) ## Запустить JMH как есть: make bench BENCH=StrideBench JMH="-f 1 -wi 2 -i 2"
+	$(JAVA) -jar $(JAR) $(BENCH) $(JMH)
+
+# A sleep in the middle of a benchmark ruins its numbers, so the machine is kept awake
+CAFFEINATE := $(shell command -v caffeinate >/dev/null 2>&1 && echo caffeinate -i)
+
+measure: check-quiet ## Полный замер на этой машине, результаты ложатся в results/
+	$(CAFFEINATE) $(MAKE) measure-jmh measure-node measure-live
+
+# Background load spoils the numbers. The check samples the CPU for two seconds and names the busiest processes
+check-quiet: ## Проверить, что машина достаточно свободна для замера (macOS)
+	@if [ "$$(uname)" != Darwin ]; then echo "Check skipped: it needs macOS top"; exit 0; fi; \
+	idle=$$(top -l 2 -s 2 -n 0 | grep "CPU usage" | tail -1 | sed -E "s/.* ([0-9]+)[.,][0-9]+% idle.*/\1/"); \
+	echo "Свободный процессор: $$idle%, нужно не меньше $(QUIET_IDLE)%"; \
+	if [ "$$idle" -lt "$(QUIET_IDLE)" ]; then \
+		echo "Машина занята. Больше всего процессора берут:"; \
+		ps -A -o %cpu,comm -r | head -6 | cut -c1-90; \
+		echo "Закройте их и повторите. Проверку отключает QUIET_IDLE=0"; \
+		exit 1; \
+	fi
+
+# CPU model and cache line size for chart captions
+results/machine.txt:
+	@mkdir -p results
+	@(sysctl -n machdep.cpu.brand_string 2>/dev/null || uname -m; \
+		sysctl -n hw.cachelinesize 2>/dev/null || getconf LEVEL1_DCACHE_LINESIZE) > $@
+
+measure-jmh: $(JAR) results/machine.txt ## Все бенчмарки JMH с настройками из аннотаций, результаты в results/jmh/
+	@mkdir -p results/jmh
+	@set -e; for bench in $(BENCHES); do \
+		$(JAVA) -jar $(JAR) $$bench -rf json -rff results/jmh/$$bench.json; \
+	done
+
+measure-node: results/machine.txt ## Все эксперименты на Node.js, вывод в results/node/
+	@mkdir -p results/node
+	@node --version > results/node/version.txt
+	@set -e -o pipefail; for script in $(NODE_SCRIPTS); do \
+		node node/$$script.js | tee results/node/$$script.txt; \
+	done
+
+measure-live: $(JAR) ## Живое демо на 12 секунд, вывод и события JIT в results/live/
+	@mkdir -p results/live
+	@rm -f jit.log
+	@set -e -o pipefail; $(DEMO) 100000 12 | tee results/live/toggle.txt
+	@grep scoreDynamic jit.log > results/live/jit.txt
+
+charts: ## Перерисовать графики в slides/charts/ по результатам из results/
+	node charts/build.mjs
+
+# --- Live show ---
+
+q1: $(JAR) ## Вопрос 1: вес 0 в поле и в static final, массив на 10 млн
+	@$(SHOW) 'TogglesBench.(beanField|staticFinal)' -p weight=0 -p size=10000000 $(BRIEF)
+
+trust: $(JAR) ## Акт 1: что C2 считает константой
+	@$(SHOW) TrustBench $(BRIEF)
+
+flags: $(JAR) ## Акт 1: выключенный флаг в пяти местах
+	@$(SHOW) FlagsBench -p size=1000000 $(BRIEF)
+
+demo: $(JAR) ## Акт 1: вес переключается на лету каждые 3 секунды
+	@rm -f jit.log
+	$(DEMO)
+
+demo-jit: ## Для второго окна терминала: что JIT делает с scoreDynamic во время демо
+	tail -F jit.log | grep --line-buffered scoreDynamic
+
+q2: $(JAR) ## Вопрос 2: long[] на 1 млн, случайный и отсортированный, с cmov и с веткой
+	@$(SHOW) BranchBench -tu ms $(BRIEF)
+
+q3: $(JAR) ## Вопрос 3: обход ArrayList<Long> на 10 млн до сортировки и после
+	@$(SHOW) 'LocalityBench.sum$$' -p size=10000000 -p order=ALLOCATION,SORTED -tu ms $(BRIEF)
+
+q4: $(JAR) ## Вопрос 4: тот же список с условием и настоящей веткой
+	@$(SHOW) LocalityBench.sumIfLargeBranchy -p size=10000000 -p order=ALLOCATION,SORTED -tu ms $(BRIEF)
+
+gc: $(JAR) ## Акт 2, поворот: отсортированный список до молодой сборки и после неё
+	@$(SHOW) 'LocalityBench.sum$$' -p size=10000000 -p order=SORTED,SORTED_THEN_YOUNG_GC -tu ms $(BRIEF)
+
+# The command line replaces the Serial GC and the 2 GB young generation that LocalityBench sets with annotations
+gc-default: $(JAR) ## То же, что gc, но с настройками JVM по умолчанию: молодая сборка возвращает лишь часть скорости
+	@$(SHOW) 'LocalityBench.sum$$' -p size=10000000 -p order=SORTED,SORTED_THEN_YOUNG_GC \
+		-jvmArgsAppend "-Xms3g -Xmx3g" -tu ms $(BRIEF)
+
+q5: $(JAR) ## Вопрос 5: шаг 1 и шаг 8 на массиве в 32 КБ
+	@$(SHOW) 'StrideBench.stride(1|8)$$' -p size=4096 $(BRIEF)
+
+q6: $(JAR) ## Вопрос 6: шаги 1, 8 и 16 на массиве в 512 МБ
+	@$(SHOW) 'StrideBench.stride(1|8|16)$$' -p size=67108864 -tu ms $(BRIEF)
+
+steady: $(JAR) ## Акт 1 без JMH на HotSpot: вес в static final и вес в параметре
+	$(JAVA) -Dfeature.weight=0 -cp $(JAR) meetup.jit.ToggleSteadyMain
+
+build/toggles-native: $(JAR)
+	$(NATIVE_IMAGE) -cp build/classes/java/main -o $@ meetup.jit.ToggleSteadyMain
+
+# StaticFlags is initialized while the image is built, so the weight 0 is baked into the image
+build/toggles-native-baked: $(JAR)
+	$(NATIVE_IMAGE) -Dfeature.weight=0 --initialize-at-build-time=meetup.jit.StaticFlags \
+		-cp build/classes/java/main -o $@ meetup.jit.ToggleSteadyMain
+
+native: build/toggles-native ## То же в GraalVM Native Image: вес 0 задан при запуске
+	build/toggles-native -Dfeature.weight=0
+
+native-baked: build/toggles-native-baked ## Native Image с весом 0, зашитым при сборке: при запуске просим вес 3
+	build/toggles-native-baked -Dfeature.weight=3
+
+node-constant: ## Акт 1, Node: цикл остаётся даже с нулём прямо в коде
+	node node/act1-constant.js
+
+node-shapes: ## Акт 1, Node: чем больше форм объектов, тем медленнее чтение поля
+	node node/act1-shapes.js
+
+node-shapes-real: ## Акт 1, Node: необязательное поле и delete меняют форму объекта
+	node node/act1-shapes-real.js
+
+node-branch: ## Акт 2, Node: сортировка ускоряет цикл с условием
+	node node/act2-branch.js
+
+node-locality: ## Акт 2, Node: сортировка объектов и молодая сборка мусора, нужно около 2 ГБ памяти
+	node node/act2-locality.js
+
+node-stride: ## Акт 3, Node: каждый N-й элемент, нужен 1 ГБ памяти
+	node node/act3-stride.js
+
+# --- Cleanup ---
+
+clean: ## Удалить всё собранное, results/ остаётся
+	./gradlew -q clean
+	rm -f jit.log slides/slides.pdf
