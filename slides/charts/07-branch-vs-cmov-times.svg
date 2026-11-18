@@ -7,16 +7,16 @@
 <rect x="100" y="248" width="28" height="18" rx="0" fill="#2563d9"/>
 <text x="140" y="266" font-size="24" font-weight="400" fill="#1f2933" text-anchor="start">отсортированный</text>
 <line x1="196" y1="690" x2="1404" y2="690" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
-<rect x="345" y="586.5162374370256" width="150" height="103.48376256297446" rx="0" fill="#64707d"/>
-<text x="420" y="572.5162374370256" font-size="30" font-weight="700" fill="#64707d" text-anchor="middle">0,54</text>
-<rect x="505" y="586.4224637700897" width="150" height="103.57753622991024" rx="0" fill="#2563d9"/>
-<text x="580" y="572.4224637700897" font-size="30" font-weight="700" fill="#2563d9" text-anchor="middle">0,54</text>
+<rect x="345" y="584.8866630365053" width="150" height="105.11333696349476" rx="0" fill="#64707d"/>
+<text x="420" y="570.8866630365053" font-size="30" font-weight="700" fill="#64707d" text-anchor="middle">0,53</text>
+<rect x="505" y="584.8718439118913" width="150" height="105.12815608810871" rx="0" fill="#2563d9"/>
+<text x="580" y="570.8718439118913" font-size="30" font-weight="700" fill="#2563d9" text-anchor="middle">0,53</text>
 <text x="500" y="728" font-size="26" font-weight="400" fill="#1f2933" text-anchor="middle">по умолчанию</text>
 <text x="500" y="764" font-size="22" font-weight="400" fill="#64748b" text-anchor="middle"></text>
 <rect x="945" y="290" width="150" height="400" rx="0" fill="#64707d"/>
-<text x="1020" y="276" font-size="30" font-weight="700" fill="#64707d" text-anchor="middle">2,08</text>
-<rect x="1105" y="637.4199460379384" width="150" height="52.5800539620616" rx="0" fill="#2563d9"/>
-<text x="1180" y="623.4199460379384" font-size="30" font-weight="700" fill="#2563d9" text-anchor="middle">0,27</text>
+<text x="1020" y="276" font-size="30" font-weight="700" fill="#64707d" text-anchor="middle">2,03</text>
+<rect x="1105" y="637.2627525486" width="150" height="52.73724745140003" rx="0" fill="#2563d9"/>
+<text x="1180" y="623.2627525486" font-size="30" font-weight="700" fill="#2563d9" text-anchor="middle">0,27</text>
 <text x="1100" y="728" font-size="26" font-weight="400" fill="#1f2933" text-anchor="middle">ветка: cmov запрещён</text>
 <text x="1100" y="764" font-size="22" font-weight="400" fill="#64748b" text-anchor="middle"></text>
 <text x="500" y="440" font-size="30" font-weight="700" fill="#d64545" text-anchor="middle">разницы нет</text>

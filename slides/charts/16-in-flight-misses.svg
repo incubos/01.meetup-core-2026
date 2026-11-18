@@ -40,6 +40,6 @@
 <path d="M413 415 l20 -10 v20 z" fill="#b8c2cc"/>
 <rect x="70" y="585" width="1460" height="110" rx="12" fill="#d6e4fb"/>
 <text x="800" y="650" font-size="29" font-weight="700" fill="#1f2933" text-anchor="middle">байт в секунду на ядро  =  промахи в полёте  ×  размер линии  /  время ответа памяти</text>
-<text x="800" y="768" font-size="28" font-weight="400" fill="#1f2933" text-anchor="middle">Замер на 512 МБ: шаг 1 получает около 30 ГБ/с, шаг 8 около 64 ГБ/с. Ядро и память те же.</text>
+<text x="800" y="768" font-size="28" font-weight="400" fill="#1f2933" text-anchor="middle">Замер на 512 МБ: шаг 1 получает около 30 ГБ/с, шаг 8 около 66 ГБ/с. Ядро и память те же.</text>
 <text x="800" y="818" font-size="28" font-weight="400" fill="#64748b" text-anchor="middle">Гипотеза для шагов 1 и 8: при шаге 8 на линию меньше работы, и в полёте больше линий.</text>
 </svg>

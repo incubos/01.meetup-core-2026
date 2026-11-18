@@ -17,14 +17,14 @@
 <rect x="50" y="446" width="1500" height="100" rx="12" fill="#fad9d7"/>
 <text x="76" y="505" font-size="25" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">final-поле обычного объекта</text>
 <text x="630" y="505" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">не константа: его можно изменить рефлексией</text>
-<text x="1524" y="508" font-size="34" font-weight="700" fill="#d64545" text-anchor="end">0,54 мс</text>
+<text x="1524" y="508" font-size="34" font-weight="700" fill="#d64545" text-anchor="end">0,49 мс</text>
 <rect x="50" y="564" width="1500" height="100" rx="12" fill="#fad9d7"/>
 <text x="76" y="623" font-size="25" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">обычное поле (Spring-бин)</text>
 <text x="630" y="623" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">не константа: значение читается из объекта</text>
-<text x="1524" y="626" font-size="34" font-weight="700" fill="#d64545" text-anchor="end">0,60 мс</text>
+<text x="1524" y="626" font-size="34" font-weight="700" fill="#d64545" text-anchor="end">0,49 мс</text>
 <rect x="50" y="682" width="1500" height="100" rx="12" fill="#fad9d7"/>
 <text x="76" y="741" font-size="25" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">static final double, mix(v) * 0.0</text>
 <text x="630" y="741" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">константа, но x * 0.0 не всегда 0: NaN, ∞, −0.0</text>
-<text x="1524" y="744" font-size="34" font-weight="700" fill="#d64545" text-anchor="end">0,77 мс</text>
+<text x="1524" y="744" font-size="34" font-weight="700" fill="#d64545" text-anchor="end">0,73 мс</text>
 <text x="50" y="846" font-size="26" font-weight="400" fill="#64748b" text-anchor="start">Зелёные строки: цикл исчез. Красные: цикл выполняется на каждом вызове.</text>
 </svg>

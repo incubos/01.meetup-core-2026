@@ -15,5 +15,5 @@
 <rect x="480" y="480" width="462.29508196721315" height="56" rx="0" fill="#b8c2cc"/>
 <text x="958.2950819672132" y="520" font-size="34" font-weight="700" fill="#1f2933" text-anchor="start">0,30</text>
 <text x="50" y="660" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">С нулём в коде проход занимает 0,51 мс: в 1,7 раза дольше пустого цикла.</text>
-<text x="50" y="704" font-size="26" font-weight="700" fill="#d64545" text-anchor="start">В Java тот же приём на массиве в 10 млн убрал цикл целиком: 5,0 мс превратились в 0,5 нс.</text>
+<text x="50" y="704" font-size="26" font-weight="700" fill="#d64545" text-anchor="start">В Java тот же приём на массиве в 10 млн убрал цикл целиком: 5,2 мс превратились в 0,5 нс.</text>
 </svg>

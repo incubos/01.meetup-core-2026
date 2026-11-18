@@ -112,5 +112,5 @@
 <text x="1215" y="628" font-size="30" font-weight="700" fill="#1f9458" text-anchor="middle">GC разложил объекты в порядке массива</text>
 <rect x="50" y="700" width="1500" height="130" rx="12" fill="#d6efe1"/>
 <text x="80" y="748" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">Копирующая сборка обходит массив ссылок по порядку и кладёт каждый Long следом за предыдущим.</text>
-<text x="80" y="796" font-size="27" font-weight="700" fill="#1f2933" text-anchor="start">Обход: 59 мс → 4,8 мс.  С условием и веткой: 61 мс → 5,4 мс, это быстрее и порядка добавления (35 мс).</text>
+<text x="80" y="796" font-size="27" font-weight="700" fill="#1f2933" text-anchor="start">Обход: 56 мс → 4,2 мс.  С условием и веткой: 57 мс → 4,7 мс, это быстрее и порядка добавления (35 мс).</text>
 </svg>

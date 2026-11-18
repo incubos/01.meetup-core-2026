@@ -3,14 +3,14 @@
 <text x="50" y="68" font-size="40" font-weight="700" fill="#1f2933" text-anchor="start">Node.js: чем больше разных форм объектов, тем медленнее чтение поля</text>
 <text x="50" y="114" font-size="25" font-weight="400" fill="#64748b" text-anchor="start">Чтение arr[i].x, нс на объект. Node 26, Apple M3</text>
 <line x1="76" y1="690" x2="864" y2="690" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
-<rect x="151.5" y="581.4705882352941" width="117" height="108.52941176470587" rx="0" fill="#2563d9"/>
-<text x="210" y="565.4705882352941" font-size="32" font-weight="700" fill="#1f2933" text-anchor="middle">0,72</text>
+<rect x="151.5" y="580.2602230483271" width="117" height="109.73977695167287" rx="0" fill="#2563d9"/>
+<text x="210" y="564.2602230483271" font-size="32" font-weight="700" fill="#1f2933" text-anchor="middle">0,72</text>
 <text x="210" y="726" font-size="28" font-weight="400" fill="#1f2933" text-anchor="middle">1 форма</text>
-<rect x="411.5" y="497.0588235294118" width="117" height="192.9411764705882" rx="0" fill="#64707d"/>
-<text x="470" y="481.0588235294118" font-size="32" font-weight="700" fill="#1f2933" text-anchor="middle">1,28</text>
+<rect x="411.5" y="501.003717472119" width="117" height="188.99628252788105" rx="0" fill="#64707d"/>
+<text x="470" y="485.003717472119" font-size="32" font-weight="700" fill="#1f2933" text-anchor="middle">1,24</text>
 <text x="470" y="726" font-size="28" font-weight="400" fill="#1f2933" text-anchor="middle">4 формы</text>
-<rect x="671.5" y="280" width="117" height="410" rx="0" fill="#d64545"/>
-<text x="730" y="264" font-size="32" font-weight="700" fill="#1f2933" text-anchor="middle">2,72</text>
+<rect x="671.5" y="279.99999999999994" width="117" height="410.00000000000006" rx="0" fill="#d64545"/>
+<text x="730" y="263.99999999999994" font-size="32" font-weight="700" fill="#1f2933" text-anchor="middle">2,69</text>
 <text x="730" y="726" font-size="28" font-weight="400" fill="#1f2933" text-anchor="middle">8 форм</text>
 <text x="980" y="330" font-size="26" font-weight="400" fill="#64748b" text-anchor="start">Те же поля, другой порядок:</text>
 <text x="980" y="390" font-size="30" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">{ x: 1, y: 2 }</text>

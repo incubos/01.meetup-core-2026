@@ -9,20 +9,20 @@
 <rect x="760" y="182" width="28" height="18" rx="0" fill="#1f9458"/>
 <text x="800" y="200" font-size="24" font-weight="400" fill="#1f2933" text-anchor="start">после сборки мусора</text>
 <line x1="96" y1="640" x2="1544" y2="640" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
-<rect x="270" y="603.1401869158879" width="120" height="36.85981308411215" rx="0" fill="#64707d"/>
-<text x="330" y="589.1401869158879" font-size="30" font-weight="700" fill="#64707d" text-anchor="middle">5,8</text>
-<rect x="400" y="318.4299065420561" width="120" height="321.5700934579439" rx="0" fill="#d64545"/>
-<text x="460" y="304.4299065420561" font-size="30" font-weight="700" fill="#d64545" text-anchor="middle">50,6</text>
-<rect x="530" y="300.6355140186916" width="120" height="339.3644859813084" rx="0" fill="#1f9458"/>
-<text x="590" y="286.6355140186916" font-size="30" font-weight="700" fill="#1f9458" text-anchor="middle">53,4</text>
+<rect x="270" y="600.7692307692307" width="120" height="39.23076923076923" rx="0" fill="#64707d"/>
+<text x="330" y="586.7692307692307" font-size="30" font-weight="700" fill="#64707d" text-anchor="middle">5,7</text>
+<rect x="400" y="302.753036437247" width="120" height="337.246963562753" rx="0" fill="#d64545"/>
+<text x="460" y="288.753036437247" font-size="30" font-weight="700" fill="#d64545" text-anchor="middle">49,0</text>
+<rect x="530" y="307.57085020242914" width="120" height="332.42914979757086" rx="0" fill="#1f9458"/>
+<text x="590" y="293.57085020242914" font-size="30" font-weight="700" fill="#1f9458" text-anchor="middle">48,3</text>
 <text x="460" y="678" font-size="26" font-weight="400" fill="#1f2933" text-anchor="middle">по умолчанию</text>
 <text x="460" y="714" font-size="22" font-weight="400" fill="#64748b" text-anchor="middle">молодое поколение маленькое</text>
-<rect x="990" y="601.2336448598131" width="120" height="38.76635514018692" rx="0" fill="#64707d"/>
-<text x="1050" y="587.2336448598131" font-size="30" font-weight="700" fill="#64707d" text-anchor="middle">6,1</text>
+<rect x="990" y="598.7044534412955" width="120" height="41.29554655870445" rx="0" fill="#64707d"/>
+<text x="1050" y="584.7044534412955" font-size="30" font-weight="700" fill="#64707d" text-anchor="middle">6,0</text>
 <rect x="1120" y="300" width="120" height="340" rx="0" fill="#d64545"/>
-<text x="1180" y="286" font-size="30" font-weight="700" fill="#d64545" text-anchor="middle">53,5</text>
-<rect x="1250" y="603.7757009345794" width="120" height="36.22429906542056" rx="0" fill="#1f9458"/>
-<text x="1310" y="589.7757009345794" font-size="30" font-weight="700" fill="#1f9458" text-anchor="middle">5,7</text>
+<text x="1180" y="286" font-size="30" font-weight="700" fill="#d64545" text-anchor="middle">49,4</text>
+<rect x="1250" y="601.4574898785426" width="120" height="38.54251012145749" rx="0" fill="#1f9458"/>
+<text x="1310" y="587.4574898785426" font-size="30" font-weight="700" fill="#1f9458" text-anchor="middle">5,6</text>
 <text x="1180" y="678" font-size="26" font-weight="400" fill="#1f2933" text-anchor="middle">с флагами semi-space-size=512 (min и max)</text>
 <text x="1180" y="714" font-size="22" font-weight="400" fill="#64748b" text-anchor="middle">молодое поколение увеличено</text>
 <text x="50" y="790" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">По умолчанию объекты успевают уйти в старое поколение, и сборка их не двигает.</text>

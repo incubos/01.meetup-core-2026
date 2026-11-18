@@ -7,10 +7,10 @@
 <rect x="100" y="248" width="28" height="18" rx="0" fill="#2563d9"/>
 <text x="140" y="266" font-size="24" font-weight="400" fill="#1f2933" text-anchor="start">отсортированный</text>
 <line x1="96" y1="660" x2="1544" y2="660" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
-<rect x="225" y="592.0475741348672" width="110" height="67.95242586513282" rx="0" fill="#64707d"/>
-<text x="280" y="578.0475741348672" font-size="30" font-weight="700" fill="#64707d" text-anchor="middle">0,54</text>
-<rect x="345" y="591.9859978257657" width="110" height="68.01400217423424" rx="0" fill="#2563d9"/>
-<text x="400" y="577.9859978257657" font-size="30" font-weight="700" fill="#2563d9" text-anchor="middle">0,54</text>
+<rect x="225" y="592.7004211521535" width="110" height="67.29957884784659" rx="0" fill="#64707d"/>
+<text x="280" y="578.7004211521535" font-size="30" font-weight="700" fill="#64707d" text-anchor="middle">0,53</text>
+<rect x="345" y="592.690933099788" width="110" height="67.309066900212" rx="0" fill="#2563d9"/>
+<text x="400" y="578.690933099788" font-size="30" font-weight="700" fill="#2563d9" text-anchor="middle">0,53</text>
 <text x="340" y="698" font-size="26" font-weight="400" fill="#1f2933" text-anchor="middle">Java</text>
 <text x="340" y="734" font-size="22" font-weight="400" fill="#64748b" text-anchor="middle"></text>
 <rect x="705" y="300" width="110" height="360" rx="0" fill="#64707d"/>

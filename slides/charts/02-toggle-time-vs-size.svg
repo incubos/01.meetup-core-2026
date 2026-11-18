@@ -14,19 +14,19 @@
 <text x="691" y="808" font-size="24" font-weight="400" fill="#64748b" text-anchor="middle">100 тыс.</text>
 <text x="1139" y="808" font-size="24" font-weight="400" fill="#64748b" text-anchor="middle">10 млн</text>
 <text x="848" y="852" font-size="24" font-weight="400" fill="#64748b" text-anchor="middle">элементов в массиве</text>
-<path d="M243 530.1 L691 393.0 L1139 254.8" fill="none" stroke="#64707d" stroke-width="5" stroke-linejoin="round"/>
-<circle cx="243" cy="530.1" r="10" fill="#64707d"/>
+<path d="M243 530.9 L691 393.0 L1139 253.8" fill="none" stroke="#64707d" stroke-width="5" stroke-linejoin="round"/>
+<circle cx="243" cy="530.9" r="10" fill="#64707d"/>
 <circle cx="691" cy="393.0" r="10" fill="#64707d"/>
-<circle cx="1139" cy="254.8" r="10" fill="#64707d"/>
-<path d="M243 739.0 L691 737.8 L1139 736.8" fill="none" stroke="#2563d9" stroke-width="7" stroke-linejoin="round"/>
-<circle cx="243" cy="739.0" r="10" fill="#2563d9"/>
-<circle cx="691" cy="737.8" r="10" fill="#2563d9"/>
-<circle cx="1139" cy="736.8" r="10" fill="#2563d9"/>
-<text x="521" y="352.96846566657325" font-size="28" font-weight="700" fill="#1f2933" text-anchor="middle">вес в поле объекта</text>
-<text x="691" y="707.8092259904053" font-size="28" font-weight="700" fill="#2563d9" text-anchor="middle">вес в static final</text>
-<text x="1185" y="266.8141816897478" font-size="34" font-weight="700" fill="#1f2933" text-anchor="start">5,0 мс</text>
-<text x="1185" y="748.8177162654723" font-size="34" font-weight="700" fill="#2563d9" text-anchor="start">0,5 нс</text>
-<line x1="1139" y1="292.8141816897478" x2="1139" y2="698.8177162654723" stroke="#d64545" stroke-width="4" stroke-linecap="round"/>
-<path d="M1139 282.8141816897478 l-9 18 h18 z M1139 708.8177162654723 l-9 -18 h18 z" fill="#d64545"/>
-<text x="1185" y="505.81594897761005" font-size="32" font-weight="700" fill="#d64545" text-anchor="start">в 10 миллионов раз</text>
+<circle cx="1139" cy="253.8" r="10" fill="#64707d"/>
+<path d="M243 740.0 L691 740.3 L1139 740.2" fill="none" stroke="#2563d9" stroke-width="7" stroke-linejoin="round"/>
+<circle cx="243" cy="740.0" r="10" fill="#2563d9"/>
+<circle cx="691" cy="740.3" r="10" fill="#2563d9"/>
+<circle cx="1139" cy="740.2" r="10" fill="#2563d9"/>
+<text x="521" y="352.9672592399646" font-size="28" font-weight="700" fill="#1f2933" text-anchor="middle">вес в поле объекта</text>
+<text x="691" y="710.2824736060429" font-size="28" font-weight="700" fill="#2563d9" text-anchor="middle">вес в static final</text>
+<text x="1185" y="265.7852050707141" font-size="34" font-weight="700" fill="#1f2933" text-anchor="start">5,2 мс</text>
+<text x="1185" y="752.1860137765285" font-size="34" font-weight="700" fill="#2563d9" text-anchor="start">0,5 нс</text>
+<line x1="1139" y1="291.7852050707141" x2="1139" y2="702.1860137765285" stroke="#d64545" stroke-width="4" stroke-linecap="round"/>
+<path d="M1139 281.7852050707141 l-9 18 h18 z M1139 712.1860137765285 l-9 -18 h18 z" fill="#d64545"/>
+<text x="1185" y="506.9856094236213" font-size="32" font-weight="700" fill="#d64545" text-anchor="start">в 10 миллионов раз</text>
 </svg>
