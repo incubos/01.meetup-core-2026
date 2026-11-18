@@ -34,8 +34,8 @@ DEMO := $(JAVA) -XX:+UnlockDiagnosticVMOptions -XX:-DisplayVMOutput -XX:+LogVMOu
 	-XX:+PrintCompilation -cp $(JAR) meetup.jit.ToggleLiveDemo
 
 .DEFAULT_GOAL := help
-.PHONY: help slides pdf build bench measure check-quiet measure-jmh measure-node measure-live results/machine.txt \
-	charts q1 trust flags demo demo-jit q2 q3 q4 gc gc-default q5 q6 steady native native-baked \
+.PHONY: help slides pdf build bench measure check-quiet measure-jmh measure-node measure-live measure-extra \
+	results/machine.txt charts q1 trust flags demo demo-jit q2 q3 q4 gc gc-default q5 q6 steady native native-baked \
 	node-constant node-shapes node-shapes-real node-branch node-locality node-stride clean
 
 help: ## Показать этот список
@@ -66,7 +66,7 @@ bench: $(JAR) ## Запустить JMH как есть: make bench BENCH=Stride
 CAFFEINATE := $(shell command -v caffeinate >/dev/null 2>&1 && echo caffeinate -i)
 
 measure: check-quiet ## Полный замер на этой машине, результаты ложатся в results/
-	$(CAFFEINATE) $(MAKE) measure-jmh measure-node measure-live
+	$(CAFFEINATE) $(MAKE) measure-jmh measure-node measure-live measure-extra
 
 # Background load spoils the numbers. The check samples the CPU for two seconds and names the busiest processes.
 check-quiet: ## Проверить, что машина достаточно свободна для замера (macOS)
@@ -107,6 +107,28 @@ measure-live: $(JAR) ## Живое демо на 12 секунд, вывод и 
 	@rm -f jit.log
 	@set -e -o pipefail; $(DEMO) 100000 12 | tee results/live/toggle.txt
 	@grep scoreDynamic jit.log > results/live/jit.txt
+
+# Each run changes one thing against the main set: the JVM flags of a single benchmark or the compiler of the demo.
+# The command line replaces the flags that the annotations set, so the heap flags are repeated here.
+measure-extra: $(JAR) ## Замеры для слайдов: gc-default, без векторизации, Native Image, в results/extra/
+	@mkdir -p results/extra
+	@set -e -o pipefail; \
+	$(JAVA) -jar $(JAR) -foe true 'LocalityBench.sum$$' -p size=10000000 -p order=SORTED,SORTED_THEN_YOUNG_GC \
+		-jvmArgsAppend "-Xms3g -Xmx3g" -rf json -rff results/extra/GcDefault.json; \
+	$(JAVA) -jar $(JAR) -foe true 'BranchBench.sumIfLarge$$' \
+		-jvmArgsAppend "-Xms1g -Xmx1g -XX:-UseSuperWord" -rf json -rff results/extra/BranchNoSuperWord.json; \
+	for name in GcDefault BranchNoSuperWord; do \
+		sed -E 's#("jvm" : )"[^"]*"#\1"java"#' results/extra/$$name.json > results/extra/$$name.json.tmp; \
+		mv results/extra/$$name.json.tmp results/extra/$$name.json; \
+	done
+	@if [ -x "$(NATIVE_IMAGE)" ]; then \
+		set -e -o pipefail; \
+		$(MAKE) --no-print-directory build/toggles-native build/toggles-native-baked > /dev/null; \
+		build/toggles-native -Dfeature.weight=0 | tee results/extra/native.txt; \
+		build/toggles-native-baked -Dfeature.weight=3 | tee results/extra/native-baked.txt; \
+	else \
+		echo "native-image не найден, замеры Native Image пропущены"; \
+	fi
 
 charts: ## Перерисовать графики в slides/charts/ по результатам из results/
 	node charts/build.mjs
