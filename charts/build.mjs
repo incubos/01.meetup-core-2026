@@ -763,7 +763,7 @@ charts['07-branch-vs-cmov-times'] = () => {
   const plain = [ms('sumIfLarge', false), ms('sumIfLarge', true)];
   const branchy = [ms('sumIfLargeBranchy', false), ms('sumIfLargeBranchy', true)];
   const plainRatio = Math.max(...plain) / Math.min(...plain);
-  expect('07', plainRatio < 1.25, 'без ветки порядок данных не важен', ...plain);
+  expect('07', plainRatio < 1.25, 'по умолчанию порядок данных не важен', ...plain);
   expect('07', branchy[0] > branchy[1] * 2, 'с веткой сортировка ускоряет', ...branchy);
   const group = (label, values) => ({ label, bars: orderPair(values) });
   return frame(
@@ -775,7 +775,7 @@ charts['07-branch-vs-cmov-times'] = () => {
       x0: 200,
       x1: 1400,
       width: 150,
-      groups: [group('как скомпилировал C2: cmov', plain), group('ветка: cmov запрещён', branchy)],
+      groups: [group('по умолчанию', plain), group('ветка: cmov запрещён', branchy)],
     }),
     text(500, 440, 'разницы нет', { size: 30, weight: 700, anchor: 'middle', fill: C.red }),
     text(1290, 470, times(branchy[0] / branchy[1]), { size: 30, weight: 700, fill: C.red }),
@@ -809,24 +809,24 @@ charts['08-branch-predictor'] = () => {
     text(1150, y + 48, note, { size: 24, fill: C.muted }),
   ];
   return frame(
-    'Ветка зависит от порядка данных, cmov не зависит',
-    'Каждый квадрат — один элемент: условие v >= порог истинно (синий) или ложно (серый)',
-    row(236, 'Ветка,', 'случайный порядок', random, C.red, 'ошибка на каждом втором'),
+    'Ветка зависит от порядка данных, цикл по умолчанию не зависит',
+    'Схема, не замер: квадрат — один элемент, условие v >= порог истинно (синий) или ложно (серый)',
+    row(236, 'Ветка,', 'случайный порядок', random, C.red, 'ошибок много'),
     squares(236, taken.map(yes => (yes ? C.blue : C.bar))),
     missed.map(i => cross(i, 308)),
-    row(406, 'Ветка,', 'отсортировано', sorted, C.green, 'одна ошибка на весь массив'),
+    row(406, 'Ветка,', 'отсортировано', sorted, C.green, 'ошибка на границе'),
     squares(406, taken.map((_, i) => (i < 12 ? C.bar : C.blue))),
     cross(12, 478),
-    row(576, 'cmov,', 'любой порядок', cmov, C.blue, 'перехода нет, угадывать нечего'),
+    row(576, 'По умолчанию,', 'любой порядок', cmov, C.blue, 'порядок не важен'),
     squares(576, taken.map(yes => (yes ? C.blueBg : C.panel))),
     line(50, 700, 1550, 700, C.grid, { width: 3 }),
     notes(
       756,
-      ['✗ — предсказатель переходов ошибся.'],
-      [`На случайных данных ветка добавляет около ${time((random - sorted) / 1e6)} на элемент:`
-        + ' процессор выбрасывает начатую работу.'],
+      ['✗ — ошибка предсказателя переходов: процессор выбрасывает начатую работу.'],
+      [`На случайных данных ветка добавляет около ${time((random - sorted) / 1e6)} на элемент.`],
       [`Без запрета cmov порядок данных не влияет: ${time(cmov)} на случайных`
         + ` и ${time(cmovSorted)} на отсортированных.`],
+      ['Что без запрета в цикле нет перехода, следует из замера: машинный код не дизассемблировали.'],
     ),
   );
 };
@@ -1151,7 +1151,7 @@ charts['20-node-branch'] = () => {
     }),
     notes(
       790,
-      ['Java сама убрала ветку из машинного кода. V8 её оставил.'],
+      ['Java: порядок данных не важен. V8: сортировка ускоряет цикл с веткой.'],
       ['В Node ветку можно убрать вручную, и порядок данных перестаёт влиять.', { weight: 700, fill: C.blue }],
     ),
   );

@@ -25,6 +25,6 @@
 <text x="1360" y="572.7368421052631" font-size="30" font-weight="700" fill="#2563d9" text-anchor="middle">0,58</text>
 <text x="1300" y="698" font-size="26" font-weight="400" fill="#1f2933" text-anchor="middle">Node.js, условие без ветки</text>
 <text x="1300" y="734" font-size="22" font-weight="400" fill="#64748b" text-anchor="middle"></text>
-<text x="50" y="790" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">Java сама убрала ветку из машинного кода. V8 её оставил.</text>
+<text x="50" y="790" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">Java: порядок данных не важен. V8: сортировка ускоряет цикл с веткой.</text>
 <text x="50" y="834" font-size="26" font-weight="700" fill="#2563d9" text-anchor="start">В Node ветку можно убрать вручную, и порядок данных перестаёт влиять.</text>
 </svg>

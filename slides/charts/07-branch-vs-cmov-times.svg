@@ -11,7 +11,7 @@
 <text x="420" y="572.5162374370256" font-size="30" font-weight="700" fill="#64707d" text-anchor="middle">0,54</text>
 <rect x="505" y="586.4224637700897" width="150" height="103.57753622991024" rx="0" fill="#2563d9"/>
 <text x="580" y="572.4224637700897" font-size="30" font-weight="700" fill="#2563d9" text-anchor="middle">0,54</text>
-<text x="500" y="728" font-size="26" font-weight="400" fill="#1f2933" text-anchor="middle">как скомпилировал C2: cmov</text>
+<text x="500" y="728" font-size="26" font-weight="400" fill="#1f2933" text-anchor="middle">по умолчанию</text>
 <text x="500" y="764" font-size="22" font-weight="400" fill="#64748b" text-anchor="middle"></text>
 <rect x="945" y="290" width="150" height="400" rx="0" fill="#64707d"/>
 <text x="1020" y="276" font-size="30" font-weight="700" fill="#64707d" text-anchor="middle">2,08</text>

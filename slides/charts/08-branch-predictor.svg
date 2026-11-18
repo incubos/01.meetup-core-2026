@@ -1,11 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="884" viewBox="0 0 1600 884" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
-<rect x="0" y="0" width="1600" height="884" fill="#fff"/>
-<text x="50" y="68" font-size="40" font-weight="700" fill="#1f2933" text-anchor="start">Ветка зависит от порядка данных, cmov не зависит</text>
-<text x="50" y="114" font-size="25" font-weight="400" fill="#64748b" text-anchor="start">Каждый квадрат — один элемент: условие v &gt;= порог истинно (синий) или ложно (серый)</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="928" viewBox="0 0 1600 928" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="0" width="1600" height="928" fill="#fff"/>
+<text x="50" y="68" font-size="40" font-weight="700" fill="#1f2933" text-anchor="start">Ветка зависит от порядка данных, цикл по умолчанию не зависит</text>
+<text x="50" y="114" font-size="25" font-weight="400" fill="#64748b" text-anchor="start">Схема, не замер: квадрат — один элемент, условие v &gt;= порог истинно (синий) или ложно (серый)</text>
 <text x="50" y="244" font-size="30" font-weight="700" fill="#1f2933" text-anchor="start">Ветка,</text>
 <text x="50" y="280" font-size="24" font-weight="400" fill="#64748b" text-anchor="start">случайный порядок</text>
 <text x="1150" y="248" font-size="38" font-weight="700" fill="#d64545" text-anchor="start">2,1 мс</text>
-<text x="1150" y="284" font-size="24" font-weight="400" fill="#64748b" text-anchor="start">ошибка на каждом втором</text>
+<text x="1150" y="284" font-size="24" font-weight="400" fill="#64748b" text-anchor="start">ошибок много</text>
 <rect x="300" y="236" width="29" height="40" rx="0" fill="#2563d9"/>
 <rect x="334" y="236" width="29" height="40" rx="0" fill="#2563d9"/>
 <rect x="368" y="236" width="29" height="40" rx="0" fill="#b8c2cc"/>
@@ -48,7 +48,7 @@
 <text x="50" y="414" font-size="30" font-weight="700" fill="#1f2933" text-anchor="start">Ветка,</text>
 <text x="50" y="450" font-size="24" font-weight="400" fill="#64748b" text-anchor="start">отсортировано</text>
 <text x="1150" y="418" font-size="38" font-weight="700" fill="#1f9458" text-anchor="start">0,27 мс</text>
-<text x="1150" y="454" font-size="24" font-weight="400" fill="#64748b" text-anchor="start">одна ошибка на весь массив</text>
+<text x="1150" y="454" font-size="24" font-weight="400" fill="#64748b" text-anchor="start">ошибка на границе</text>
 <rect x="300" y="406" width="29" height="40" rx="0" fill="#b8c2cc"/>
 <rect x="334" y="406" width="29" height="40" rx="0" fill="#b8c2cc"/>
 <rect x="368" y="406" width="29" height="40" rx="0" fill="#b8c2cc"/>
@@ -74,10 +74,10 @@
 <rect x="1048" y="406" width="29" height="40" rx="0" fill="#2563d9"/>
 <rect x="1082" y="406" width="29" height="40" rx="0" fill="#2563d9"/>
 <text x="722" y="478" font-size="24" font-weight="400" fill="#d64545" text-anchor="middle">✗</text>
-<text x="50" y="584" font-size="30" font-weight="700" fill="#1f2933" text-anchor="start">cmov,</text>
+<text x="50" y="584" font-size="30" font-weight="700" fill="#1f2933" text-anchor="start">По умолчанию,</text>
 <text x="50" y="620" font-size="24" font-weight="400" fill="#64748b" text-anchor="start">любой порядок</text>
 <text x="1150" y="588" font-size="38" font-weight="700" fill="#2563d9" text-anchor="start">0,54 мс</text>
-<text x="1150" y="624" font-size="24" font-weight="400" fill="#64748b" text-anchor="start">перехода нет, угадывать нечего</text>
+<text x="1150" y="624" font-size="24" font-weight="400" fill="#64748b" text-anchor="start">порядок не важен</text>
 <rect x="300" y="576" width="29" height="40" rx="0" fill="#d6e4fb"/>
 <rect x="334" y="576" width="29" height="40" rx="0" fill="#d6e4fb"/>
 <rect x="368" y="576" width="29" height="40" rx="0" fill="#eef1f6"/>
@@ -103,7 +103,8 @@
 <rect x="1048" y="576" width="29" height="40" rx="0" fill="#eef1f6"/>
 <rect x="1082" y="576" width="29" height="40" rx="0" fill="#d6e4fb"/>
 <line x1="50" y1="700" x2="1550" y2="700" stroke="#d8dde3" stroke-width="3" stroke-linecap="round"/>
-<text x="50" y="756" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">✗ — предсказатель переходов ошибся.</text>
-<text x="50" y="800" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">На случайных данных ветка добавляет около 1,8 нс на элемент: процессор выбрасывает начатую работу.</text>
+<text x="50" y="756" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">✗ — ошибка предсказателя переходов: процессор выбрасывает начатую работу.</text>
+<text x="50" y="800" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">На случайных данных ветка добавляет около 1,8 нс на элемент.</text>
 <text x="50" y="844" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">Без запрета cmov порядок данных не влияет: 0,54 мс на случайных и 0,54 мс на отсортированных.</text>
+<text x="50" y="888" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">Что без запрета в цикле нет перехода, следует из замера: машинный код не дизассемблировали.</text>
 </svg>
