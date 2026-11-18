@@ -70,7 +70,8 @@ function jmhIn(path, bench, method, params = {}) {
   if (!nsPerUnit) throw new Error(`${name}: неизвестная единица ${scoreUnit}`);
   if (!(scoreError * nsPerUnit <= Math.max(score * nsPerUnit * NOISE_LIMIT, ABSOLUTE_NOISE_NS))) {
     const percent = Math.round(100 * scoreError / score);
-    throw new Error(`${name}: шумный замер, погрешность ${percent}%. Перемерьте: make measure-jmh BENCHES=${bench}`);
+    const again = path.startsWith('extra/') ? 'make measure-extra' : `make measure-jmh BENCHES=${bench}`;
+    throw new Error(`${name}: шумный замер, погрешность ${percent}%. Перемерьте: ${again}`);
   }
   return score * nsPerUnit;
 }
