@@ -696,7 +696,8 @@ charts['05-live-toggle'] = () => {
   const loop = median(windows.filter(window => window.weight !== 0).map(window => window.ns));
   const noLoop = median(windows.filter(window => window.weight === 0).map(window => window.ns));
   expect('05', noLoop < loop / 100, 'с весом 0 вызов на порядки быстрее', noLoop, loop);
-  // Windows where the weight is already 0 but a call still costs a full loop: the new code is not ready yet
+  // Windows where the weight is already 0 but a call still costs more than half of a call with the loop.
+  // The chart does not say why. The demo does not measure the cause.
   const lagging = windows.filter(window => window.weight === 0 && window.ns > loop / 2);
   const seconds = Math.ceil(windows.at(-1).end);
   const left = 190;
@@ -745,7 +746,7 @@ charts['05-live-toggle'] = () => {
     text(middle, y(noLoop) - 28, 'остался вызов nanoTime', blue),
     lagging.map(window => [
       text(x(window.end) + 12, y(window.ns) + 60, 'вес уже 0,', { size: 24, fill: C.red }),
-      text(x(window.end) + 12, y(window.ns) + 94, 'а новый код ещё не готов', { size: 24, fill: C.red }),
+      text(x(window.end) + 12, y(window.ns) + 94, 'а вызов ещё дорогой', { size: 24, fill: C.red }),
     ]),
   );
 };
