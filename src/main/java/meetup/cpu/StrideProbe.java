@@ -18,7 +18,8 @@ public final class StrideProbe {
     private static final int PASSES = 9;
 
     /**
-     * The warmup runs on a small array, so the JIT compiles the loops the usual way and not through OSR.
+     * How many times a loop runs on a small array before its measured passes. A measured pass is a regular call of
+     * a method that already ran this many times.
      */
     private static final int WARMUP_CALLS = 30_000;
 
