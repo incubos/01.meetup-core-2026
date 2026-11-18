@@ -116,8 +116,11 @@ static long weight() throws Throwable {
 
 static void setWeight(long w) {            // а это её замена на лету
     SITE.setTarget(MethodHandles.constant(long.class, w));
+    MutableCallSite.syncAll(new MutableCallSite[] {SITE});
 }
 ```
+
+Без `syncAll` другие потоки вправе пользоваться старой целью неопределённо долго.
 
 ---
 
