@@ -28,7 +28,8 @@ import java.util.concurrent.TimeUnit;
  *
  * <p>Run: java -jar build/libs/benchmarks.jar StrideBench
  *
- * <p>Several threads (total throughput): add -t 4
+ * <p>Total throughput of several threads: add {@code -t 4 -bm thrpt}.
+ * In the average time mode of this class the score is the mean of the times of the threads.
  */
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.MICROSECONDS)
