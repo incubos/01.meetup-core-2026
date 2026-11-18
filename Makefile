@@ -10,13 +10,13 @@ JAVA := $(if $(JAVA_HOME),$(JAVA_HOME)/bin/java,java)
 BENCH ?=
 JMH ?=
 
-# Contents of the full measurement. Narrow it down with make measure-jmh BENCHES=StrideBench
+# Contents of the full measurement. For example, BENCHES=StrideBench narrows it down.
 BENCHES ?= TogglesBench TrustBench FlagsBench BranchBench LocalityBench StrideBench
 NODE_SCRIPTS ?= act1-constant act1-shapes act1-shapes-real act2-branch act2-locality act3-stride
 
 # JMH settings for live demos: one fork, three warmup and three measurement iterations of one second each
 LIVE ?= -f 1 -wi 3 -i 3 -w 1 -r 1
-# JMH launch for live demos. The filter drops service lines and a failing benchmark fails the target
+# JMH launch for live demos. The filter drops service lines and a failing benchmark fails the target.
 SHOW := set -o pipefail; $(JAVA) -jar $(JAR) -foe true
 BRIEF := $(LIVE) 2>&1 | awk -f tools/brief.awk
 
@@ -68,7 +68,7 @@ CAFFEINATE := $(shell command -v caffeinate >/dev/null 2>&1 && echo caffeinate -
 measure: check-quiet ## Полный замер на этой машине, результаты ложатся в results/
 	$(CAFFEINATE) $(MAKE) measure-jmh measure-node measure-live
 
-# Background load spoils the numbers. The check samples the CPU for two seconds and names the busiest processes
+# Background load spoils the numbers. The check samples the CPU for two seconds and names the busiest processes.
 check-quiet: ## Проверить, что машина достаточно свободна для замера (macOS)
 	@if [ "$$(uname)" != Darwin ]; then echo "Check skipped: it needs macOS top"; exit 0; fi; \
 	idle=$$(top -l 2 -s 2 -n 0 | grep "CPU usage" | tail -1 | sed -E "s/.* ([0-9]+)[.,][0-9]+% idle.*/\1/"); \

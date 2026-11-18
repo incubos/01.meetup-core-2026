@@ -1,5 +1,6 @@
 'use strict';
 // Act 1 for Node.js: V8 knows the value of the constant but the loop still runs
+//
 // Run from the project root:  MASK=0 node node/act1-constant.js
 
 const MASK = Number(process.env.MASK ?? 0) | 0;   // A numeric feature from the environment: 0 means off

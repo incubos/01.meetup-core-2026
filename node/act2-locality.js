@@ -1,6 +1,7 @@
 'use strict';
 // Act 2 for Node.js: sorting an array of objects breaks the order in memory.
 // Garbage collection restores the order only while the objects are still in the young generation.
+//
 // Run from the project root:  node node/act2-locality.js     (needs about 2 GB of free memory)
 const { execFileSync } = require('node:child_process');
 

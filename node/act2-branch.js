@@ -1,5 +1,6 @@
 'use strict';
 // Act 2 for Node.js: the Stack Overflow classic. In Node sorting speeds up a loop with a condition.
+//
 // Run from the project root:  node node/act2-branch.js
 const { execFileSync } = require('node:child_process');
 

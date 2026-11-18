@@ -1,4 +1,5 @@
 // Builds the slide charts from the measurement results: results/ -> slides/charts/*.svg
+//
 // Run from the project root: node charts/build.mjs
 //
 // Chart titles and captions depend on the numbers. When a measurement stops confirming what a chart says,
@@ -52,7 +53,7 @@ function jmhRows(bench) {
 const NOISE_LIMIT = 0.15;
 
 // For a result of about a nanosecond the relative error says nothing: jitter of a fraction of a clock cycle
-// is already tens of percent. A cycle of a 4 GHz core is 0.25 ns, so below a nanosecond the absolute error decides
+// is already tens of percent. A cycle of a 4 GHz core is 0.25 ns, so below a nanosecond the absolute error decides.
 const ABSOLUTE_NOISE_NS = 0.15;
 
 // Time of one benchmark call in nanoseconds. A noisy measurement never reaches a chart.
@@ -129,7 +130,7 @@ function short(value) {
 }
 
 // Time with the unit in which the number falls between 0.1 and 100.
-// A result below a nanosecond keeps one digit because the second one is below the measurement jitter
+// A result below a nanosecond keeps one digit because the second one is below the measurement jitter.
 function time(ns) {
   if (ns < 1) return `${ru(ns, 1)} нс`;
   if (ns < 100) return `${short(ns)} нс`;
@@ -144,7 +145,7 @@ function plural(n, one, few, many) {
 }
 
 // A ratio in Russian words: "в 13 раз", "в 2,1 раза", "в 10 миллионов раз".
-// Millions keep one significant digit: the divisor is a result of about a nanosecond, so more digits would be noise
+// Millions keep one significant digit: the divisor is a result of about a nanosecond, so more digits would be noise.
 function times(ratio) {
   // The thresholds are the points where the rounded number reaches the next unit: 999.5 thousands round to a million
   if (ratio >= 999500) {
@@ -409,7 +410,7 @@ function stepSixteen(ratio) {
 
 const charts = {};
 
-// The three floors diagram of the opening slide. It is a chart so its labels can be edited as text
+// The three floors diagram of the opening slide. It is a chart so its labels can be edited as text.
 charts['01-three-floors'] = () => {
   const floors = [
     {
@@ -459,7 +460,7 @@ charts['01-three-floors'] = () => {
 };
 
 // The five steps in which C2 turns the loop into a return. The steps are the logic of the optimization.
-// That the loop is gone shows in the call time, not in this picture
+// That the loop is gone shows in the call time, not in this picture.
 charts['03-c2-folding'] = () => {
   const steps = [
     ['static final: подставляем значение', 'for (long v : data)  s += mix(v) * 0;'],
@@ -695,7 +696,7 @@ charts['05-live-toggle'] = () => {
   const loop = median(windows.filter(window => window.weight !== 0).map(window => window.ns));
   const noLoop = median(windows.filter(window => window.weight === 0).map(window => window.ns));
   expect('05', noLoop < loop / 100, 'с весом 0 вызов на порядки быстрее', noLoop, loop);
-  // Windows where the weight is already 0 but a call still costs a full loop: the new code is not ready yet.
+  // Windows where the weight is already 0 but a call still costs a full loop: the new code is not ready yet
   const lagging = windows.filter(window => window.weight === 0 && window.ns > loop / 2);
   const seconds = Math.ceil(windows.at(-1).end);
   const left = 190;
@@ -704,7 +705,7 @@ charts['05-live-toggle'] = () => {
   const top = 190;
   const x = t => left + (right - left) * t / seconds;
   const y = ns => bottom - Math.log10(Math.max(ns, 1)) * 100;
-  // Periods of a constant weight: from the start to the first switch, then from switch to switch.
+  // Periods of a constant weight: from the start to the first switch, then from switch to switch
   const periods = [{ at: 0, weight: windows[0].weight }, ...switches]
     .map((change, i, all) => ({ from: change.at, to: all[i + 1]?.at ?? seconds, weight: change.weight }))
     .filter(period => period.to > period.from);
@@ -1255,7 +1256,7 @@ function slideLines() {
 // ---------- Build ----------
 
 // Slide number and title for every picture that slides.md embeds, by the path written in the Markdown.
-// Slides are separated by a line of three dashes. The front matter does not count as a slide
+// Slides are separated by a line of three dashes. The front matter does not count as a slide.
 function slideIndex() {
   const text = readFileSync('slides/slides.md', 'utf8').split('\n');
   const index = new Map();
@@ -1279,7 +1280,7 @@ function slideIndex() {
   return index;
 }
 
-// The slide that shows a chart, for the progress line. Empty when slides.md is not readable
+// The slide that shows a chart, for the progress line. Empty when slides.md is not readable.
 function slideNote(name) {
   try {
     const where = slideIndex().get(`charts/${name}.svg`);

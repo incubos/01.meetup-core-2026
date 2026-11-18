@@ -1,5 +1,6 @@
 'use strict';
 // Act 1 for Node.js: object shapes from real code. An optional field and delete change the shape of an object.
+//
 // Run from the project root:  node node/act1-shapes-real.js
 const { execFileSync } = require('node:child_process');
 
@@ -10,7 +11,7 @@ const variants = {
   'все поля заданы сразу':        i => ({ x: i, y: 1, z: undefined }),
   // An optional field is added later to only some of the objects. That gives two shapes.
   'поле добавлено позже':         i => { const o = { x: i, y: 1 }; if (i % 2) o.z = 0; return o; },
-  // delete removes a field from the middle. V8 switches such an object to the slow dictionary mode.
+  // Deleting a field from the middle makes V8 switch such an object to the slow dictionary mode
   'поле удалено через delete':    i => { const o = { x: i, y: 1, z: 0 }; if (i % 2) delete o.y; return o; },
 };
 

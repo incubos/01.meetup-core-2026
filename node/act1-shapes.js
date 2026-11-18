@@ -1,5 +1,6 @@
 'use strict';
 // Act 1 for Node.js: the same field read gets slower as the number of object shapes grows
+//
 // Run from the project root:  node node/act1-shapes.js
 const { execFileSync } = require('node:child_process');
 

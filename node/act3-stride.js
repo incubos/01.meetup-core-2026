@@ -1,5 +1,6 @@
 'use strict';
 // Act 3 for Node.js: every Nth element. An int takes 4 bytes, so 16 numbers fit into 64 bytes.
+//
 // Run from the project root:  node node/act3-stride.js       (needs 1 GB of free memory)
 const STRIDES = [1, 2, 4, 8, 16, 32, 64, 128];
 
