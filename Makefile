@@ -33,6 +33,9 @@ NATIVE_IMAGE ?= $(shell brew --prefix graalvm)/bin/native-image
 DEMO := $(JAVA) -XX:+UnlockDiagnosticVMOptions -XX:-DisplayVMOutput -XX:+LogVMOutput -XX:LogFile=jit.log \
 	-XX:+PrintCompilation -cp $(JAR) meetup.jit.ToggleLiveDemo
 
+# Measurements must not compete for the CPU. Even with make -j the targets run one after another.
+.NOTPARALLEL:
+
 .DEFAULT_GOAL := help
 .PHONY: help slides pdf build bench measure check-quiet measure-jmh measure-node measure-live measure-extra \
 	results/machine.txt charts q1 trust flags demo demo-jit q2 q3 q4 gc gc-default q5 q6 steady native native-baked \
