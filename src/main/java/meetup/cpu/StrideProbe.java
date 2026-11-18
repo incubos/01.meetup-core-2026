@@ -7,7 +7,8 @@ import java.util.SplittableRandom;
  *
  * <p>Every group changes one thing against the plain loop {@code s += a[i]}: the step in bytes,
  * a literal step instead of a variable one, the reads inside a 128-byte block, the number of streams,
- * the direction, or the size of the array. The time is the best of several passes.
+ * the direction, one extra read at another offset, the size of the array, or reads that depend on each other.
+ * The time is the best of several passes.
  *
  * <p>The cost of a block is the time of a pass divided by the number of 128-byte blocks that the pass touches.
  *
@@ -66,6 +67,8 @@ public final class StrideProbe {
         probe.readsInBlock();
         probe.streams();
         probe.direction();
+        probe.extraRead();
+        probe.dependentReads();
         for (int megabytes : new int[] {8, 16, 32, 64, 128, 256}) {
             System.out.printf("array of %d MB%n", megabytes);
             new StrideProbe(
@@ -116,6 +119,27 @@ public final class StrideProbe {
         report(backward(8));
         report(variable(16));
         report(backward(16));
+    }
+
+    private void extraRead() {
+        System.out.println("step of 128 bytes and one extra read every 64 iterations");
+        report(extra(0));
+        report(extra(8));
+        report(extra(-8));
+        report(extra(16));
+        report(extra(32));
+        report(extra(4));
+        report(extra(1024));
+        report(extra(24));
+        report(extra(40));
+        report(extra(1032));
+    }
+
+    private void dependentReads() {
+        System.out.println("dependent reads, every read waits for the previous one");
+        for (int bytes : new int[] {64, 120, 128, 136, 192}) {
+            reportChase(bytes / 8);
+        }
     }
 
     private void threeSteps() {
@@ -287,6 +311,59 @@ public final class StrideProbe {
                 step);
     }
 
+    private static Variant extra(int delta) {
+        return new Variant(
+                delta == 0 ? "128 B, no extra read" : "128 B, extra read at " + delta * 8 + " B",
+                // The loop
+                a -> extraRead(
+                        a,
+                        delta),
+                // The step in longs
+                16);
+    }
+
+    /**
+     * Reads one long per 128-byte block and, every 64 blocks, one more long at the given offset in longs.
+     * An offset of zero means no extra read: the loop is the same, but the period is too long to be reached.
+     */
+    private static long extraRead(
+            long[] a,
+            int delta) {
+        long s = 0;
+        int mask = delta == 0 ? (1 << 30) - 1 : 63;
+        // The loop stops early enough for the largest offset of the group
+        for (int i = 16, k = 0; i + 1100 < a.length; i += 16, k++) {
+            s += a[i];
+            if ((k & mask) == 0) {
+                s += a[i + delta];
+            }
+        }
+        return s;
+    }
+
+    /**
+     * Follows a chain in which every element holds the index of the next one, so a read waits for the previous one.
+     */
+    private static long chase(long[] chain) {
+        int i = 0;
+        long reads = 0;
+        while (i < chain.length) {
+            i = (int) chain[i];
+            reads++;
+        }
+        return reads;
+    }
+
+    private static long[] chain(
+            int longs,
+            int step) {
+        long[] chain = new long[longs];
+        for (int i = 0; i < longs; i += step) {
+            chain[i] = (long) i + step;
+        }
+        return chain;
+    }
+
     // ---- The measurement ----
 
     private static long[] fill(int longs) {
@@ -296,6 +373,34 @@ public final class StrideProbe {
             a[i] = random.nextLong();
         }
         return a;
+    }
+
+    private void reportChase(int step) {
+        long[] chain = chain(
+                array.length,
+                step);
+        long[] smallChain = chain(
+                small.length,
+                step);
+        long total = 0;
+        for (int i = 0; i < WARMUP_CALLS; i++) {
+            total += chase(smallChain);
+        }
+        double best = Double.MAX_VALUE;
+        for (int i = 0; i < PASSES; i++) {
+            long start = System.nanoTime();
+            total += chase(chain);
+            best = Math.min(
+                    best,
+                    (System.nanoTime() - start) / 1e6);
+        }
+        sink = total;
+        double reads = array.length / (double) step;
+        System.out.printf(
+                "  %-26s %8.3f ms   %5.2f ns per read%n",
+                "step " + step * 8 + " B",
+                best,
+                best * 1e6 / reads);
     }
 
     private void report(Variant variant) {
