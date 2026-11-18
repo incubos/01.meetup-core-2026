@@ -109,13 +109,22 @@ function node(script, label, section) {
   return found[0];
 }
 
-// Pass time for every step from the act3-stride.js output, in nanoseconds. The line is picked by its beginning.
-function nodeStrides(prefix) {
+// Pass time for the given steps from the act3-stride.js output, in nanoseconds, in the order of the steps.
+// The line is picked by its beginning. Every step must be found exactly once.
+function nodeStrides(prefix, steps) {
   const line = lines('node/act3-stride.txt').find(candidate => candidate.startsWith(prefix));
   const unit = line?.match(/, (мкс|мс):/);
   if (!unit) throw new Error(`act3-stride: нет строки «${prefix}»`);
-  const steps = [...line.matchAll(/шаг (\d+): ([\d.]+)/g)];
-  return new Map(steps.map(step => [Number(step[1]), Number(step[2]) * NS_PER_WORD[unit[1]]]));
+  const found = [...line.matchAll(/шаг (\d+): ([\d.]+)/g)].map(
+    step => [Number(step[1]), Number(step[2]) * NS_PER_WORD[unit[1]]],
+  );
+  return steps.map(step => {
+    const values = found.filter(([candidate]) => candidate === step).map(([, ns]) => ns);
+    if (values.length !== 1 || !Number.isFinite(values[0])) {
+      throw new Error(`act3-stride: в строке «${prefix}» значений «шаг ${step}»: ${values.length}, нужно одно число`);
+    }
+    return values[0];
+  });
 }
 
 // CPU model and Node version are read only when a chart needs them
@@ -1205,8 +1214,7 @@ charts['21-node-gc'] = () => {
 
 charts['22-node-stride'] = () => {
   const steps = [1, 2, 4, 8, 16, 32, 64, 128];
-  const byStep = nodeStrides('524288 КБ');
-  const ms = steps.map(step => byStep.get(step) / 1e6);
+  const ms = nodeStrides('524288 КБ', steps).map(ns => ns / 1e6);
   const ratio = ms[0] / ms[4];
   expect('22', ratio < 12, 'шаг 16 быстрее шага 1 заметно меньше чем в 16 раз', ratio);
   return frame(
