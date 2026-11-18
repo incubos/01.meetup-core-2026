@@ -5,7 +5,8 @@ package meetup.jit;
  *
  * <p>For C2 a static final field is a trusted constant: the value is compiled into the machine code,
  * and everything that depends on it folds at compile time. For javac it is an ordinary field.
- * The value is known only at run time, so a static compiler does not know it.
+ * The value is known only at run time. A static compiler does not know it unless the class is initialized
+ * while the image is built.
  */
 public final class StaticFlags {
 
