@@ -83,7 +83,7 @@ long score(long[] data, long weight) {     // вес из поля бина, п�
 
 ## Как C2 выбросил цикл
 
-![](images/03-c2-folding.png)
+![](charts/03-c2-folding.svg)
 
 ---
 
@@ -131,7 +131,7 @@ static void setWeight(long w) {            // а это её замена на �
 
 ## JIT и AOT: кто знает значение
 
-![](images/06-jit-vs-aot.png)
+![](charts/06-jit-vs-aot.svg)
 
 <!-- Живьём: `make steady` (HotSpot), `make native` (Native Image, вес задан при запуске, цикл остаётся) и `make native-baked` (вес зашит при сборке образа, при запуске его уже не поменять). Образы собираются при первом запуске, около 35 секунд каждый: собрать заранее. -->
 
@@ -261,9 +261,7 @@ for (int i = 0; i < list.size(); i++)    // ArrayList<Long> на 10 млн
 
 ## Что лежит в памяти
 
-![](images/10-memory-layout.png)
-
-На схеме кэш-линия в 64 байта, как у x86. На этом ноутбуке `sysctl hw.cachelinesize` показывает 128 байт.
+![](charts/10-memory-layout.svg)
 
 ---
 

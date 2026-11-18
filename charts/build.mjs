@@ -325,6 +325,80 @@ function notes(y, ...items) {
   return items.map(([content, options], i) => text(50, y + i * 44, content, { size: 26, ...options }));
 }
 
+// An arrow from (x1, y1) to (x2, y2) with a triangular head at the end
+function arrow(x1, y1, x2, y2, color, width = 4) {
+  const angle = Math.atan2(y2 - y1, x2 - x1);
+  const size = 16;
+  const corner = turn => [x2 - size * Math.cos(angle + turn), y2 - size * Math.sin(angle + turn)];
+  const [ax, ay] = corner(0.4);
+  const [bx, by] = corner(-0.4);
+  const stopX = x2 - size * 0.7 * Math.cos(angle);
+  const stopY = y2 - size * 0.7 * Math.sin(angle);
+  return [
+    line(x1, y1, stopX, stopY, color, { width }),
+    `<path d="M${x2} ${y2} L${ax.toFixed(1)} ${ay.toFixed(1)} L${bx.toFixed(1)} ${by.toFixed(1)} z" fill="${color}"/>`,
+  ];
+}
+
+// Values of the Long objects in the order they were allocated
+const LONG_VALUES = [57, 12, 93, 34, 71, 8, 66, 25];
+
+// Index of the object that every reference of the sorted list points to
+const SORTED_TARGETS = [5, 1, 7, 3, 0, 6, 4, 2];
+
+// Heading, a row of references above a row of Long objects, arrows between them and a message under the panel.
+// targets[i] is the index of the object that reference i points to
+function memoryPanel({ x, top, heading, values, targets, color, message }) {
+  const pitch = 80;
+  const refTop = top + 80;
+  const objectTop = refTop + 220;
+  const center = index => x + index * pitch + 35;
+  const middle = x + (values.length * pitch - 10) / 2;
+  return [
+    text(middle, top + 20, heading, { size: 36, weight: 700, anchor: 'middle' }),
+    text(x, top + 62, 'массив ссылок в ArrayList', { size: 24, fill: C.muted }),
+    values.map((_, index) => [
+      rect(x + index * pitch, refTop, 70, 58, '#fff', { stroke: C.ink }),
+      `<circle cx="${center(index)}" cy="${refTop + 29}" r="6" fill="${C.ink}"/>`,
+    ]),
+    values.map((value, index) => [
+      rect(x + index * pitch, objectTop, 70, 76, C.blueBg, { radius: 10, stroke: C.blue }),
+      text(center(index), objectTop + 50, value, { size: 34, weight: 700, anchor: 'middle' }),
+    ]),
+    targets.map((target, index) => arrow(center(index), refTop + 29, center(target), objectTop - 4, color, 4)),
+    text(x, objectTop + 116, 'объекты Long в хипе, адреса растут слева направо', { size: 24, fill: C.muted }),
+    text(middle, objectTop + 178, message, { size: 30, weight: 700, anchor: 'middle', fill: color }),
+  ];
+}
+
+// Two panels of the young collection: references sorted but objects scattered, then objects laid out in array order
+function youngGcDiagram(top) {
+  const sorted = [...LONG_VALUES].sort((a, b) => a - b);
+  return [
+    memoryPanel({
+      x: 60,
+      top,
+      heading: 'До сборки: объекты в eden',
+      values: LONG_VALUES,
+      targets: SORTED_TARGETS,
+      color: C.red,
+      message: 'Ссылки отсортированы, объекты вразброс',
+    }),
+    rect(725, top + 195, 110, 70, C.ink, { radius: 12 }),
+    text(780, top + 245, 'GC', { size: 38, weight: 700, anchor: 'middle', fill: '#fff' }),
+    arrow(840, top + 230, 892, top + 230, C.ink, 5),
+    memoryPanel({
+      x: 900,
+      top,
+      heading: 'После сборки: объекты в survivor',
+      values: sorted,
+      targets: sorted.map((_, index) => index),
+      color: C.green,
+      message: 'GC разложил объекты в порядке массива',
+    }),
+  ];
+}
+
 // How step 16 compares with step 8 on the large array, as the end of a sentence for chart and slide text
 function stepSixteen(ratio) {
   return ratio > 1.15 ? 'даже медленнее шага 8' : 'не быстрее шага 8';
@@ -380,6 +454,119 @@ charts['01-three-floors'] = () => {
       fill: C.muted,
       anchor: 'middle',
     }),
+  );
+};
+
+// The five steps in which C2 turns the loop into a return. The steps are the logic of the optimization.
+// That the loop is gone shows in the call time, not in this picture
+charts['03-c2-folding'] = () => {
+  const steps = [
+    ['static final: подставляем значение', 'for (long v : data)  s += mix(v) * 0;'],
+    ['умножение на ноль даёт ноль', 'for (long v : data)  s += 0;'],
+    ['s + 0 = s: сумма не зависит от цикла', 'for (long v : data)  mix(v);'],
+    ['результат mix(v) не нужен: мёртвый код', 'for (long v : data)  { }'],
+    ['пустой цикл удаляется целиком', 'return 0;'],
+  ];
+  const rowTop = index => 250 + index * 104;
+  return frame(
+    '',
+    'Вес лежит в static final и равен 0',
+    text(60, 205, 'Исходный код', { size: 30, weight: 700 }),
+    rect(820, 165, 730, 64, C.panel, { radius: 10 }),
+    text(840, 207, 'for (long v : data)  s += mix(v) * WEIGHT;', { size: 26, mono: true }),
+    steps.map(([explanation, code], index) => [
+      `<circle cx="86" cy="${rowTop(index) + 32}" r="24" fill="${C.blue}"/>`,
+      text(86, rowTop(index) + 42, index + 1, { size: 26, weight: 700, anchor: 'middle', fill: '#fff' }),
+      text(135, rowTop(index) + 42, explanation, { size: 30 }),
+      rect(820, rowTop(index), 730, 64, index === steps.length - 1 ? C.greenBg : C.panel, { radius: 10 }),
+      text(840, rowTop(index) + 42, code, { size: 26, mono: true, weight: index === steps.length - 1 ? 700 : 400 }),
+      `<path d="M1185 ${rowTop(index) - 6} l-10 -12 h20 z" fill="${C.bar}"/>`,
+    ]),
+    notes(
+      810,
+      ['Шаги показывают логику оптимизации. Что цикл исчез, видно по времени вызова:'],
+      ['оно не зависит от размера массива.'],
+    ),
+  );
+};
+
+// Who knows the value of the toggle at which moment, for ahead-of-time and just-in-time compilation
+charts['06-jit-vs-aot'] = () => {
+  const columns = [300, 700, 1100];
+  const cell = (column, top, fill, color, first, second) => [
+    rect(columns[column], top, 380, 110, fill, { radius: 12 }),
+    text(columns[column] + 190, top + 50, first, { size: 28, weight: 700, anchor: 'middle', fill: color }),
+    text(columns[column] + 190, top + 88, second, { size: 24, anchor: 'middle', fill: C.muted }),
+  ];
+  return frame(
+    '',
+    'Кто знает значение тоггла в момент компиляции',
+    ['Сборка', 'Запуск с -Dfeature.weight=0', 'Работа'].map(
+      (label, index) => text(columns[index] + 190, 175, label, { size: 28, weight: 700, anchor: 'middle' }),
+    ),
+    arrow(300, 200, 1500, 200, C.bar, 3),
+    text(60, 300, 'AOT', { size: 36, weight: 700 }),
+    text(60, 338, 'Native Image', { size: 24, fill: C.muted }),
+    cell(0, 245, C.redBg, C.red, 'компилирует код', 'значение ещё неизвестно'),
+    cell(1, 245, C.panel, C.ink, 'читает значение', 'код уже готов'),
+    cell(2, 245, C.redBg, C.red, 'цикл крутится', 'на каждом вызове'),
+    text(300, 395, 'Или зашить значение при сборке: цикл исчезнет, но менять значение при запуске уже нельзя', {
+      size: 24,
+      fill: C.muted,
+    }),
+    line(60, 430, 1500, 430, C.grid, { width: 3 }),
+    text(60, 530, 'JIT', { size: 36, weight: 700 }),
+    text(60, 568, 'HotSpot C2', { size: 24, fill: C.muted }),
+    cell(0, 475, C.panel, C.ink, 'только байткод', 'машинного кода ещё нет'),
+    cell(1, 475, C.panel, C.ink, 'читает значение', 'в static final'),
+    cell(2, 475, C.greenBg, C.green, 'компилирует, зная вес', 'цикла нет'),
+    arrow(1290, 590, 1290, 650, C.green, 4),
+    rect(700, 660, 780, 100, '#fff', { radius: 12, stroke: C.green }),
+    text(1090, 706, 'значение изменилось на лету', { size: 28, weight: 700, anchor: 'middle' }),
+    text(1090, 742, 'деоптимизация → новая компиляция с новым значением', {
+      size: 24,
+      anchor: 'middle',
+      fill: C.muted,
+    }),
+    text(60, 700, 'страховка JIT:', { size: 24, fill: C.muted }),
+    text(60, 732, 'ошибся — откатился', { size: 24, fill: C.muted }),
+  );
+};
+
+// Why traversing a sorted ArrayList is slow: the references are permuted but the objects stay where they were
+charts['10-memory-layout'] = () => {
+  const lineBytes = Number(cacheLineBytes());
+  return frame(
+    'Сортировка переставила ссылки, а объекты остались на местах',
+    '',
+    memoryPanel({
+      x: 60,
+      top: 150,
+      heading: 'В порядке добавления',
+      values: LONG_VALUES,
+      targets: LONG_VALUES.map((_, index) => index),
+      color: C.green,
+      message: 'Обход идёт по памяти подряд',
+    }),
+    line(795, 150, 795, 650, C.grid, { width: 3 }),
+    memoryPanel({
+      x: 900,
+      top: 150,
+      heading: 'После сортировки',
+      values: LONG_VALUES,
+      targets: SORTED_TARGETS,
+      color: C.red,
+      message: 'Каждый шаг ведёт в новое место',
+    }),
+    rect(50, 700, 1500, 130, C.panel, { radius: 12 }),
+    text(80, 748, 'Long занимает 24 байта: заголовок 12, выравнивание 4, значение 8. Плюс ссылка, ещё 4 байта.'),
+    text(
+      80,
+      796,
+      `В long[] то же число занимает 8 байт. В кэш-линию в ${lineBytes} байт входит ${lineBytes / 8} чисел long`
+        + ` или не больше ${Math.floor(lineBytes / 24)} объектов Long.`,
+      { size: 26 },
+    ),
   );
 };
 
@@ -706,11 +893,10 @@ charts['12-young-gc'] = () => {
     ...branchy,
     branchyAlloc,
   );
-  const diagram = readFileSync('charts/parts/12-young-gc.png').toString('base64');
   return frame(
     'Одна молодая сборка мусора вернула скорость',
     `ArrayList<Long> на 10 млн, время одного прохода. JMH, ${jdk('LocalityBench')}, Serial GC, ${machine()}`,
-    `<image x="0" y="126" width="1600" height="540" href="data:image/png;base64,${diagram}"/>`,
+    youngGcDiagram(150),
     rect(50, 700, 1500, 130, C.greenBg, { radius: 12 }),
     text(80, 748, 'Копирующая сборка обходит массив ссылок по порядку и кладёт каждый Long следом за предыдущим.'),
     text(

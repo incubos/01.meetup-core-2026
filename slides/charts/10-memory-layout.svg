@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="870" viewBox="0 0 1600 870" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="0" width="1600" height="870" fill="#fff"/>
+<text x="50" y="68" font-size="40" font-weight="700" fill="#1f2933" text-anchor="start">Сортировка переставила ссылки, а объекты остались на местах</text>
+<text x="50" y="114" font-size="25" font-weight="400" fill="#64748b" text-anchor="start"></text>
+<text x="375" y="170" font-size="36" font-weight="700" fill="#1f2933" text-anchor="middle">В порядке добавления</text>
+<text x="60" y="212" font-size="24" font-weight="400" fill="#64748b" text-anchor="start">массив ссылок в ArrayList</text>
+<rect x="60" y="230" width="70" height="58" rx="0" fill="#fff" stroke="#1f2933" stroke-width="2"/>
+<circle cx="95" cy="259" r="6" fill="#1f2933"/>
+<rect x="140" y="230" width="70" height="58" rx="0" fill="#fff" stroke="#1f2933" stroke-width="2"/>
+<circle cx="175" cy="259" r="6" fill="#1f2933"/>
+<rect x="220" y="230" width="70" height="58" rx="0" fill="#fff" stroke="#1f2933" stroke-width="2"/>
+<circle cx="255" cy="259" r="6" fill="#1f2933"/>
+<rect x="300" y="230" width="70" height="58" rx="0" fill="#fff" stroke="#1f2933" stroke-width="2"/>
+<circle cx="335" cy="259" r="6" fill="#1f2933"/>
+<rect x="380" y="230" width="70" height="58" rx="0" fill="#fff" stroke="#1f2933" stroke-width="2"/>
+<circle cx="415" cy="259" r="6" fill="#1f2933"/>
+<rect x="460" y="230" width="70" height="58" rx="0" fill="#fff" stroke="#1f2933" stroke-width="2"/>
+<circle cx="495" cy="259" r="6" fill="#1f2933"/>
+<rect x="540" y="230" width="70" height="58" rx="0" fill="#fff" stroke="#1f2933" stroke-width="2"/>
+<circle cx="575" cy="259" r="6" fill="#1f2933"/>
+<rect x="620" y="230" width="70" height="58" rx="0" fill="#fff" stroke="#1f2933" stroke-width="2"/>
+<circle cx="655" cy="259" r="6" fill="#1f2933"/>
+<rect x="60" y="450" width="70" height="76" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
+<text x="95" y="500" font-size="34" font-weight="700" fill="#1f2933" text-anchor="middle">57</text>
+<rect x="140" y="450" width="70" height="76" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
+<text x="175" y="500" font-size="34" font-weight="700" fill="#1f2933" text-anchor="middle">12</text>
+<rect x="220" y="450" width="70" height="76" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
+<text x="255" y="500" font-size="34" font-weight="700" fill="#1f2933" text-anchor="middle">93</text>
+<rect x="300" y="450" width="70" height="76" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
+<text x="335" y="500" font-size="34" font-weight="700" fill="#1f2933" text-anchor="middle">34</text>
+<rect x="380" y="450" width="70" height="76" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
+<text x="415" y="500" font-size="34" font-weight="700" fill="#1f2933" text-anchor="middle">71</text>
+<rect x="460" y="450" width="70" height="76" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
+<text x="495" y="500" font-size="34" font-weight="700" fill="#1f2933" text-anchor="middle">8</text>
+<rect x="540" y="450" width="70" height="76" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
+<text x="575" y="500" font-size="34" font-weight="700" fill="#1f2933" text-anchor="middle">66</text>
+<rect x="620" y="450" width="70" height="76" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
+<text x="655" y="500" font-size="34" font-weight="700" fill="#1f2933" text-anchor="middle">25</text>
+<line x1="95" y1="259" x2="95" y2="434.8" stroke="#1f9458" stroke-width="4" stroke-linecap="round"/>
+<path d="M95 446 L101.2 431.3 L88.8 431.3 z" fill="#1f9458"/>
+<line x1="175" y1="259" x2="175" y2="434.8" stroke="#1f9458" stroke-width="4" stroke-linecap="round"/>
+<path d="M175 446 L181.2 431.3 L168.8 431.3 z" fill="#1f9458"/>
+<line x1="255" y1="259" x2="255" y2="434.8" stroke="#1f9458" stroke-width="4" stroke-linecap="round"/>
+<path d="M255 446 L261.2 431.3 L248.8 431.3 z" fill="#1f9458"/>
+<line x1="335" y1="259" x2="335" y2="434.8" stroke="#1f9458" stroke-width="4" stroke-linecap="round"/>
+<path d="M335 446 L341.2 431.3 L328.8 431.3 z" fill="#1f9458"/>
+<line x1="415" y1="259" x2="415" y2="434.8" stroke="#1f9458" stroke-width="4" stroke-linecap="round"/>
+<path d="M415 446 L421.2 431.3 L408.8 431.3 z" fill="#1f9458"/>
+<line x1="495" y1="259" x2="495" y2="434.8" stroke="#1f9458" stroke-width="4" stroke-linecap="round"/>
+<path d="M495 446 L501.2 431.3 L488.8 431.3 z" fill="#1f9458"/>
+<line x1="575" y1="259" x2="575" y2="434.8" stroke="#1f9458" stroke-width="4" stroke-linecap="round"/>
+<path d="M575 446 L581.2 431.3 L568.8 431.3 z" fill="#1f9458"/>
+<line x1="655" y1="259" x2="655" y2="434.8" stroke="#1f9458" stroke-width="4" stroke-linecap="round"/>
+<path d="M655 446 L661.2 431.3 L648.8 431.3 z" fill="#1f9458"/>
+<text x="60" y="566" font-size="24" font-weight="400" fill="#64748b" text-anchor="start">объекты Long в хипе, адреса растут слева направо</text>
+<text x="375" y="628" font-size="30" font-weight="700" fill="#1f9458" text-anchor="middle">Обход идёт по памяти подряд</text>
+<line x1="795" y1="150" x2="795" y2="650" stroke="#d8dde3" stroke-width="3" stroke-linecap="round"/>
+<text x="1215" y="170" font-size="36" font-weight="700" fill="#1f2933" text-anchor="middle">После сортировки</text>
+<text x="900" y="212" font-size="24" font-weight="400" fill="#64748b" text-anchor="start">массив ссылок в ArrayList</text>
+<rect x="900" y="230" width="70" height="58" rx="0" fill="#fff" stroke="#1f2933" stroke-width="2"/>
+<circle cx="935" cy="259" r="6" fill="#1f2933"/>
+<rect x="980" y="230" width="70" height="58" rx="0" fill="#fff" stroke="#1f2933" stroke-width="2"/>
+<circle cx="1015" cy="259" r="6" fill="#1f2933"/>
+<rect x="1060" y="230" width="70" height="58" rx="0" fill="#fff" stroke="#1f2933" stroke-width="2"/>
+<circle cx="1095" cy="259" r="6" fill="#1f2933"/>
+<rect x="1140" y="230" width="70" height="58" rx="0" fill="#fff" stroke="#1f2933" stroke-width="2"/>
+<circle cx="1175" cy="259" r="6" fill="#1f2933"/>
+<rect x="1220" y="230" width="70" height="58" rx="0" fill="#fff" stroke="#1f2933" stroke-width="2"/>
+<circle cx="1255" cy="259" r="6" fill="#1f2933"/>
+<rect x="1300" y="230" width="70" height="58" rx="0" fill="#fff" stroke="#1f2933" stroke-width="2"/>
+<circle cx="1335" cy="259" r="6" fill="#1f2933"/>
+<rect x="1380" y="230" width="70" height="58" rx="0" fill="#fff" stroke="#1f2933" stroke-width="2"/>
+<circle cx="1415" cy="259" r="6" fill="#1f2933"/>
+<rect x="1460" y="230" width="70" height="58" rx="0" fill="#fff" stroke="#1f2933" stroke-width="2"/>
+<circle cx="1495" cy="259" r="6" fill="#1f2933"/>
+<rect x="900" y="450" width="70" height="76" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
+<text x="935" y="500" font-size="34" font-weight="700" fill="#1f2933" text-anchor="middle">57</text>
+<rect x="980" y="450" width="70" height="76" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
+<text x="1015" y="500" font-size="34" font-weight="700" fill="#1f2933" text-anchor="middle">12</text>
+<rect x="1060" y="450" width="70" height="76" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
+<text x="1095" y="500" font-size="34" font-weight="700" fill="#1f2933" text-anchor="middle">93</text>
+<rect x="1140" y="450" width="70" height="76" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
+<text x="1175" y="500" font-size="34" font-weight="700" fill="#1f2933" text-anchor="middle">34</text>
+<rect x="1220" y="450" width="70" height="76" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
+<text x="1255" y="500" font-size="34" font-weight="700" fill="#1f2933" text-anchor="middle">71</text>
+<rect x="1300" y="450" width="70" height="76" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
+<text x="1335" y="500" font-size="34" font-weight="700" fill="#1f2933" text-anchor="middle">8</text>
+<rect x="1380" y="450" width="70" height="76" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
+<text x="1415" y="500" font-size="34" font-weight="700" fill="#1f2933" text-anchor="middle">66</text>
+<rect x="1460" y="450" width="70" height="76" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
+<text x="1495" y="500" font-size="34" font-weight="700" fill="#1f2933" text-anchor="middle">25</text>
+<line x1="935" y1="259" x2="1324.853991264392" y2="441.2567409161033" stroke="#d64545" stroke-width="4" stroke-linecap="round"/>
+<path d="M1335 446 L1324.3 434.1 L1319.0 445.4 z" fill="#d64545"/>
+<line x1="1015" y1="259" x2="1015" y2="434.8" stroke="#d64545" stroke-width="4" stroke-linecap="round"/>
+<path d="M1015 446 L1021.2 431.3 L1008.8 431.3 z" fill="#d64545"/>
+<line x1="1095" y1="259" x2="1484.853991264392" y2="441.2567409161033" stroke="#d64545" stroke-width="4" stroke-linecap="round"/>
+<path d="M1495 446 L1484.3 434.1 L1479.0 445.4 z" fill="#d64545"/>
+<line x1="1175" y1="259" x2="1175" y2="434.8" stroke="#d64545" stroke-width="4" stroke-linecap="round"/>
+<path d="M1175 446 L1181.2 431.3 L1168.8 431.3 z" fill="#d64545"/>
+<line x1="1255" y1="259" x2="944.6699367321834" y2="440.3491307221303" stroke="#d64545" stroke-width="4" stroke-linecap="round"/>
+<path d="M935 446 L950.9 443.9 L944.6 433.2 z" fill="#d64545"/>
+<line x1="1335" y1="259" x2="1410.5947506256368" y2="435.70272958742595" stroke="#d64545" stroke-width="4" stroke-linecap="round"/>
+<path d="M1415 446 L1414.9 430.0 L1403.5 434.9 z" fill="#d64545"/>
+<line x1="1415" y1="259" x2="1262.2813650283574" y2="437.4899046231072" stroke="#d64545" stroke-width="4" stroke-linecap="round"/>
+<path d="M1255 446 L1269.3 438.9 L1259.8 430.8 z" fill="#d64545"/>
+<line x1="1495" y1="259" x2="1105.146008735608" y2="441.2567409161033" stroke="#d64545" stroke-width="4" stroke-linecap="round"/>
+<path d="M1095 446 L1111.0 445.4 L1105.7 434.1 z" fill="#d64545"/>
+<text x="900" y="566" font-size="24" font-weight="400" fill="#64748b" text-anchor="start">объекты Long в хипе, адреса растут слева направо</text>
+<text x="1215" y="628" font-size="30" font-weight="700" fill="#d64545" text-anchor="middle">Каждый шаг ведёт в новое место</text>
+<rect x="50" y="700" width="1500" height="130" rx="12" fill="#eef1f6"/>
+<text x="80" y="748" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">Long занимает 24 байта: заголовок 12, выравнивание 4, значение 8. Плюс ссылка, ещё 4 байта.</text>
+<text x="80" y="796" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">В long[] то же число занимает 8 байт. В кэш-линию в 128 байт входит 16 чисел long или не больше 5 объектов Long.</text>
+</svg>
