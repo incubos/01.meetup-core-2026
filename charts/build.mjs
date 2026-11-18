@@ -688,7 +688,7 @@ charts['04-what-c2-trusts'] = () => {
         row(
           'staticFinalDouble',
           'static final double, mix(v) * 0.0',
-          'константа, но x * 0.0 не всегда 0: NaN, ∞, −0.0',
+          'константа, но C2 не свернул умножение на 0.0',
           false,
         ),
       ],
