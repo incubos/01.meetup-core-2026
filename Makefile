@@ -43,7 +43,7 @@ DEMO := "$(JAVA)" -XX:+UnlockDiagnosticVMOptions -XX:-DisplayVMOutput -XX:+LogVM
 .NOTPARALLEL:
 
 .DEFAULT_GOAL := help
-.PHONY: help slides pdf build bench measure check-quiet measure-jmh measure-node measure-live measure-extra \
+.PHONY: help slides pdf build bench measure check-full check-quiet measure-jmh measure-node measure-live measure-extra \
 	results/machine.txt charts q1 trust flags demo demo-jit q2 q3 q4 gc gc-default q5 q6 probe steady native native-baked \
 	node-constant node-shapes node-shapes-real node-branch node-locality node-stride clean
 
@@ -77,8 +77,15 @@ bench: $(JAR) ## Запустить JMH как есть: make bench BENCH=Stride
 # A sleep in the middle of a benchmark ruins its numbers, so the machine is kept awake
 CAFFEINATE := $(shell command -v caffeinate >/dev/null 2>&1 && echo caffeinate -i)
 
-measure: check-quiet ## Полный замер на этой машине, результаты ложатся в results/
+measure: check-full check-quiet ## Полный замер на этой машине, результаты ложатся в results/
 	$(CAFFEINATE) $(MAKE) FULL=1 measure-jmh measure-node measure-live measure-extra
+
+# The full measurement replaces the recorded CPU and Node version, so it must run every benchmark and every script
+check-full:
+	@if [ -n "$(filter-out file,$(origin BENCHES) $(origin NODE_SCRIPTS))" ]; then \
+		echo "Полный замер идёт без BENCHES и NODE_SCRIPTS: для части замеров есть measure-jmh и measure-node"; \
+		exit 1; \
+	fi
 
 # Background load spoils the numbers. The check samples the CPU for two seconds and names the busiest processes.
 check-quiet: ## Проверить, что машина достаточно свободна для замера (macOS)
