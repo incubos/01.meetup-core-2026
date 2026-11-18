@@ -931,7 +931,7 @@ charts['11-predictor-vs-memory'] = () => {
   const ms = (method, order) => jmh('LocalityBench', method, { size: 10000000, order }) / 1e6;
   const inOrder = ms('sumIfLargeBranchy', 'ALLOCATION');
   const sorted = ms('sumIfLargeBranchy', 'SORTED');
-  // The baseline is a traversal without a condition: sumIfLarge differs a lot between JVM forks
+  // The baseline is a traversal without a condition: in some runs the time of sumIfLarge changes from fork to fork
   const baseline = ms('sum', 'ALLOCATION');
   expect('11', sorted > inOrder, 'разброс по памяти обходится дороже непредсказуемой ветки', sorted, inOrder);
   return frame(
