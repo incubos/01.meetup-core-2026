@@ -58,8 +58,11 @@ pdf: ## Слайды в файл slides/slides.pdf
 
 # --- Build ---
 
-$(JAR): build.gradle.kts settings.gradle.kts $(shell find src -name '*.java')
+# Gradle decides whether the jar is up to date. A list of source files in make would miss a deleted file.
+$(JAR): FORCE
 	./gradlew -q jar
+
+FORCE:
 
 build: $(JAR) ## Собрать build/libs/benchmarks.jar
 
