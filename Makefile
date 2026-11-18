@@ -146,7 +146,7 @@ measure-live: $(JAR) results/machine.txt ## Живое демо на 12 секу
 
 # Each run changes one thing against the main set: the JVM flags of a single benchmark or the compiler of the demo.
 # The command line replaces the flags that the annotations set, so the heap flags are repeated here.
-measure-extra: $(JAR) results/machine.txt ## Замеры для слайдов: gc-default, без векторизации, проба шагов, Native Image, в results/extra/
+measure-extra: $(JAR) results/machine.txt ## Замеры для слайдов с одной изменённой настройкой, в results/extra/
 	@mkdir -p results/extra
 	@set -e -o pipefail; \
 	"$(JAVA)" -jar $(JAR) -foe true 'LocalityBench.sum$$' -p size=10000000 \
