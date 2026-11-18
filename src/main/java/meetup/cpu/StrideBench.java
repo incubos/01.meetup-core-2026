@@ -64,7 +64,7 @@ public class StrideBench {
 
     /**
      * Step 1 with automatic vectorization switched off.
-     * The same time as in stride1 means that C2 does not vectorize the loop of stride1.
+     * The same time as in stride1 means that switching vectorization off changes nothing measurable.
      */
     @Benchmark
     @Fork(value = 2, jvmArgsAppend = {"-Xms2g", "-Xmx2g", "-XX:+AlwaysPreTouch", "-XX:-UseSuperWord"})
