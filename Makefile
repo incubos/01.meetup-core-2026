@@ -10,6 +10,9 @@ JAVA := $(if $(JAVA_HOME),$(JAVA_HOME)/bin/java,java)
 BENCH ?=
 JMH ?=
 
+# Passes a value to the shell as one word: single quotes around it, and each quote inside becomes '\''
+quote = '$(subst ','\'',$(1))'
+
 # Contents of the full measurement. For example, BENCHES=StrideBench narrows it down.
 BENCHES ?= TogglesBench TrustBench FlagsBench BranchBench LocalityBench StrideBench
 NODE_SCRIPTS ?= act1-constant act1-shapes act1-shapes-real act2-branch act2-locality act3-stride
@@ -17,7 +20,7 @@ NODE_SCRIPTS ?= act1-constant act1-shapes act1-shapes-real act2-branch act2-loca
 # JMH settings for live demos: one fork, three warmup and three measurement iterations of one second each
 LIVE ?= -f 1 -wi 3 -i 3 -w 1 -r 1
 # JMH launch for live demos. The filter drops service lines and a failing benchmark fails the target.
-SHOW := set -o pipefail; $(JAVA) -jar $(JAR) -foe true
+SHOW := set -o pipefail; "$(JAVA)" -jar $(JAR) -foe true
 BRIEF := $(LIVE) 2>&1 | awk -f tools/brief.awk
 
 # Port of the slides server
@@ -30,7 +33,7 @@ QUIET_IDLE ?= 75
 NATIVE_IMAGE ?= $(shell brew --prefix graalvm)/bin/native-image
 
 # JIT output goes to jit.log so it does not mix with the demo output
-DEMO := $(JAVA) -XX:+UnlockDiagnosticVMOptions -XX:-DisplayVMOutput -XX:+LogVMOutput -XX:LogFile=jit.log \
+DEMO := "$(JAVA)" -XX:+UnlockDiagnosticVMOptions -XX:-DisplayVMOutput -XX:+LogVMOutput -XX:LogFile=jit.log \
 	-XX:+PrintCompilation -cp $(JAR) meetup.jit.ToggleLiveDemo
 
 # Measurements must not compete for the CPU. Even with make -j the targets run one after another.
@@ -63,7 +66,7 @@ build: $(JAR) ## Собрать build/libs/benchmarks.jar
 # --- Measurements ---
 
 bench: $(JAR) ## Запустить JMH как есть: make bench BENCH=StrideBench JMH="-f 1 -wi 2 -i 2"
-	$(JAVA) -jar $(JAR) -foe true $(BENCH) $(JMH)
+	"$(JAVA)" -jar $(JAR) -foe true $(if $(BENCH),$(call quote,$(BENCH))) $(JMH)
 
 # A sleep in the middle of a benchmark ruins its numbers, so the machine is kept awake
 CAFFEINATE := $(shell command -v caffeinate >/dev/null 2>&1 && echo caffeinate -i)
@@ -93,7 +96,7 @@ results/machine.txt:
 measure-jmh: $(JAR) results/machine.txt ## Все бенчмарки JMH с настройками из аннотаций, результаты в results/jmh/
 	@mkdir -p results/jmh
 	@set -e; for bench in $(BENCHES); do \
-		$(JAVA) -jar $(JAR) -foe true $$bench -rf json -rff results/jmh/$$bench.json; \
+		"$(JAVA)" -jar $(JAR) -foe true $$bench -rf json -rff results/jmh/$$bench.json; \
 		sed -E 's#("jvm" : )"[^"]*"#\1"java"#' results/jmh/$$bench.json > results/jmh/$$bench.json.tmp; \
 		mv results/jmh/$$bench.json.tmp results/jmh/$$bench.json; \
 	done
@@ -116,9 +119,9 @@ measure-live: $(JAR) ## Живое демо на 12 секунд, вывод и 
 measure-extra: $(JAR) ## Замеры для слайдов: gc-default, без векторизации, Native Image, в results/extra/
 	@mkdir -p results/extra
 	@set -e -o pipefail; \
-	$(JAVA) -jar $(JAR) -foe true 'LocalityBench.sum$$' -p size=10000000 -p order=SORTED,SORTED_THEN_YOUNG_GC \
+	"$(JAVA)" -jar $(JAR) -foe true 'LocalityBench.sum$$' -p size=10000000 -p order=SORTED,SORTED_THEN_YOUNG_GC \
 		-jvmArgsAppend "-Xms3g -Xmx3g" -rf json -rff results/extra/GcDefault.json; \
-	$(JAVA) -jar $(JAR) -foe true 'BranchBench.sumIfLarge$$' \
+	"$(JAVA)" -jar $(JAR) -foe true 'BranchBench.sumIfLarge$$' \
 		-jvmArgsAppend "-Xms1g -Xmx1g -XX:-UseSuperWord" -rf json -rff results/extra/BranchNoSuperWord.json; \
 	for name in GcDefault BranchNoSuperWord; do \
 		sed -E 's#("jvm" : )"[^"]*"#\1"java"#' results/extra/$$name.json > results/extra/$$name.json.tmp; \
@@ -178,14 +181,14 @@ q6: $(JAR) ## Вопрос 6: шаги 1, 8 и 16 на массиве в 512 М�
 	@$(SHOW) 'StrideBench.stride(1|8|16)$$' -p size=67108864 -tu ms $(BRIEF)
 
 steady: $(JAR) ## Акт 1 без JMH на HotSpot: вес в static final и вес в параметре
-	$(JAVA) -Dfeature.weight=0 -cp $(JAR) meetup.jit.ToggleSteadyMain
+	"$(JAVA)" -Dfeature.weight=0 -cp $(JAR) meetup.jit.ToggleSteadyMain
 
 build/toggles-native: $(JAR)
-	$(NATIVE_IMAGE) -cp build/classes/java/main -o $@ meetup.jit.ToggleSteadyMain
+	"$(NATIVE_IMAGE)" -cp build/classes/java/main -o $@ meetup.jit.ToggleSteadyMain
 
 # StaticFlags is initialized while the image is built, so the weight 0 is baked into the image
 build/toggles-native-baked: $(JAR)
-	$(NATIVE_IMAGE) -Dfeature.weight=0 --initialize-at-build-time=meetup.jit.StaticFlags \
+	"$(NATIVE_IMAGE)" -Dfeature.weight=0 --initialize-at-build-time=meetup.jit.StaticFlags \
 		-cp build/classes/java/main -o $@ meetup.jit.ToggleSteadyMain
 
 native: build/toggles-native ## То же в GraalVM Native Image: вес 0 задан при запуске
