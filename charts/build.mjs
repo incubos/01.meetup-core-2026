@@ -1168,7 +1168,7 @@ charts['21-node-gc'] = () => {
   });
   const groups = [
     group('по умолчанию', 'молодое поколение маленькое', defaults),
-    group('с флагом --max-semi-space-size=512', 'молодое поколение увеличено', young),
+    group('с флагами semi-space-size=512 (min и max)', 'молодое поколение увеличено', young),
   ];
   const [oldBefore, oldAfter] = [groups[0].bars[1].value, groups[0].bars[2].value];
   const [youngBefore, youngAfter] = [groups[1].bars[1].value, groups[1].bars[2].value];

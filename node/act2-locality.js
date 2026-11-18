@@ -23,7 +23,7 @@ if (process.argv[2] === undefined) {
   console.log('5 млн объектов {v}, время одного прохода\n');
   console.log('Настройки по умолчанию');
   execFileSync(process.execPath, [...base, __filename, 'run'], { stdio: 'inherit' });
-  console.log('\nМолодое поколение увеличено: --max-semi-space-size=512');
+  console.log('\nМолодое поколение увеличено: --min-semi-space-size=512 --max-semi-space-size=512');
   execFileSync(process.execPath, [...base, '--max-semi-space-size=512', '--min-semi-space-size=512', __filename, 'run'], { stdio: 'inherit' });
 } else {
   const n = 5_000_000;

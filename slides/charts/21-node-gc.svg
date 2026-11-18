@@ -23,7 +23,7 @@
 <text x="1180" y="286" font-size="30" font-weight="700" fill="#d64545" text-anchor="middle">53,5</text>
 <rect x="1250" y="603.7757009345794" width="120" height="36.22429906542056" rx="0" fill="#1f9458"/>
 <text x="1310" y="589.7757009345794" font-size="30" font-weight="700" fill="#1f9458" text-anchor="middle">5,7</text>
-<text x="1180" y="678" font-size="26" font-weight="400" fill="#1f2933" text-anchor="middle">с флагом --max-semi-space-size=512</text>
+<text x="1180" y="678" font-size="26" font-weight="400" fill="#1f2933" text-anchor="middle">с флагами semi-space-size=512 (min и max)</text>
 <text x="1180" y="714" font-size="22" font-weight="400" fill="#64748b" text-anchor="middle">молодое поколение увеличено</text>
 <text x="50" y="790" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">По умолчанию объекты успевают уйти в старое поколение, и сборка их не двигает.</text>
 <text x="50" y="834" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">Пока объекты молодые, V8 раскладывает их по порядку, как Java.</text>
