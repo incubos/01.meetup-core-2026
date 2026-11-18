@@ -50,7 +50,8 @@ public final class ToggleLiveDemo {
             sink += Scoring.scoreDynamic(data);
             calls++;
             long now = System.nanoTime();
-            // The report is printed before the switch: every call in its window ran with the old weight
+            // The report is printed before the switch: every call in its window ran with the old weight.
+            // The next window starts here, so it includes the switch itself.
             if (now >= nextReport) {
                 double perCall = (double) (now - windowStart) / calls;
                 System.out.printf(
