@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="874" viewBox="0 0 1600 874" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="0" width="1600" height="874" fill="#fff"/>
+<text x="50" y="68" font-size="40" font-weight="700" fill="#1f2933" text-anchor="start">Тот же цикл с условием: в Node сортировка ускоряет в 4 раза, в Java нет</text>
+<text x="50" y="114" font-size="25" font-weight="400" fill="#64748b" text-anchor="start">1 млн чисел, мс. OpenJDK 25: JMH. Node 26: лучший из 15 прогонов. Сравнивайте форму, а не миллисекунды</text>
+<rect x="100" y="212" width="28" height="18" rx="0" fill="#64707d"/>
+<text x="140" y="230" font-size="24" font-weight="400" fill="#1f2933" text-anchor="start">случайный порядок</text>
+<rect x="100" y="248" width="28" height="18" rx="0" fill="#2563d9"/>
+<text x="140" y="266" font-size="24" font-weight="400" fill="#1f2933" text-anchor="start">отсортированный</text>
+<line x1="96" y1="660" x2="1544" y2="660" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
+<rect x="225" y="592.0475741348672" width="110" height="67.95242586513282" rx="0" fill="#64707d"/>
+<text x="280" y="578.0475741348672" font-size="30" font-weight="700" fill="#64707d" text-anchor="middle">0,54</text>
+<rect x="345" y="591.9859978257657" width="110" height="68.01400217423424" rx="0" fill="#2563d9"/>
+<text x="400" y="577.9859978257657" font-size="30" font-weight="700" fill="#2563d9" text-anchor="middle">0,54</text>
+<text x="340" y="698" font-size="26" font-weight="400" fill="#1f2933" text-anchor="middle">Java</text>
+<text x="340" y="734" font-size="22" font-weight="400" fill="#64748b" text-anchor="middle"></text>
+<rect x="705" y="300" width="110" height="360" rx="0" fill="#64707d"/>
+<text x="760" y="286" font-size="30" font-weight="700" fill="#64707d" text-anchor="middle">2,85</text>
+<rect x="825" y="579.1578947368421" width="110" height="80.84210526315789" rx="0" fill="#2563d9"/>
+<text x="880" y="565.1578947368421" font-size="30" font-weight="700" fill="#2563d9" text-anchor="middle">0,64</text>
+<text x="820" y="698" font-size="26" font-weight="400" fill="#1f2933" text-anchor="middle">Node.js</text>
+<text x="820" y="734" font-size="22" font-weight="400" fill="#64748b" text-anchor="middle"></text>
+<rect x="1185" y="586.7368421052631" width="110" height="73.26315789473684" rx="0" fill="#64707d"/>
+<text x="1240" y="572.7368421052631" font-size="30" font-weight="700" fill="#64707d" text-anchor="middle">0,58</text>
+<rect x="1305" y="586.7368421052631" width="110" height="73.26315789473684" rx="0" fill="#2563d9"/>
+<text x="1360" y="572.7368421052631" font-size="30" font-weight="700" fill="#2563d9" text-anchor="middle">0,58</text>
+<text x="1300" y="698" font-size="26" font-weight="400" fill="#1f2933" text-anchor="middle">Node.js, условие без ветки</text>
+<text x="1300" y="734" font-size="22" font-weight="400" fill="#64748b" text-anchor="middle"></text>
+<text x="50" y="790" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">Java сама убрала ветку из машинного кода. V8 её оставил.</text>
+<text x="50" y="834" font-size="26" font-weight="700" fill="#2563d9" text-anchor="start">В Node ветку можно убрать вручную, и порядок данных перестаёт влиять.</text>
+</svg>

@@ -1,0 +1,141 @@
+/* @theme meetup */
+/* @auto-scaling true */
+
+@import 'default';
+
+section {
+  --ink: #1f2933;
+  --muted: #64748b;
+  --accent: #2563d9;
+  --panel: #eef1f6;
+
+  /* The title is pinned to the top of the slide. Everything else flows below it. */
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  padding: 44px 60px 56px;
+  background: #fff;
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+  font-size: 30px;
+  line-height: 1.4;
+}
+
+section h1,
+section h2 {
+  margin: 0 0 20px;
+  padding: 0;
+  border: none;
+  color: var(--ink);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+section h2 {
+  font-size: 42px;
+}
+
+/* A slide with a first-level heading opens the talk or an act: its text is centered vertically */
+section:has(> h1) {
+  justify-content: center;
+}
+
+section h1 {
+  font-size: 64px;
+}
+
+section h1::after {
+  content: '';
+  display: block;
+  width: 120px;
+  height: 8px;
+  margin-top: 24px;
+  border-radius: 4px;
+  background: var(--accent);
+}
+
+section p,
+section ul,
+section ol {
+  margin: 12px 0;
+}
+
+section li + li {
+  margin-top: 12px;
+}
+
+/* A slide with a picture has smaller margins so the picture is larger */
+section:has(> p > img:only-child) {
+  padding: 30px 40px 44px;
+}
+
+section:has(> p > img:only-child) h2 {
+  margin-bottom: 12px;
+}
+
+/* A paragraph made of one picture takes all the free height of the slide. The picture fits into it entirely. */
+section > p:has(> img:only-child) {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  margin: 0;
+}
+
+section > p:has(> img:only-child) > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* Text under a picture is its caption */
+section > p:has(> img:only-child) ~ p {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 22px;
+  text-align: center;
+}
+
+/* A quote is the scoreboard line with the score */
+section blockquote {
+  align-self: flex-end;
+  margin: 12px 0 0;
+  padding: 6px 22px;
+  border: none;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+section blockquote > p {
+  margin: 0;
+}
+
+section pre {
+  margin: 14px 0;
+  padding: 18px 22px;
+  border-radius: 12px;
+  background: var(--panel);
+  font-size: 22px;
+  line-height: 1.45;
+}
+
+section code {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+}
+
+section table {
+  display: table;
+  width: 100%;
+  margin: 12px 0;
+  font-size: 26px;
+}
+
+/* Slide number */
+section::after {
+  color: var(--muted);
+  font-size: 20px;
+}

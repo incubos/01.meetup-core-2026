@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="896" viewBox="0 0 1600 896" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="0" width="1600" height="896" fill="#fff"/>
+<text x="50" y="68" font-size="40" font-weight="700" fill="#1f2933" text-anchor="start">Тоггл меняется на лету: код перекомпилируется под новое значение</text>
+<text x="50" y="114" font-size="25" font-weight="400" fill="#64748b" text-anchor="start">Время одного вызова scoreDynamic на 100 тыс. элементов, окна по 0,5 с. OpenJDK 25, Apple M3</text>
+<rect x="190" y="190" width="335" height="590" rx="0" fill="#eef1f6"/>
+<text x="357.5" y="232" font-size="28" font-weight="700" fill="#1f2933" text-anchor="middle">вес = 3</text>
+<rect x="525" y="190" width="335" height="590" rx="0" fill="#d6e4fb"/>
+<text x="692.5" y="232" font-size="28" font-weight="700" fill="#2563d9" text-anchor="middle">вес = 0</text>
+<rect x="860" y="190" width="335" height="590" rx="0" fill="#eef1f6"/>
+<text x="1027.5" y="232" font-size="28" font-weight="700" fill="#1f2933" text-anchor="middle">вес = 3</text>
+<rect x="1195" y="190" width="335" height="590" rx="0" fill="#d6e4fb"/>
+<text x="1362.5" y="232" font-size="28" font-weight="700" fill="#2563d9" text-anchor="middle">вес = 0</text>
+<text x="178" y="788" font-size="24" font-weight="400" fill="#64748b" text-anchor="end">1 нс</text>
+<text x="178" y="688" font-size="24" font-weight="400" fill="#64748b" text-anchor="end">10 нс</text>
+<text x="178" y="588" font-size="24" font-weight="400" fill="#64748b" text-anchor="end">100 нс</text>
+<text x="178" y="488" font-size="24" font-weight="400" fill="#64748b" text-anchor="end">1 мкс</text>
+<text x="178" y="388" font-size="24" font-weight="400" fill="#64748b" text-anchor="end">10 мкс</text>
+<text x="178" y="288" font-size="24" font-weight="400" fill="#64748b" text-anchor="end">100 мкс</text>
+<rect x="195" y="304.46817025010375" width="45.83333333333334" height="475.53182974989625" rx="0" fill="#64707d"/>
+<rect x="250.83333333333334" y="304.87563186423654" width="45.83333333333334" height="475.12436813576346" rx="0" fill="#64707d"/>
+<rect x="306.6666666666667" y="304.8626193184633" width="45.833333333333314" height="475.1373806815367" rx="0" fill="#64707d"/>
+<rect x="362.5" y="304.874322733542" width="45.83333333333337" height="475.125677266458" rx="0" fill="#64707d"/>
+<rect x="418.33333333333337" y="304.87139658408574" width="45.833333333333314" height="475.12860341591426" rx="0" fill="#64707d"/>
+<rect x="474.1666666666667" y="304.88525903727606" width="45.833333333333314" height="475.11474096272394" rx="0" fill="#64707d"/>
+<rect x="530" y="681.3228265733756" width="45.83333333333326" height="98.67717342662445" rx="0" fill="#2563d9"/>
+<rect x="585.8333333333333" y="681.3228265733756" width="45.833333333333485" height="98.67717342662445" rx="0" fill="#2563d9"/>
+<rect x="641.6666666666667" y="682.2276394711153" width="45.83333333333326" height="97.77236052888475" rx="0" fill="#2563d9"/>
+<rect x="697.5" y="680.8773924307505" width="45.83333333333337" height="99.12260756924945" rx="0" fill="#2563d9"/>
+<rect x="753.3333333333334" y="682.6872146400301" width="45.83333333333326" height="97.3127853599699" rx="0" fill="#2563d9"/>
+<rect x="809.1666666666666" y="680" width="45.83333333333337" height="100" rx="0" fill="#2563d9"/>
+<rect x="865" y="304.5798492875009" width="45.83333333333337" height="475.4201507124991" rx="0" fill="#64707d"/>
+<rect x="920.8333333333334" y="304.80068994287745" width="45.83333333333326" height="475.19931005712255" rx="0" fill="#64707d"/>
+<rect x="976.6666666666666" y="304.80945469998215" width="45.83333333333337" height="475.19054530001785" rx="0" fill="#64707d"/>
+<rect x="1032.5" y="304.8349132777746" width="45.833333333333485" height="475.1650867222254" rx="0" fill="#64707d"/>
+<rect x="1088.3333333333335" y="304.81852885586414" width="45.83333333333303" height="475.18147114413586" rx="0" fill="#64707d"/>
+<rect x="1144.1666666666665" y="304.7789394606894" width="45.833333333333485" height="475.2210605393106" rx="0" fill="#64707d"/>
+<rect x="1200" y="297.94012213149347" width="45.83333333333326" height="482.05987786850653" rx="0" fill="#2563d9"/>
+<rect x="1255.8333333333333" y="651.6698771296451" width="45.833333333333485" height="128.3301228703549" rx="0" fill="#2563d9"/>
+<rect x="1311.6666666666667" y="682.6872146400301" width="45.83333333333326" height="97.3127853599699" rx="0" fill="#2563d9"/>
+<rect x="1367.5" y="682.6872146400301" width="45.83333333333326" height="97.3127853599699" rx="0" fill="#2563d9"/>
+<rect x="1423.3333333333333" y="682.6872146400301" width="45.833333333333485" height="97.3127853599699" rx="0" fill="#2563d9"/>
+<rect x="1479.1666666666667" y="682.6872146400301" width="45.83333333333326" height="97.3127853599699" rx="0" fill="#2563d9"/>
+<line x1="525" y1="190" x2="525" y2="780" stroke="#d64545" stroke-width="3" stroke-dasharray="10 8" stroke-linecap="round"/>
+<line x1="860" y1="190" x2="860" y2="780" stroke="#d64545" stroke-width="3" stroke-dasharray="10 8" stroke-linecap="round"/>
+<line x1="1195" y1="190" x2="1195" y2="780" stroke="#d64545" stroke-width="3" stroke-dasharray="10 8" stroke-linecap="round"/>
+<text x="190" y="814" font-size="24" font-weight="400" fill="#64748b" text-anchor="middle">0</text>
+<text x="301.6666666666667" y="814" font-size="24" font-weight="400" fill="#64748b" text-anchor="middle">1</text>
+<text x="413.33333333333337" y="814" font-size="24" font-weight="400" fill="#64748b" text-anchor="middle">2</text>
+<text x="525" y="814" font-size="24" font-weight="400" fill="#64748b" text-anchor="middle">3</text>
+<text x="636.6666666666667" y="814" font-size="24" font-weight="400" fill="#64748b" text-anchor="middle">4</text>
+<text x="748.3333333333334" y="814" font-size="24" font-weight="400" fill="#64748b" text-anchor="middle">5</text>
+<text x="860" y="814" font-size="24" font-weight="400" fill="#64748b" text-anchor="middle">6</text>
+<text x="971.6666666666666" y="814" font-size="24" font-weight="400" fill="#64748b" text-anchor="middle">7</text>
+<text x="1083.3333333333335" y="814" font-size="24" font-weight="400" fill="#64748b" text-anchor="middle">8</text>
+<text x="1195" y="814" font-size="24" font-weight="400" fill="#64748b" text-anchor="middle">9</text>
+<text x="1306.6666666666667" y="814" font-size="24" font-weight="400" fill="#64748b" text-anchor="middle">10</text>
+<text x="1418.3333333333333" y="814" font-size="24" font-weight="400" fill="#64748b" text-anchor="middle">11</text>
+<text x="1530" y="814" font-size="24" font-weight="400" fill="#64748b" text-anchor="middle">12</text>
+<text x="860" y="856" font-size="24" font-weight="400" fill="#64748b" text-anchor="middle">секунды от старта</text>
+<text x="692.5" y="619.3228265733756" font-size="24" font-weight="400" fill="#2563d9" text-anchor="middle">≈ 9,7 нс: цикла нет,</text>
+<text x="692.5" y="653.3228265733756" font-size="24" font-weight="400" fill="#2563d9" text-anchor="middle">остался вызов nanoTime</text>
+<text x="1262.8333333333333" y="357.94012213149347" font-size="24" font-weight="400" fill="#d64545" text-anchor="start">вес уже 0,</text>
+<text x="1262.8333333333333" y="391.94012213149347" font-size="24" font-weight="400" fill="#d64545" text-anchor="start">а код ещё старый</text>
+</svg>

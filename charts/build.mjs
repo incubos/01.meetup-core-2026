@@ -1,0 +1,1135 @@
+// Builds the slide charts from the measurement results: results/ -> slides/charts/*.svg
+// Run from the project root: node charts/build.mjs
+//
+// Chart titles and captions depend on the numbers. When a measurement stops confirming what a chart says,
+// the generator fails: the chart has to be rewritten, not just redrawn.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+
+const RESULTS = 'results';
+const OUT = 'slides/charts';
+const W = 1600;
+const FONT = "-apple-system, 'Helvetica Neue', Arial, sans-serif";
+const MONO = "Menlo, 'DejaVu Sans Mono', monospace";
+const C = {
+  ink: '#1f2933',
+  muted: '#64748b',
+  grid: '#d8dde3',
+  bar: '#b8c2cc',
+  dark: '#64707d',
+  blue: '#2563d9',
+  red: '#d64545',
+  green: '#1f9458',
+  panel: '#eef1f6',
+  blueBg: '#d6e4fb',
+  greenBg: '#d6efe1',
+  redBg: '#fad9d7',
+};
+
+// ---------- Measurement results ----------
+
+const NS_PER_UNIT = { 'ns/op': 1, 'us/op': 1e3, 'ms/op': 1e6, 's/op': 1e9 };
+const jmhFiles = new Map();
+
+// Text of a results file. An empty file is left by an interrupted measurement.
+function result(path) {
+  let content = '';
+  try {
+    content = readFileSync(`${RESULTS}/${path}`, 'utf8');
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+  if (!content.trim()) throw new Error(`Нет результатов в ${RESULTS}/${path}: сначала нужен замер, make measure`);
+  return content;
+}
+
+function jmhRows(bench) {
+  if (!jmhFiles.has(bench)) jmhFiles.set(bench, JSON.parse(result(`jmh/${bench}.json`)));
+  return jmhFiles.get(bench);
+}
+
+// The largest acceptable measurement error as a share of the result.
+// JMH computes the error as half of the 99.9% confidence interval.
+const NOISE_LIMIT = 0.15;
+
+// For a result of about a nanosecond the relative error says nothing: jitter of a fraction of a clock cycle
+// is already tens of percent. A cycle of a 4 GHz core is 0.25 ns, so below a nanosecond the absolute error decides
+const ABSOLUTE_NOISE_NS = 0.15;
+
+// Time of one benchmark call in nanoseconds. A noisy measurement never reaches a chart.
+function jmh(bench, method, params = {}) {
+  const name = `${bench}.${method} ${JSON.stringify(params)}`;
+  const rows = jmhRows(bench).filter(
+    row => row.benchmark.endsWith(`.${bench}.${method}`)
+      && Object.entries(params).every(([param, value]) => row.params?.[param] === String(value)),
+  );
+  if (rows.length !== 1) throw new Error(`${name}: найдено результатов: ${rows.length}, нужен один`);
+  const { score, scoreError, scoreUnit } = rows[0].primaryMetric;
+  const nsPerUnit = NS_PER_UNIT[scoreUnit];
+  if (!nsPerUnit) throw new Error(`${name}: неизвестная единица ${scoreUnit}`);
+  if (!(scoreError * nsPerUnit <= Math.max(score * nsPerUnit * NOISE_LIMIT, ABSOLUTE_NOISE_NS))) {
+    const percent = Math.round(100 * scoreError / score);
+    throw new Error(`${name}: шумный замер, погрешность ${percent}%. Перемерьте: make measure-jmh BENCHES=${bench}`);
+  }
+  return score * nsPerUnit;
+}
+
+// JDK version the benchmark ran on, for example "OpenJDK 25"
+function jdk(bench) {
+  return `OpenJDK ${jmhRows(bench)[0].jdkVersion.split('.')[0]}`;
+}
+
+function lines(path) {
+  return result(path).split('\n');
+}
+
+const NS_PER_WORD = { 'нс': 1, 'мкс': 1e3, 'мс': 1e6 };
+
+// Time in nanoseconds from the output line of a Node script that starts with a label.
+// With a section given, the label is searched below the line that starts with the section name.
+function node(script, label, section) {
+  const all = lines(`node/${script}.txt`);
+  const from = section === undefined ? 0 : all.findIndex(line => line.startsWith(section));
+  if (from < 0) throw new Error(`${script}: нет раздела «${section}»`);
+  for (const line of all.slice(from)) {
+    const rest = line.trim().startsWith(label) ? line.trim().slice(label.length) : null;
+    const match = rest?.match(/^\s+([\d.]+)\s+(нс|мкс|мс)$/);
+    if (match) return Number(match[1]) * NS_PER_WORD[match[2]];
+  }
+  throw new Error(`${script}: нет строки «${label}»`);
+}
+
+// Pass time for every step from the act3-stride.js output, in nanoseconds. The line is picked by its beginning.
+function nodeStrides(prefix) {
+  const line = lines('node/act3-stride.txt').find(candidate => candidate.startsWith(prefix));
+  const unit = line?.match(/, (мкс|мс):/);
+  if (!unit) throw new Error(`act3-stride: нет строки «${prefix}»`);
+  const steps = [...line.matchAll(/шаг (\d+): ([\d.]+)/g)];
+  return new Map(steps.map(step => [Number(step[1]), Number(step[2]) * NS_PER_WORD[unit[1]]]));
+}
+
+// CPU model and Node version are read only when a chart needs them
+const machine = () => lines('machine.txt')[0];
+
+// Cache line size reported by the OS, in bytes
+function cacheLineBytes() {
+  const value = lines('machine.txt')[1];
+  if (!/^\d+$/.test(value ?? '')) throw new Error(`В results/machine.txt нет размера кэш-линии: «${value}»`);
+  return value;
+}
+const nodeVersion = () => `Node ${lines('node/version.txt')[0].replace(/^v/, '').split('.')[0]}`;
+
+// ---------- Numbers and words ----------
+
+const ru = (value, digits) => value.toFixed(digits).replace('.', ',');
+
+// Two significant digits: 0,47  5,4  61  290
+function short(value) {
+  if (value >= 9.95) return String(Math.round(value));
+  return ru(value, value >= 0.995 ? 1 : 2);
+}
+
+// Time with the unit in which the number falls between 0.1 and 100.
+// A result below a nanosecond keeps one digit because the second one is below the measurement jitter
+function time(ns) {
+  if (ns < 1) return `${ru(ns, 1)} нс`;
+  if (ns < 100) return `${short(ns)} нс`;
+  if (ns < 100e3) return `${short(ns / 1e3)} мкс`;
+  return `${short(ns / 1e6)} мс`;
+}
+
+function plural(n, one, few, many) {
+  const tail = n % 100;
+  if (tail >= 11 && tail <= 14) return many;
+  return [many, one, few, few, few][n % 10] ?? many;
+}
+
+// A ratio in Russian words: "в 13 раз", "в 2,1 раза", "в 10 миллионов раз".
+// Millions keep one significant digit: the divisor is a result of about a nanosecond, so more digits would be noise
+function times(ratio) {
+  if (ratio >= 1e6) {
+    const rough = Math.round(ratio / 1e6);
+    const unit = 10 ** Math.floor(Math.log10(rough));
+    const millions = Math.round(rough / unit) * unit;
+    return `в ${millions} ${plural(millions, 'миллион', 'миллиона', 'миллионов')} раз`;
+  }
+  if (ratio >= 1e3) {
+    const thousands = Math.round(ratio / 1e3);
+    return `в ${thousands} ${plural(thousands, 'тысячу', 'тысячи', 'тысяч')} раз`;
+  }
+  const whole = Math.round(ratio);
+  if (ratio >= 2.95 || Math.abs(ratio - whole) < 0.1) return `в ${whole} ${plural(whole, 'раз', 'раза', 'раз')}`;
+  return `в ${ru(ratio, 1)} раза`;
+}
+
+// Fails the build when the measurement does not confirm a claim on a chart
+function expect(chart, holds, claim, ...values) {
+  if (!holds) throw new Error(`${chart}: замер не подтверждает «${claim}». Числа: ${values.map(short).join(', ')}`);
+}
+
+// ---------- SVG ----------
+
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+// The lowest point of everything drawn. The chart is cropped there so no empty space is left below it.
+let drawnBottom = 0;
+
+function text(x, y, content, { size = 26, weight = 400, fill = C.ink, anchor = 'start', mono = false } = {}) {
+  drawnBottom = Math.max(drawnBottom, y);
+  const family = mono ? ` font-family="${MONO}"` : '';
+  const look = `font-size="${size}" font-weight="${weight}" fill="${fill}" text-anchor="${anchor}"${family}`;
+  return `<text x="${x}" y="${y}" ${look}>${esc(content)}</text>`;
+}
+
+function rect(x, y, width, height, fill, { radius = 0, stroke } = {}) {
+  drawnBottom = Math.max(drawnBottom, y + height);
+  const border = stroke ? ` stroke="${stroke}" stroke-width="2"` : '';
+  const size = `width="${width}" height="${Math.max(height, 0)}"`;
+  return `<rect x="${x}" y="${y}" ${size} rx="${radius}" fill="${fill}"${border}/>`;
+}
+
+function line(x1, y1, x2, y2, stroke, { width = 2, dash } = {}) {
+  drawnBottom = Math.max(drawnBottom, y1, y2);
+  const dashes = dash ? ` stroke-dasharray="${dash}"` : '';
+  return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${stroke}" stroke-width="${width}"${dashes}`
+    + ' stroke-linecap="round"/>';
+}
+
+// A title longer than this does not fit into the chart width
+const TITLE_LIMIT = 72;
+
+// Assembles a chart from the drawn parts. An empty title means the slide title is used instead,
+// so the chart starts right with the subtitle.
+function frame(title, subtitle, ...body) {
+  if (title.length > TITLE_LIMIT) throw new Error(`Заголовок длиннее ${TITLE_LIMIT} знаков: «${title}»`);
+  const top = title ? 0 : 76;
+  const height = Math.ceil(drawnBottom) + 40 - top;
+  const heading = [
+    title ? text(50, 68, title, { size: 40, weight: 700 }) : '',
+    text(50, 114, subtitle, { size: 25, fill: C.muted }),
+  ];
+  return [
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${height}" viewBox="0 ${top} ${W} ${height}"`
+      + ` font-family="${FONT}">`,
+    `<rect x="0" y="${top}" width="${W}" height="${height}" fill="#fff"/>`,
+    ...heading,
+    ...body.flat(Infinity),
+    '</svg>',
+    '',
+  ].join('\n');
+}
+
+// Color keys: a square and a label, left to right or top to bottom
+function legend(x, y, items, { step = 0, size = 24 } = {}) {
+  return items.map(([color, label], i) => [
+    rect(x + (step ? i * step : 0), y + (step ? 0 : i * 36) - 18, 28, 18, color),
+    text(x + (step ? i * step : 0) + 40, y + (step ? 0 : i * 36), label, { size }),
+  ]);
+}
+
+// Forecast key: a red bar and a label
+function forecastLegend(x, y) {
+  return [
+    line(x, y - 8, x + 56, y - 8, C.red, { width: 6 }),
+    text(x + 76, y, 'прогноз: время шага 1, делённое на шаг', { size: 26 }),
+  ];
+}
+
+// Vertical bars with a number above each one. A bar label is a string or a list of lines.
+// The mark field draws the red forecast bar.
+function vbars({ bars, digits, x0 = 100, x1 = 1540, base = 765, top = 300, share = 0.55 }) {
+  const max = Math.max(...bars.flatMap(bar => [bar.value, bar.mark ?? 0]));
+  const slot = (x1 - x0) / bars.length;
+  const width = slot * share;
+  const height = value => (base - top) * value / max;
+  return [
+    line(x0 - 4, base, x1 + 4, base, C.grid),
+    bars.map((bar, i) => {
+      const center = x0 + slot * (i + 0.5);
+      const barTop = base - height(bar.value);
+      const markY = bar.mark === undefined ? barTop : base - height(bar.mark);
+      const reach = width * 0.62;
+      return [
+        rect(center - width / 2, barTop, width, height(bar.value), bar.color ?? C.bar),
+        bar.mark === undefined ? [] : line(center - reach, markY, center + reach, markY, C.red, { width: 6 }),
+        text(center, Math.min(barTop, markY) - 16, ru(bar.value, digits), { size: 32, weight: 700, anchor: 'middle' }),
+        [bar.label].flat().map((part, n) => text(center, base + 36 + n * 34, part, { size: 28, anchor: 'middle' })),
+      ];
+    }),
+  ];
+}
+
+// Groups of vertical bars with a label under every group
+function groupedBars({ groups, digits, x0 = 100, x1 = 1540, base = 690, top = 290, width = 110 }) {
+  const max = Math.max(...groups.flatMap(group => group.bars.map(bar => bar.value)));
+  const slot = (x1 - x0) / groups.length;
+  const height = value => (base - top) * value / max;
+  return [
+    line(x0 - 4, base, x1 + 4, base, C.grid),
+    groups.map((group, g) => {
+      const center = x0 + slot * (g + 0.5);
+      const left = center - (group.bars.length * (width + 10) - 10) / 2;
+      return [
+        group.bars.map((bar, i) => {
+          const x = left + i * (width + 10);
+          const barTop = base - height(bar.value);
+          const look = { size: 30, weight: 700, anchor: 'middle', fill: bar.color };
+          return [
+            rect(x, barTop, width, height(bar.value), bar.color),
+            text(x + width / 2, barTop - 14, ru(bar.value, digits), look),
+          ];
+        }),
+        text(center, base + 38, group.label, { size: 26, anchor: 'middle' }),
+        text(center, base + 74, group.note ?? '', { size: 22, anchor: 'middle', fill: C.muted }),
+      ];
+    }),
+  ];
+}
+
+// Horizontal bars: a label on the left in one or several lines, a number to the right of the bar
+function hbars({ rows, digits, x0 = 560, x1 = 1420, y0 = 260, step = 150, thick = 64 }) {
+  const max = Math.max(...rows.map(row => row.value));
+  return rows.map((row, i) => {
+    const y = y0 + i * step;
+    const width = (x1 - x0) * row.value / max;
+    const labelTop = y + thick / 2 + 9 - (row.label.length - 1) * 17;
+    return [
+      row.label.map((part, n) => text(x0 - 20, labelTop + n * 34, part, { size: 26, anchor: 'end' })),
+      rect(x0, y, width, thick, row.color),
+      text(x0 + width + 16, y + thick / 2 + 12, ru(row.value, digits), { size: 34, weight: 700 }),
+    ];
+  });
+}
+
+// A table of three columns: what, explanation, time. Green rows mark loops that disappeared.
+// Red rows mark loops that still run.
+function table({ head, rows, y0 = 210, step = 118, x2 = 590 }) {
+  return [
+    text(60, 176, head[0], { size: 26, fill: C.muted }),
+    text(x2, 176, head[1], { size: 26, fill: C.muted }),
+    text(1540, 176, head[2], { size: 26, fill: C.muted, anchor: 'end' }),
+    line(50, 195, 1550, 195, C.grid, { width: 3 }),
+    rows.map((row, i) => {
+      const y = y0 + i * step;
+      return [
+        rect(50, y, 1500, step - 18, row.gone ? C.greenBg : C.redBg, { radius: 12 }),
+        text(76, y + 59, row.what, { size: 25, weight: 700, mono: true }),
+        text(x2, y + 59, row.why, { size: 26 }),
+        text(1524, y + 62, time(row.ns), { size: 34, weight: 700, anchor: 'end', fill: row.gone ? C.green : C.red }),
+      ];
+    }),
+  ];
+}
+
+// Lines of explanatory text under a chart
+function notes(y, ...items) {
+  return items.map(([content, options], i) => text(50, y + i * 44, content, { size: 26, ...options }));
+}
+
+// How step 16 compares with step 8 on the large array, as the end of a sentence for chart and slide text
+function stepSixteen(ratio) {
+  return ratio > 1.15 ? 'даже медленнее шага 8' : 'не быстрее шага 8';
+}
+
+// ---------- Charts ----------
+
+const charts = {};
+
+// The three floors diagram of the opening slide. It is a chart so its labels can be edited as text
+charts['01-three-floors'] = () => {
+  const floors = [
+    {
+      title: 'Рантайм: JIT-компилятор',
+      text: 'решает, какой машинный код получится из этой строчки',
+      act: 'Акт 1',
+      fill: C.blueBg,
+      accent: C.blue,
+    },
+    {
+      title: 'Память: объекты, хип, сборщик мусора',
+      text: 'решает, где лежат данные и сколько места они занимают',
+      act: 'Акт 2',
+      fill: C.greenBg,
+      accent: C.green,
+    },
+    {
+      title: 'Процессор: кэши и предсказатель переходов',
+      text: 'решает, сколько стоит ветка и сколько ждать данные из памяти',
+      act: 'Акты 2 и 3',
+      fill: '#fdeec4',
+      accent: '#c78a00',
+    },
+  ];
+  const floorTop = (index) => 250 + index * 190;
+  return frame(
+    '',
+    '',
+    rect(130, 110, 1420, 96, '#fff', { radius: 12, stroke: C.ink }),
+    text(160, 168, 'ваш код', { size: 26, fill: C.muted }),
+    text(850, 170, 's += mix(v) * WEIGHT;', { size: 44, weight: 700, anchor: 'middle', mono: true }),
+    line(70, 160, 70, floorTop(2) + 60, C.bar, { width: 5 }),
+    floors.map((floor, index) => [
+      rect(130, floorTop(index), 1420, 150, floor.fill, { radius: 12 }),
+      rect(130, floorTop(index), 10, 150, floor.accent),
+      text(172, floorTop(index) + 62, floor.title, { size: 38, weight: 700 }),
+      text(172, floorTop(index) + 112, floor.text, { size: 28, fill: C.muted }),
+      text(1516, floorTop(index) + 82, floor.act, { size: 36, weight: 700, anchor: 'end', fill: floor.accent }),
+      `<path d="M70 ${floorTop(index) + 72} l-12 -22 h24 z" fill="${C.bar}"/>`,
+    ]),
+    text(850, floorTop(2) + 222, 'Каждый этап может изменить скорость в разы, причём в любую сторону', {
+      size: 30,
+      fill: C.muted,
+      anchor: 'middle',
+    }),
+  );
+};
+
+charts['02-toggle-time-vs-size'] = () => {
+  const sizes = [1000, 100000, 10000000];
+  const field = sizes.map(size => jmh('TogglesBench', 'beanField', { weight: 0, size }));
+  const constant = sizes.map(size => jmh('TogglesBench', 'staticFinal', { weight: 0, size }));
+  expect('02', Math.max(...constant) < 10, 'со static final время не зависит от размера массива', ...constant);
+  expect('02', field[2] > field[0] * 1000, 'с весом в поле время растёт вместе с массивом', ...field);
+  const xs = [243, 691, 1139];
+  const y = ns => 717 - 69 * Math.log10(ns);
+  const path = values => values.map((ns, i) => `${i ? 'L' : 'M'}${xs[i]} ${y(ns).toFixed(1)}`).join(' ');
+  const series = (values, color, width) => [
+    `<path d="${path(values)}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linejoin="round"/>`,
+    values.map((ns, i) => `<circle cx="${xs[i]}" cy="${y(ns).toFixed(1)}" r="10" fill="${color}"/>`),
+  ];
+  const top = y(field[2]);
+  const bottom = y(constant[2]);
+  return frame(
+    'Вес равен 0: со static final время не зависит от размера массива',
+    `Время одного вызова, логарифмические оси. JMH, ${jdk('TogglesBench')}, ${machine()}`,
+    line(177, 180, 177, 773, C.grid),
+    line(177, 773, 1520, 773, C.grid),
+    [['1 нс', 1], ['1 мкс', 1e3], ['1 мс', 1e6]].map(([label, ns]) => [
+      line(177, y(ns), 1520, y(ns), C.grid),
+      text(165, y(ns) + 9, label, { size: 24, fill: C.muted, anchor: 'end' }),
+    ]),
+    ['1 тыс.', '100 тыс.', '10 млн', 'элементов в массиве'].map(
+      (label, i) => text(xs[i] ?? 848, i < 3 ? 808 : 852, label, { size: 24, fill: C.muted, anchor: 'middle' }),
+    ),
+    series(field, C.dark, 5),
+    series(constant, C.blue, 7),
+    text(xs[1] - 170, y(field[1]) - 40, 'вес в поле объекта', { size: 28, weight: 700, anchor: 'middle' }),
+    text(xs[1], y(constant[1]) - 30, 'вес в static final', { size: 28, weight: 700, anchor: 'middle', fill: C.blue }),
+    text(1185, top + 12, time(field[2]), { size: 34, weight: 700 }),
+    text(1185, bottom + 12, time(constant[2]), { size: 34, weight: 700, fill: C.blue }),
+    line(1139, top + 38, 1139, bottom - 38, C.red, { width: 4 }),
+    `<path d="M1139 ${top + 28} l-9 18 h18 z M1139 ${bottom - 28} l-9 -18 h18 z" fill="${C.red}"/>`,
+    text(1185, (top + bottom) / 2 + 10, times(field[2] / constant[2]), { size: 32, weight: 700, fill: C.red }),
+  );
+};
+
+charts['04-what-c2-trusts'] = () => {
+  const row = (method, what, why, gone) => {
+    const ns = jmh('TrustBench', method, { size: 1000000 });
+    expect('04', (ns < 100) === gone, `${what}: ${gone ? 'цикл исчез' : 'цикл выполняется'}`, ns);
+    return { what, why, gone, ns };
+  };
+  return frame(
+    '',
+    `Цикл на 1 млн элементов, вес равен 0. JMH, ${jdk('TrustBench')}, ${machine()}`,
+    table({
+      head: ['Где лежит вес', 'Для C2 это', 'Время вызова'],
+      rows: [
+        row('staticFinalLong', 'static final long WEIGHT', 'константа', true),
+        row('recordInStaticFinal', 'record в static final', 'константа: поля record доверенные', true),
+        row('finalFieldOfObject', 'final-поле обычного объекта', 'не константа: его можно изменить рефлексией', false),
+        row('plainField', 'обычное поле (Spring-бин)', 'не константа: значение читается из объекта', false),
+        row(
+          'staticFinalDouble',
+          'static final double, mix(v) * 0.0',
+          'константа, но свернуть нельзя: NaN * 0.0 = NaN',
+          false,
+        ),
+      ],
+    }),
+    notes(846, ['Зелёные строки: цикл исчез. Красные: цикл выполняется на каждом вызове.', { fill: C.muted }]),
+  );
+};
+
+charts['23-java-flags'] = () => {
+  const row = (method, what, why, gone) => {
+    const ns = jmh('FlagsBench', method, { size: 1000000 });
+    expect('23', (ns < 100) === gone, `${what}: ${gone ? 'цикл исчез' : 'цикл выполняется'}`, ns);
+    return { what, why, gone, ns };
+  };
+  return frame(
+    'Флаг выключен, цикл на 1 млн элементов',
+    `Время одного вызова. JMH, ${jdk('FlagsBench')}, ${machine()}`,
+    table({
+      head: ['Где лежит флаг', 'Что делает JIT', 'Время'],
+      step: 104,
+      rows: [
+        row('staticFinalFlag', 'static final boolean', 'знает значение: цикл исчез', true),
+        row('plainField', 'boolean-поле объекта', 'читает один раз до цикла: цикл исчез', true),
+        row('volatileField', 'volatile boolean', 'обязан перечитывать на каждом шаге', false),
+        row('mapLookup', 'FLAGS.get("feature.on") в цикле', 'ищет в таблице на каждом шаге', false),
+        row('numericField', 'числовое поле: mix(v) * weight', 'значения не знает, считает всё', false),
+      ],
+    }),
+    notes(
+      778,
+      ['Булев флаг в обычном поле JIT убирает сам: цикл исчезает.', { weight: 700 }],
+      ['Числовое поле так не убирается: умножение остаётся на каждом шаге.'],
+      ['Volatile-флаг и поиск в таблице выносите из цикла вручную.', { weight: 700 }],
+    ),
+  );
+};
+
+charts['05-live-toggle'] = () => {
+  // The demo prints the call time for every half second and every weight switch on its own line.
+  // A window report comes before the switch, so the weight in a report line is the weight of the whole window.
+  const rows = lines('live/toggle.txt');
+  const size = Number(rows[0].match(/^size=(.+), feature\.weight/)?.[1].replace(/\D/g, ''));
+  const windows = [];
+  const switches = [];
+  for (const row of rows) {
+    const report = row.match(/^t=\s*([\d.,]+) с\s+weight=(\d+)\s+(.+?) нс\/вызов/);
+    if (report) {
+      windows.push({
+        end: Number(report[1].replace(',', '.')),
+        weight: Number(report[2]),
+        // The number has one decimal digit. Digit grouping depends on the JVM locale, so only digits are taken.
+        ns: Number(report[3].replace(/\D/g, '')) / 10,
+      });
+    }
+    const change = row.match(/^>>> feature\.weight -> (\d+)/);
+    if (change) switches.push({ at: windows.at(-1).end, weight: Number(change[1]) });
+  }
+  if (!size || !windows.length || !switches.length) {
+    throw new Error('05: вывод демо не разобран. Перемерьте: make measure-live');
+  }
+  const median = values => values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)];
+  const loop = median(windows.filter(window => window.weight !== 0).map(window => window.ns));
+  const noLoop = median(windows.filter(window => window.weight === 0).map(window => window.ns));
+  expect('05', noLoop < loop / 100, 'с весом 0 вызов на порядки быстрее', noLoop, loop);
+  // Windows where the weight is already 0 but a call still costs a full loop: the new code is not ready yet.
+  const lagging = windows.filter(window => window.weight === 0 && window.ns > loop / 2);
+  const seconds = Math.ceil(windows.at(-1).end);
+  const left = 190;
+  const right = 1530;
+  const bottom = 780;
+  const top = 190;
+  const x = t => left + (right - left) * t / seconds;
+  const y = ns => bottom - Math.log10(Math.max(ns, 1)) * 100;
+  // Periods of a constant weight: from the start to the first switch, then from switch to switch.
+  const periods = [{ at: 0, weight: windows[0].weight }, ...switches]
+    .map((change, i, all) => ({ from: change.at, to: all[i + 1]?.at ?? seconds, weight: change.weight }))
+    .filter(period => period.to > period.from);
+  const firstFast = periods.find(period => period.weight === 0);
+  const middle = (x(firstFast.from) + x(firstFast.to)) / 2;
+  const axis = { size: 24, fill: C.muted, anchor: 'middle' };
+  const blue = { size: 24, fill: C.blue, anchor: 'middle' };
+  return frame(
+    'Тоггл меняется на лету: код перекомпилируется под новое значение',
+    `Время одного вызова scoreDynamic на ${size / 1000} тыс. элементов, окна по 0,5 с.`
+      + ` ${jdk('TogglesBench')}, ${machine()}`,
+    periods.map(period => [
+      rect(x(period.from), top, x(period.to) - x(period.from), bottom - top, period.weight === 0 ? C.blueBg : C.panel),
+      text((x(period.from) + x(period.to)) / 2, top + 42, `вес = ${period.weight}`, {
+        size: 28,
+        weight: 700,
+        anchor: 'middle',
+        fill: period.weight === 0 ? C.blue : C.ink,
+      }),
+    ]),
+    [['1 нс', 1], ['10 нс', 10], ['100 нс', 100], ['1 мкс', 1e3], ['10 мкс', 1e4], ['100 мкс', 1e5]].map(
+      ([label, ns]) => text(left - 12, y(ns) + 8, label, { size: 24, fill: C.muted, anchor: 'end' }),
+    ),
+    windows.map(window => rect(
+      x(window.end - 0.5) + 5,
+      y(window.ns),
+      x(window.end) - x(window.end - 0.5) - 10,
+      bottom - y(window.ns),
+      window.weight === 0 ? C.blue : C.dark,
+    )),
+    switches.filter(change => change.at < seconds).map(
+      change => line(x(change.at), top, x(change.at), bottom, C.red, { width: 3, dash: '10 8' }),
+    ),
+    Array.from({ length: seconds + 1 }, (_, t) => text(x(t), bottom + 34, t, axis)),
+    text((left + right) / 2, bottom + 76, 'секунды от старта', axis),
+    text(middle, y(noLoop) - 62, `≈ ${short(noLoop)} нс: цикла нет,`, blue),
+    text(middle, y(noLoop) - 28, 'остался вызов nanoTime', blue),
+    lagging.map(window => [
+      text(x(window.end) + 12, y(window.ns) + 60, 'вес уже 0,', { size: 24, fill: C.red }),
+      text(x(window.end) + 12, y(window.ns) + 94, 'а код ещё старый', { size: 24, fill: C.red }),
+    ]),
+  );
+};
+
+// A pair of bars: random order and sorted order
+function orderPair(values) {
+  return [{ value: values[0], color: C.dark }, { value: values[1], color: C.blue }];
+}
+
+const ORDER_LEGEND = [[C.dark, 'случайный порядок'], [C.blue, 'отсортированный']];
+
+charts['07-branch-vs-cmov-times'] = () => {
+  const ms = (method, sorted) => jmh('BranchBench', method, { sorted }) / 1e6;
+  const plain = [ms('sumIfLarge', false), ms('sumIfLarge', true)];
+  const branchy = [ms('sumIfLargeBranchy', false), ms('sumIfLargeBranchy', true)];
+  const plainRatio = Math.max(...plain) / Math.min(...plain);
+  expect('07', plainRatio < 1.25, 'без ветки порядок данных не важен', ...plain);
+  expect('07', branchy[0] > branchy[1] * 2, 'с веткой сортировка ускоряет', ...branchy);
+  const group = (label, values) => ({ label, bars: orderPair(values) });
+  return frame(
+    'long[] на 1 млн: сортировка помогает, только если в коде осталась ветка',
+    `Сумма элементов больше порога, мс. JMH, ${jdk('BranchBench')}, ${machine()}`,
+    legend(100, 230, ORDER_LEGEND),
+    groupedBars({
+      digits: 2,
+      x0: 200,
+      x1: 1400,
+      width: 150,
+      groups: [group('как скомпилировал C2: cmov', plain), group('ветка: cmov запрещён', branchy)],
+    }),
+    text(500, 440, 'разницы нет', { size: 30, weight: 700, anchor: 'middle', fill: C.red }),
+    text(1290, 470, times(branchy[0] / branchy[1]), { size: 30, weight: 700, fill: C.red }),
+    notes(
+      820,
+      ['cmov — инструкция, которая выбирает значение по условию без перехода: предсказывать нечего.'],
+      ['Запрет cmov: -XX:ConditionalMoveLimit=0.'],
+    ),
+  );
+};
+
+charts['08-branch-predictor'] = () => {
+  const ns = (method, sorted) => jmh('BranchBench', method, { sorted });
+  const random = ns('sumIfLargeBranchy', false);
+  const sorted = ns('sumIfLargeBranchy', true);
+  const cmov = ns('sumIfLarge', false);
+  const cmovSorted = ns('sumIfLarge', true);
+  const same = Math.max(cmov, cmovSorted) < Math.min(cmov, cmovSorted) * 1.25;
+  expect('08', same, 'без запрета cmov порядок данных не важен', cmov, cmovSorted);
+  expect('08', random > sorted * 2, 'ветка на случайных данных медленнее, чем на отсортированных', random, sorted);
+  // The pattern is a fixed list so the picture does not change between builds
+  const taken = [1, 1, 0, 1, 0, 1, 1, 0, 1, 1, 1, 1, 1, 0, 1, 1, 0, 0, 0, 1, 0, 1, 0, 1].map(Boolean);
+  const missed = [0, 2, 3, 4, 5, 7, 8, 13, 14, 16, 19, 20, 21, 22, 23];
+  const x = i => 300 + i * 34;
+  const squares = (y, colors) => colors.map((color, i) => rect(x(i), y, 29, 40, color));
+  const cross = (i, y) => text(x(i) + 14, y, '✗', { size: 24, fill: C.red, anchor: 'middle' });
+  const row = (y, name, order, value, color, note) => [
+    text(50, y + 8, name, { size: 30, weight: 700 }),
+    text(50, y + 44, order, { size: 24, fill: C.muted }),
+    text(1150, y + 12, time(value), { size: 38, weight: 700, fill: color }),
+    text(1150, y + 48, note, { size: 24, fill: C.muted }),
+  ];
+  return frame(
+    'Ветка зависит от порядка данных, cmov не зависит',
+    'Каждый квадрат — один элемент: условие v >= порог истинно (синий) или ложно (серый)',
+    row(236, 'Ветка,', 'случайный порядок', random, C.red, 'ошибка на каждом втором'),
+    squares(236, taken.map(yes => (yes ? C.blue : C.bar))),
+    missed.map(i => cross(i, 308)),
+    row(406, 'Ветка,', 'отсортировано', sorted, C.green, 'одна ошибка на весь массив'),
+    squares(406, taken.map((_, i) => (i < 12 ? C.bar : C.blue))),
+    cross(12, 478),
+    row(576, 'cmov,', 'любой порядок', cmov, C.blue, 'перехода нет, угадывать нечего'),
+    squares(576, taken.map(yes => (yes ? C.blueBg : C.panel))),
+    line(50, 700, 1550, 700, C.grid, { width: 3 }),
+    notes(
+      756,
+      ['✗ — предсказатель переходов ошибся.'],
+      [`На случайных данных ветка добавляет около ${time((random - sorted) / 1e6)} на элемент:`
+        + ' процессор выбрасывает начатую работу.'],
+      [`Без запрета cmov порядок данных не влияет: ${time(cmov)} на случайных`
+        + ` и ${time(cmovSorted)} на отсортированных.`],
+    ),
+  );
+};
+
+charts['09-list-sum-times'] = () => {
+  const ms = (method, order) => jmh('LocalityBench', method, { size: 10000000, order }) / 1e6;
+  const array = ms('primitiveSum', 'ALLOCATION');
+  const inOrder = ms('sum', 'ALLOCATION');
+  const sorted = ms('sum', 'SORTED');
+  expect('09', sorted > inOrder * 2, 'отсортированный список медленнее', sorted, inOrder);
+  return frame(
+    `Сумма 10 млн чисел: отсортированный список ${times(sorted / inOrder)} медленнее`,
+    `Время одного прохода, мс. JMH, ${jdk('LocalityBench')}, Serial GC, ${machine()}`,
+    hbars({
+      digits: 1,
+      y0: 250,
+      step: 190,
+      thick: 90,
+      rows: [
+        { label: ['long[]'], value: array, color: C.bar },
+        { label: ['ArrayList<Long>', 'в порядке добавления'], value: inOrder, color: C.dark },
+        { label: ['ArrayList<Long>', 'после сортировки'], value: sorted, color: C.red },
+      ],
+    }),
+  );
+};
+
+charts['11-predictor-vs-memory'] = () => {
+  const ms = (method, order) => jmh('LocalityBench', method, { size: 10000000, order }) / 1e6;
+  const inOrder = ms('sumIfLargeBranchy', 'ALLOCATION');
+  const sorted = ms('sumIfLargeBranchy', 'SORTED');
+  // The baseline is a traversal without a condition: sumIfLarge differs a lot between JVM forks
+  const baseline = ms('sum', 'ALLOCATION');
+  expect('11', sorted > inOrder, 'разброс по памяти обходится дороже непредсказуемой ветки', sorted, inOrder);
+  return frame(
+    'Память сильнее предсказателя',
+    'ArrayList<Long> на 10 млн, сумма элементов больше порога, ветка без cmov, мс.'
+      + ` JMH, ${jdk('LocalityBench')}, ${machine()}`,
+    hbars({
+      digits: 1,
+      y0: 290,
+      step: 190,
+      thick: 80,
+      rows: [
+        { label: ['В порядке добавления:', 'ветка непредсказуема,', 'память подряд'], value: inOrder, color: C.dark },
+        { label: ['После сортировки:', 'ветка предсказуема,', 'память вразброс'], value: sorted, color: C.red },
+      ],
+    }),
+    notes(
+      730,
+      [`Тот же обход без условия и с памятью подряд занимает ${short(baseline)} мс.`],
+      [`Непредсказуемая ветка добавляет ${short(inOrder - baseline)} мс,`
+        + ` память вразброс добавляет ${short(sorted - baseline)} мс.`, { weight: 700, fill: C.red }],
+    ),
+  );
+};
+
+charts['12-young-gc'] = () => {
+  const ms = (method, order) => jmh('LocalityBench', method, { size: 10000000, order }) / 1e6;
+  const sum = [ms('sum', 'SORTED'), ms('sum', 'SORTED_THEN_YOUNG_GC')];
+  const branchy = [ms('sumIfLargeBranchy', 'SORTED'), ms('sumIfLargeBranchy', 'SORTED_THEN_YOUNG_GC')];
+  expect('12', sum[1] < sum[0] / 2, 'сборка вернула скорость обхода', ...sum);
+  const branchyAlloc = ms('sumIfLargeBranchy', 'ALLOCATION');
+  expect(
+    '12',
+    branchy[1] < Math.min(branchy[0], branchyAlloc),
+    'с условием и веткой после сборки быстрее, чем после сортировки и чем в порядке добавления',
+    ...branchy,
+    branchyAlloc,
+  );
+  const diagram = readFileSync('charts/parts/12-young-gc.png').toString('base64');
+  return frame(
+    'Одна молодая сборка мусора вернула скорость',
+    `ArrayList<Long> на 10 млн, время одного прохода. JMH, ${jdk('LocalityBench')}, Serial GC, ${machine()}`,
+    `<image x="0" y="126" width="1600" height="540" href="data:image/png;base64,${diagram}"/>`,
+    rect(50, 700, 1500, 130, C.greenBg, { radius: 12 }),
+    text(80, 748, 'Копирующая сборка обходит массив ссылок по порядку и кладёт каждый Long следом за предыдущим.'),
+    text(
+      80,
+      796,
+      `Обход: ${short(sum[0])} мс → ${short(sum[1])} мс.  С условием и веткой: ${short(branchy[0])} мс`
+        + ` → ${short(branchy[1])} мс, это быстрее и порядка добавления (${short(branchyAlloc)} мс).`,
+      { size: 27, weight: 700 },
+    ),
+  );
+};
+
+const STRIDES = [1, 2, 4, 8, 16, 32, 64];
+
+function javaStrides(size) {
+  return STRIDES.map(step => jmh('StrideBench', `stride${step}`, { size }));
+}
+
+charts['13-stride-32kb'] = () => {
+  const us = javaStrides(4096).map(ns => ns / 1e3);
+  const ratio = us[0] / us[3];
+  expect('13', ratio > 6, 'в кэше шаг 8 быстрее шага 1 примерно во столько раз, во сколько меньше работы', ratio);
+  return frame(
+    '32 КБ, данные в кэше L1: время идёт за работой',
+    `Время одного прохода по long[], мкс. JMH, ${jdk('StrideBench')}, ${machine()}`,
+    forecastLegend(830, 270),
+    vbars({
+      digits: 2,
+      top: 330,
+      bars: STRIDES.map((step, i) => ({
+        label: `шаг ${step}`,
+        value: us[i],
+        mark: us[0] / step,
+        color: step === 8 ? C.blue : C.bar,
+      })),
+    }),
+    text(816, 560, 'шаг 8 быстрее', { size: 30, weight: 700, anchor: 'middle', fill: C.blue }),
+    text(816, 598, `шага 1 ${times(ratio)}`, { size: 30, weight: 700, anchor: 'middle', fill: C.blue }),
+  );
+};
+
+charts['14-stride-512mb'] = () => {
+  const ms = javaStrides(67108864).map(ns => ns / 1e6);
+  const ratio = ms[0] / ms[3];
+  expect('14', ratio < 4, 'на большом массиве шаг 8 быстрее шага 1 гораздо меньше чем в 8 раз', ratio);
+  expect('14', ms[4] > ms[3] * 0.9, 'шаг 16 не быстрее шага 8', ms[4], ms[3]);
+  return frame(
+    `512 МБ: шаг 8 лишь ${times(ratio)} быстрее шага 1`,
+    `Время одного прохода по long[], мс. JMH, ${jdk('StrideBench')}, ${machine()}`,
+    forecastLegend(830, 230),
+    vbars({
+      digits: 1,
+      top: 330,
+      bars: STRIDES.map((step, i) => ({
+        label: `шаг ${step}`,
+        value: ms[i],
+        mark: ms[0] / step,
+        color: step === 8 || step === 16 ? C.blue : C.bar,
+      })),
+    }),
+    notes(
+      870,
+      [`Шаг 16 ${stepSixteen(ms[4] / ms[3])}: ${short(ms[4])} мс против ${short(ms[3])} мс.`, { weight: 700 }],
+    ),
+  );
+};
+
+charts['16-in-flight-misses'] = () => {
+  const longs = 67108864;
+  // Bytes per nanosecond are gigabytes per second.
+  // A step of 8 longs is 64 bytes, so with cache lines of 64 bytes or more the whole array is read.
+  const gbPerSecond = step => longs * 8 / jmh('StrideBench', `stride${step}`, { size: longs });
+  const one = gbPerSecond(1);
+  const eight = gbPerSecond(8);
+  expect('16', eight > one * 1.3, 'шаг 8 получает из памяти больше данных в секунду, чем шаг 1', one, eight);
+  const box = (x, name, rows) => [
+    rect(x, 250, 330, 250, C.panel, { radius: 12 }),
+    text(x + 165, 325, name, { size: 38, weight: 700, anchor: 'middle' }),
+    rows.map((row, i) => text(x + 165, 388 + i * 40, row, { size: 26, fill: C.muted, anchor: 'middle' })),
+  ];
+  const arrow = (from, to, y, color) => {
+    const tip = to > from ? -20 : 20;
+    return [
+      line(from, y, to + tip, y, color, { width: 5 }),
+      `<path d="M${to} ${y} l${tip} -10 v20 z" fill="${color}"/>`,
+    ];
+  };
+  const inFlight = [1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 0, 0];
+  return frame(
+    '',
+    'Закон Литтла: пропускная способность равна числу запросов в полёте, делённому на время ответа',
+    text(800, 220, 'Промахи в полёте', { size: 32, weight: 700, anchor: 'middle' }),
+    box(70, 'Ядро', ['исполняет код', 'и натыкается', 'на промахи кэша']),
+    box(1200, 'Память', ['отвечает', 'на каждую линию', 'с задержкой']),
+    inFlight.map((busy, i) => rect(
+      640 + (i % 4) * 82,
+      270 + Math.floor(i / 4) * 62,
+      70,
+      50,
+      busy ? C.blue : '#fff',
+      { radius: 8, stroke: C.blue },
+    )),
+    text(800, 542, 'запрошены, ответа ещё нет', { size: 26, fill: C.muted, anchor: 'middle' }),
+    arrow(410, 622, 355, C.ink),
+    arrow(975, 1187, 355, C.ink),
+    arrow(1190, 978, 415, C.bar),
+    arrow(625, 413, 415, C.bar),
+    rect(70, 585, 1460, 110, C.blueBg, { radius: 12 }),
+    text(800, 650, 'байт в секунду на ядро  =  промахи в полёте  ×  размер линии  /  время ответа памяти', {
+      size: 29,
+      weight: 700,
+      anchor: 'middle',
+    }),
+    text(
+      800,
+      768,
+      `Замер на 512 МБ: шаг 1 получает около ${short(one)} ГБ/с, шаг 8 около ${short(eight)} ГБ/с.`
+        + ' Ядро и память те же.',
+      { size: 28, anchor: 'middle' },
+    ),
+    text(800, 818, 'Чем меньше работы на одну линию, тем больше линий процессор успевает запросить заранее.', {
+      size: 28,
+      fill: C.muted,
+      anchor: 'middle',
+    }),
+  );
+};
+
+charts['18-node-constant'] = () => {
+  const ms = label => node('act1-constant', label) / 1e6;
+  const param = ms('значение из параметра');
+  const constant = ms('значение из const');
+  const literal = ms('литерал 0 в коде');
+  const empty = ms('пустой цикл');
+  expect('18', literal > empty * 1.3, 'с нулём в коде проход заметно дольше пустого цикла', literal, empty);
+  expect('18', literal > param * 0.6, 'с нулём в коде проход немногим быстрее, чем с параметром', literal, param);
+  const field = jmh('TogglesBench', 'beanField', { weight: 0, size: 10000000 });
+  const folded = jmh('TogglesBench', 'staticFinal', { weight: 0, size: 10000000 });
+  return frame(
+    'Node.js: даже с нулём прямо в коде цикл остаётся',
+    `1 млн элементов, фича выключена, время одного прохода, мс. ${nodeVersion()}, ${machine()}`,
+    hbars({
+      digits: 2,
+      x0: 480,
+      y0: 180,
+      step: 100,
+      thick: 56,
+      rows: [
+        { label: ['значение из параметра'], value: param, color: C.dark },
+        { label: ['значение из const'], value: constant, color: C.blue },
+        { label: ['литерал 0 в коде'], value: literal, color: C.blue },
+        { label: ['пустой цикл, для сравнения'], value: empty, color: C.bar },
+      ],
+    }),
+    notes(
+      660,
+      [`С нулём в коде проход занимает ${short(literal)} мс: ${times(literal / empty)} дольше пустого цикла.`],
+      [`В Java тот же приём на массиве в 10 млн убрал цикл целиком: ${time(field)} превратились в ${time(folded)}.`,
+        { weight: 700, fill: C.red }],
+    ),
+  );
+};
+
+charts['19-node-shapes'] = () => {
+  const ns = kinds => node('act1-shapes', `форм объектов: ${kinds}`);
+  const values = [ns(1), ns(4), ns(8)];
+  expect('19', values[2] > values[0] * 1.5, 'чем больше форм, тем медленнее чтение поля', ...values);
+  return frame(
+    'Node.js: чем больше разных форм объектов, тем медленнее чтение поля',
+    `Чтение arr[i].x, нс на объект. ${nodeVersion()}, ${machine()}`,
+    vbars({
+      digits: 2,
+      x0: 80,
+      x1: 860,
+      top: 280,
+      base: 690,
+      share: 0.45,
+      bars: [
+        { label: '1 форма', value: values[0], color: C.blue },
+        { label: '4 формы', value: values[1], color: C.dark },
+        { label: '8 форм', value: values[2], color: C.red },
+      ],
+    }),
+    text(980, 330, 'Те же поля, другой порядок:', { size: 26, fill: C.muted }),
+    text(980, 390, '{ x: 1, y: 2 }', { size: 30, weight: 700, mono: true }),
+    text(980, 440, '{ y: 2, x: 1 }', { size: 30, weight: 700, mono: true }),
+    text(980, 500, 'Для V8 это две разные формы.', { size: 26 }),
+    notes(
+      790,
+      [`Восемь форм вместо одной: чтение поля ${times(values[2] / values[0])} медленнее.`],
+      ['Создавайте объекты одинаково: те же поля в том же порядке.', { weight: 700, fill: C.blue }],
+    ),
+  );
+};
+
+charts['24-node-shapes-real'] = () => {
+  const ns = label => node('act1-shapes-real', label);
+  const values = [ns('все поля заданы сразу'), ns('поле добавлено позже'), ns('поле удалено через delete')];
+  expect('24', values[2] > values[0] * 1.5, 'delete замедляет чтение соседнего поля', values[2], values[0]);
+  return frame(
+    `Node.js: delete замедляет чтение соседнего поля ${times(values[2] / values[0])}`,
+    `Чтение arr[i].x, нс на объект. ${nodeVersion()}, ${machine()}`,
+    vbars({
+      digits: 2,
+      x0: 80,
+      x1: 860,
+      top: 280,
+      base: 690,
+      share: 0.45,
+      bars: [
+        { label: ['все поля', 'заданы сразу'], value: values[0], color: C.blue },
+        { label: ['поле добавлено', 'позже'], value: values[1], color: C.dark },
+        { label: ['поле удалено', 'через delete'], value: values[2], color: C.red },
+      ],
+    }),
+    text(980, 300, '{ x, y, z: undefined }', { size: 28, weight: 700, mono: true }),
+    text(980, 338, 'одна форма у всех', { size: 24, fill: C.muted }),
+    text(980, 420, 'if (cond) o.z = 0', { size: 28, weight: 700, mono: true }),
+    text(980, 458, 'у части объектов форма другая', { size: 24, fill: C.muted }),
+    text(980, 540, 'delete o.y', { size: 28, weight: 700, mono: true }),
+    text(980, 578, 'объект становится «словарём»', { size: 24, fill: C.muted }),
+    notes(
+      826,
+      ['Задавайте все поля при создании, даже пустые.', { weight: 700, fill: C.blue }],
+      ['Вместо delete o.y пишите o.y = undefined: форма останется прежней.'],
+    ),
+  );
+};
+
+charts['20-node-branch'] = () => {
+  const java = [false, true].map(sorted => jmh('BranchBench', 'sumIfLarge', { sorted }) / 1e6);
+  const ms = label => node('act2-branch', label) / 1e6;
+  const branch = [ms('случайный, с веткой'), ms('отсортированный, с веткой')];
+  const branchless = [ms('случайный, без ветки'), ms('отсортированный, без ветки')];
+  expect('20', branch[0] > branch[1] * 2, 'в Node сортировка ускоряет цикл с условием', ...branch);
+  expect('20', Math.max(...java) < Math.min(...java) * 1.25, 'в Java сортировка цикл не ускоряет', ...java);
+  const group = (label, values) => ({ label, bars: orderPair(values) });
+  return frame(
+    `Тот же цикл с условием: в Node сортировка ускоряет ${times(branch[0] / branch[1])}, в Java нет`,
+    `1 млн чисел, мс. ${jdk('BranchBench')}: JMH. ${nodeVersion()}: лучший из 15 прогонов.`
+      + ' Сравнивайте форму, а не миллисекунды',
+    legend(100, 230, ORDER_LEGEND),
+    groupedBars({
+      digits: 2,
+      top: 300,
+      base: 660,
+      groups: [group('Java', java), group('Node.js', branch), group('Node.js, условие без ветки', branchless)],
+    }),
+    notes(
+      790,
+      ['Java сама убрала ветку из машинного кода. V8 её оставил.'],
+      ['В Node ветку можно убрать вручную, и порядок данных перестаёт влиять.', { weight: 700, fill: C.blue }],
+    ),
+  );
+};
+
+charts['21-node-gc'] = () => {
+  const defaults = 'Настройки по умолчанию';
+  const young = 'Молодое поколение увеличено';
+  const ms = (label, section) => node('act2-locality', label, section) / 1e6;
+  const group = (label, note, section) => ({
+    label,
+    note,
+    bars: [
+      { value: ms('объекты в порядке создания', section), color: C.dark },
+      { value: ms('объекты после сортировки', section), color: C.red },
+      { value: ms('после сборки мусора', section), color: C.green },
+    ],
+  });
+  const groups = [
+    group('по умолчанию', 'молодое поколение маленькое', defaults),
+    group('с флагом --max-semi-space-size=512', 'молодое поколение увеличено', young),
+  ];
+  const [oldBefore, oldAfter] = [groups[0].bars[1].value, groups[0].bars[2].value];
+  const [youngBefore, youngAfter] = [groups[1].bars[1].value, groups[1].bars[2].value];
+  expect('21', youngAfter < youngBefore / 2, 'молодые объекты сборка раскладывает по порядку', youngBefore, youngAfter);
+  const colors = [[C.dark, 'в порядке создания'], [C.red, 'после сортировки'], [C.green, 'после сборки мусора']];
+  expect('21', oldAfter > oldBefore / 2, 'по умолчанию сборка скорость не возвращает', oldBefore, oldAfter);
+  return frame(
+    'Node.js: сборка мусора возвращает скорость, пока объекты молодые',
+    `5 млн объектов, время одного прохода, мс. ${nodeVersion()}, ${machine()}`,
+    legend(100, 200, colors, { step: 330 }),
+    groupedBars({ digits: 1, top: 300, base: 640, width: 120, groups }),
+    notes(
+      790,
+      ['По умолчанию объекты успевают уйти в старое поколение, и сборка их не двигает.'],
+      ['Пока объекты молодые, V8 раскладывает их по порядку, как Java.'],
+    ),
+  );
+};
+
+charts['22-node-stride'] = () => {
+  const steps = [1, 2, 4, 8, 16, 32, 64, 128];
+  const byStep = nodeStrides('524288 КБ');
+  const ms = steps.map(step => byStep.get(step) / 1e6);
+  const ratio = ms[0] / ms[4];
+  expect('22', ratio < 12, 'шаг 16 быстрее шага 1 заметно меньше чем в 16 раз', ratio);
+  return frame(
+    `Node.js, 512 МБ: шаг 16 лишь ${times(ratio)} быстрее шага 1`,
+    `Int32Array, время одного прохода, мс. В int 4 байта: в 64 байтах 16 чисел. ${nodeVersion()}, ${machine()}`,
+    forecastLegend(830, 230),
+    vbars({
+      digits: 1,
+      top: 330,
+      bars: steps.map((step, i) => ({
+        label: `шаг ${step}`,
+        value: ms[i],
+        mark: ms[0] / step,
+        color: step === 16 ? C.blue : C.bar,
+      })),
+    }),
+  );
+};
+
+// ---------- Numbers in the slide text ----------
+
+// Lines of slides.md with hand-written numbers.
+// The generator does not rewrite them. It checks them against the measurement.
+function slideLines() {
+  const list = (method, order, size) => jmh('LocalityBench', method, { size, order });
+  const big = 10000000;
+  const toggle = method => jmh('TogglesBench', method, { weight: 0, size: big });
+  const q1 = toggle('beanField') / toggle('staticFinal');
+  const q3 = list('sum', 'SORTED', big) / list('sum', 'ALLOCATION', big);
+  const q4 = ['SORTED', 'ALLOCATION'].map(order => short(list('sumIfLargeBranchy', order, big) / 1e6));
+  const small = [list('sum', 'ALLOCATION', 10000), list('sum', 'SORTED', 10000)];
+  const inCache = javaStrides(4096);
+  const inMemory = javaStrides(67108864);
+  const q5 = times(inCache[0] / inCache[3]);
+  const q6 = times(inMemory[0] / inMemory[3]);
+  const sixteen = stepSixteen(inMemory[4] / inMemory[3]);
+  const share = inMemory[3] / inMemory[0];
+  const half = 'на большом массиве одно число из восьми стоит около половины времени';
+  expect('slides', share > 0.35 && share < 0.65, half, share);
+  return [
+    `## Ответ: ${times(q1)}`,
+    `## Ответ: ${times(q3)} медленнее`,
+    `## Массив на 32 КБ: ${q5}`,
+    `## Массив на 512 МБ: ${q6}`,
+    `| \`static final\` быстрее раза в два | ${times(q1)} | железо |`,
+    `| Сортировка не влияет на обход списка | обход ${times(q3)} медленнее | железо |`,
+    `| Предсказуемая ветка важнее порядка в памяти | память сильнее: ${q4[0]} мс после сортировки`
+      + ` против ${q4[1]} мс в порядке добавления | железо |`,
+    `| В кэше шаг 8 быстрее в 8 раз | ${q5} | интуиция |`,
+    `| И на большом массиве в 8 раз | ${q6}, а шаг 16 ${sixteen} | железо |`,
+    '- На большом массиве одно число из восьми стоит около половины времени, а не восьмую часть',
+    `На схеме кэш-линия в 64 байта, как у x86. На этом ноутбуке \`sysctl hw.cachelinesize\``
+      + ` показывает ${cacheLineBytes()} байт.`,
+    `- На 10 тыс. объектов сортировка замедлила обход ${times(small[1] / small[0])}`
+      + ` (${short(small[0] / 1e3)} и ${short(small[1] / 1e3)} мкс), на 10 млн ${times(q3)}`,
+  ];
+}
+
+// ---------- Build ----------
+
+// Slide number and title for every picture that slides.md embeds, by the path written in the Markdown.
+// Slides are separated by a line of three dashes. The front matter does not count as a slide
+function slideIndex() {
+  const text = readFileSync('slides/slides.md', 'utf8').split('\n');
+  const index = new Map();
+  let number = 1;
+  let title = '';
+  let fence = false;
+  let i = text[0] === '---' ? text.indexOf('---', 1) + 1 : 0;
+  for (; i < text.length; i++) {
+    const row = text[i];
+    if (row.startsWith('```')) fence = !fence;
+    if (fence) continue;
+    if (row === '---') {
+      number++;
+      title = '';
+      continue;
+    }
+    const heading = row.match(/^#{1,2} (.+)/);
+    if (heading) title = heading[1];
+    for (const picture of row.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g)) index.set(picture[1], { number, title });
+  }
+  return index;
+}
+
+// The slide that shows a chart, for the progress line. Empty when slides.md is not readable
+function slideNote(name) {
+  try {
+    const where = slideIndex().get(`charts/${name}.svg`);
+    return where ? `  → слайд ${where.number} «${where.title}»` : '  → нет на слайдах';
+  } catch {
+    return '';
+  }
+}
+
+const wanted = process.argv.slice(2);
+mkdirSync(OUT, { recursive: true });
+let failed = 0;
+for (const [name, build] of Object.entries(charts)) {
+  if (wanted.length && !wanted.some(prefix => name.startsWith(prefix))) continue;
+  try {
+    drawnBottom = 0;
+    writeFileSync(`${OUT}/${name}.svg`, build());
+    console.log(`готово   ${name}.svg${slideNote(name)}`);
+  } catch (error) {
+    failed++;
+    console.error(`ОШИБКА   ${name}: ${error.message}`);
+  }
+}
+if (!wanted.length) {
+  try {
+    for (const [path, where] of slideIndex()) {
+      if (existsSync(`slides/${path}`)) continue;
+      failed++;
+      console.error(`ОШИБКА   слайд ${where.number} «${where.title}» ссылается на несуществующий файл: slides/${path}`);
+    }
+    const slides = new Set(readFileSync('slides/slides.md', 'utf8').split('\n'));
+    for (const expected of slideLines().filter(candidate => !slides.has(candidate))) {
+      failed++;
+      console.error(`ОШИБКА   в slides/slides.md нет строки с числами из замера: ${expected}`);
+    }
+  } catch (error) {
+    failed++;
+    console.error(`ОШИБКА   сверка текста слайдов: ${error.message}`);
+  }
+}
+process.exit(failed ? 1 : 0);

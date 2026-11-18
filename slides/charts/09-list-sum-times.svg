@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="760" viewBox="0 0 1600 760" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="0" width="1600" height="760" fill="#fff"/>
+<text x="50" y="68" font-size="40" font-weight="700" fill="#1f2933" text-anchor="start">Сумма 10 млн чисел: отсортированный список в 13 раз медленнее</text>
+<text x="50" y="114" font-size="25" font-weight="400" fill="#64748b" text-anchor="start">Время одного прохода, мс. JMH, OpenJDK 25, Serial GC, Apple M3</text>
+<text x="540" y="304" font-size="26" font-weight="400" fill="#1f2933" text-anchor="end">long[]</text>
+<rect x="560" y="250" width="39.136543091298165" height="90" rx="0" fill="#b8c2cc"/>
+<text x="615.1365430912981" y="307" font-size="34" font-weight="700" fill="#1f2933" text-anchor="start">2,7</text>
+<text x="540" y="477" font-size="26" font-weight="400" fill="#1f2933" text-anchor="end">ArrayList&lt;Long&gt;</text>
+<text x="540" y="511" font-size="26" font-weight="400" fill="#1f2933" text-anchor="end">в порядке добавления</text>
+<rect x="560" y="440" width="67.9783579126406" height="90" rx="0" fill="#64707d"/>
+<text x="643.9783579126406" y="497" font-size="34" font-weight="700" fill="#1f2933" text-anchor="start">4,7</text>
+<text x="540" y="667" font-size="26" font-weight="400" fill="#1f2933" text-anchor="end">ArrayList&lt;Long&gt;</text>
+<text x="540" y="701" font-size="26" font-weight="400" fill="#1f2933" text-anchor="end">после сортировки</text>
+<rect x="560" y="630" width="860" height="90" rx="0" fill="#d64545"/>
+<text x="1436" y="687" font-size="34" font-weight="700" fill="#1f2933" text-anchor="start">59,4</text>
+</svg>
