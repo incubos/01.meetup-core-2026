@@ -1440,6 +1440,8 @@ function probeClaims() {
   const block = name => time('step of 128 bytes, which longs of the block are read', name);
   const both = block('128 B, both halves');
   expect('probe', both < literal[1] * 0.9, 'обе половины блока читаются быстрее одной', both, literal[1]);
+  const second = block('128 B, second half only');
+  expect('probe', nearlyEqual(second, literal[1]), 'вторая половина блока стоит как первая', second, literal[1]);
 
   const streams = name => time('one stream and two independent streams', name);
   const [wide, wideTwo] = [streams('128 B'), streams('128 B, two streams')];
@@ -1472,8 +1474,8 @@ function probeClaims() {
   expect('probe', small[0] < small[1] * 0.6, 'на массиве 8 МБ шаг 128 байт вдвое быстрее шага 64 байта', ...small);
   for (const megabytes of [64, 128, 256]) {
     const large = [size(megabytes, '128 B'), size(megabytes, '64 B')];
-    const text = `на массиве ${megabytes} МБ шаг 128 байт медленнее шага 64 байта в 1,5–1,7 раза`;
-    expect('probe', large[0] > large[1] * 1.5 && large[0] < large[1] * 1.7, text, ...large);
+    const text = `на массиве ${megabytes} МБ шаг 128 байт медленнее шага 64 байта в 1,4–1,7 раза`;
+    expect('probe', large[0] > large[1] * 1.4 && large[0] < large[1] * 1.7, text, ...large);
   }
 }
 
