@@ -596,8 +596,10 @@ charts['02-toggle-time-vs-size'] = () => {
   const sizes = [1000, 100000, 10000000];
   const field = sizes.map(size => jmh('TogglesBench', 'beanField', { weight: 0, size }));
   const constant = sizes.map(size => jmh('TogglesBench', 'staticFinal', { weight: 0, size }));
-  expect('02', Math.max(...constant) < 10, 'со static final время не зависит от размера массива', ...constant);
-  expect('02', field[2] > field[0] * 1000, 'с весом в поле время растёт вместе с массивом', ...field);
+  const flat = Math.max(...constant) < 10 && Math.max(...constant) < Math.min(...constant) * 2;
+  expect('02', flat, 'со static final время не зависит от размера массива', ...constant);
+  const growing = field[1] > field[0] * 10 && field[2] > field[1] * 10;
+  expect('02', growing, 'с весом в поле время растёт вместе с массивом', ...field);
   const xs = [243, 691, 1139];
   const y = ns => 717 - 69 * Math.log10(ns);
   const path = values => values.map((ns, i) => `${i ? 'L' : 'M'}${xs[i]} ${y(ns).toFixed(1)}`).join(' ');
@@ -943,6 +945,10 @@ charts['13-stride-32kb'] = () => {
   const us = javaStrides(4096).map(ns => ns / 1e3);
   const ratio = us[0] / us[3];
   expect('13', ratio > 6, 'в кэше шаг 8 быстрее шага 1 примерно во столько раз, во сколько меньше работы', ratio);
+  const followsWork = STRIDES.slice(0, 4).every((step, i) => Math.abs(us[i] * step / us[0] - 1) < 0.3);
+  expect('13', followsWork, 'до шага 8 время идёт за работой', ...us.slice(0, 4));
+  const faster = us.every((value, i) => i === 0 || value < us[i - 1]);
+  expect('13', faster, 'с каждым шагом проход быстрее', ...us);
   return frame(
     '32 КБ, данные в кэше L1: время идёт за работой',
     `Время одного прохода по long[], мкс. JMH, ${jdk('StrideBench')}, ${machine()}`,
@@ -1087,7 +1093,8 @@ charts['18-node-constant'] = () => {
 charts['19-node-shapes'] = () => {
   const ns = kinds => node('act1-shapes', `форм объектов: ${kinds}`);
   const values = [ns(1), ns(4), ns(8)];
-  expect('19', values[2] > values[0] * 1.5, 'чем больше форм, тем медленнее чтение поля', ...values);
+  const slower = values[0] < values[1] && values[1] < values[2] && values[2] > values[0] * 1.5;
+  expect('19', slower, 'чем больше форм, тем медленнее чтение поля', ...values);
   return frame(
     'Node.js: чем больше разных форм объектов, тем медленнее чтение поля',
     `Чтение arr[i].x, нс на объект. ${nodeVersion()}, ${machine()}`,
