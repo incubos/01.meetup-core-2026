@@ -1,0 +1,16 @@
+# Gradle build
+/.gradle/
+/build/
+
+# Live demo output and slides export
+/jit.log
+/slides/slides.pdf
+
+# Source archives and the old preview with numbers from another machine
+/*.zip
+/all-images-preview.png
+
+# IDE and macOS
+/.idea/
+*.iml
+.DS_Store
