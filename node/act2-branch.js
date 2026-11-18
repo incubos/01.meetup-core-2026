@@ -16,8 +16,9 @@ if (process.argv[2] === undefined) {
   const n = 1_000_000;
   const data = new Int32Array(n);
   for (let i = 0; i < n; i++) data[i] = (Math.random() * 256) | 0;
-  if (order === 'отсортированный') data.sort();
+  // The warmup sample comes from unsorted data so that both outcomes of the condition occur in it
   const small = data.slice(0, 2000).sort(() => Math.random() - 0.5);
+  if (order === 'отсортированный') data.sort();
   for (const [name, f] of [['с веткой', withBranch], ['без ветки', withoutBranch]]) {
     for (let r = 0; r < 20000; r++) f(small);                 // Warmup
     let best = Infinity, sink = 0;
