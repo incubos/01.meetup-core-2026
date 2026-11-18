@@ -1287,10 +1287,27 @@ function slideLines() {
 
 // ---------- Build ----------
 
+// Text of slides.md without HTML comments. A comment turns into the same number of empty lines.
+function slidesWithoutComments() {
+  return readFileSync('slides/slides.md', 'utf8').replace(/<!--[\s\S]*?-->/g, comment => comment.replace(/[^\n]/g, ''));
+}
+
+// Lines of slides.md that a viewer sees: outside comments and code blocks
+function visibleLines() {
+  let fence = false;
+  return slidesWithoutComments().split('\n').filter(row => {
+    if (row.startsWith('```')) {
+      fence = !fence;
+      return false;
+    }
+    return !fence;
+  });
+}
+
 // Slide number and title for every picture that slides.md embeds, by the path written in the Markdown.
 // Slides are separated by a line of three dashes. The front matter does not count as a slide.
 function slideIndex() {
-  const text = readFileSync('slides/slides.md', 'utf8').split('\n');
+  const text = slidesWithoutComments().split('\n');
   const index = new Map();
   let number = 1;
   let title = '';
@@ -1343,7 +1360,7 @@ if (!wanted.length) {
       failed++;
       console.error(`ОШИБКА   слайд ${where.number} «${where.title}» ссылается на несуществующий файл: slides/${path}`);
     }
-    const slides = new Set(readFileSync('slides/slides.md', 'utf8').split('\n'));
+    const slides = new Set(visibleLines());
     for (const expected of slideLines().filter(candidate => !slides.has(candidate))) {
       failed++;
       console.error(`ОШИБКА   в slides/slides.md нет строки с числами из замера: ${expected}`);
