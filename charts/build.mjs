@@ -780,8 +780,13 @@ function orderPair(values) {
 
 const ORDER_LEGEND = [[C.dark, 'случайный порядок'], [C.blue, 'отсортированный']];
 
+// Time of one BranchBench call in nanoseconds on an array of 1 million elements, the size that the captions state
+function branchBench(method, sorted) {
+  return jmh('BranchBench', method, { size: 1000000, sorted });
+}
+
 charts['07-branch-vs-cmov-times'] = () => {
-  const ms = (method, sorted) => jmh('BranchBench', method, { sorted }) / 1e6;
+  const ms = (method, sorted) => branchBench(method, sorted) / 1e6;
   const plain = [ms('sumIfLarge', false), ms('sumIfLarge', true)];
   const branchy = [ms('sumIfLargeBranchy', false), ms('sumIfLargeBranchy', true)];
   const plainRatio = Math.max(...plain) / Math.min(...plain);
@@ -810,7 +815,7 @@ charts['07-branch-vs-cmov-times'] = () => {
 };
 
 charts['08-branch-predictor'] = () => {
-  const ns = (method, sorted) => jmh('BranchBench', method, { sorted });
+  const ns = branchBench;
   const random = ns('sumIfLargeBranchy', false);
   const sorted = ns('sumIfLargeBranchy', true);
   const cmov = ns('sumIfLarge', false);
@@ -1158,7 +1163,7 @@ charts['24-node-shapes-real'] = () => {
 };
 
 charts['20-node-branch'] = () => {
-  const java = [false, true].map(sorted => jmh('BranchBench', 'sumIfLarge', { sorted }) / 1e6);
+  const java = [false, true].map(sorted => branchBench('sumIfLarge', sorted) / 1e6);
   const ms = label => node('act2-branch', label) / 1e6;
   const branch = [ms('случайный, с веткой'), ms('отсортированный, с веткой')];
   const branchless = [ms('случайный, без ветки'), ms('отсортированный, без ветки')];
