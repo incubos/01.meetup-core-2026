@@ -43,7 +43,7 @@ help: ## Показать этот список
 
 # --- Slides ---
 
-slides: ## Слайды в браузере: страница обновляется при каждом сохранении slides.md или theme.css
+slides: ## Сервер слайдов, адрес в выводе. Страница обновляется при каждом сохранении slides.md или theme.css
 	@echo "Слайды: http://localhost:$(PORT)/slides.md"
 	PORT=$(PORT) marp --server slides
 
