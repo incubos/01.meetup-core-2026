@@ -58,6 +58,10 @@ public final class ToggleLiveDemo {
                     nextReport += reportEveryNs;
                 } while (nextReport <= now);
             }
+            // The end of the run is checked before the switch so the last window does not end with a useless switch
+            if (now - start >= runNs) {
+                break;
+            }
             if (now >= nextSwitch) {
                 weight = (weight == 0) ? 3 : 0;
                 DynamicFlags.setWeight(weight);
@@ -65,9 +69,6 @@ public final class ToggleLiveDemo {
                 do {
                     nextSwitch += switchEveryNs;
                 } while (nextSwitch <= now);
-            }
-            if (now - start >= runNs) {
-                break;
             }
         }
         System.out.println("sink=" + sink);
