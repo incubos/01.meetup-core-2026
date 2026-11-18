@@ -131,7 +131,7 @@ measure-node: results/machine.txt ## Все эксперименты на Node.j
 		node node/$$script.js | tee results/node/$$script.txt; \
 	done
 
-measure-live: $(JAR) ## Живое демо на 12 секунд, вывод и события JIT в results/live/
+measure-live: $(JAR) results/machine.txt ## Живое демо на 12 секунд, вывод и события JIT в results/live/
 	@mkdir -p results/live
 	@rm -f jit.log
 	@set -e -o pipefail; $(DEMO) 100000 12 | tee results/live/toggle.txt
@@ -139,7 +139,7 @@ measure-live: $(JAR) ## Живое демо на 12 секунд, вывод и 
 
 # Each run changes one thing against the main set: the JVM flags of a single benchmark or the compiler of the demo.
 # The command line replaces the flags that the annotations set, so the heap flags are repeated here.
-measure-extra: $(JAR) ## Замеры для слайдов: gc-default, без векторизации, проба шагов, Native Image, в results/extra/
+measure-extra: $(JAR) results/machine.txt ## Замеры для слайдов: gc-default, без векторизации, проба шагов, Native Image, в results/extra/
 	@mkdir -p results/extra
 	@set -e -o pipefail; \
 	"$(JAVA)" -jar $(JAR) -foe true 'LocalityBench.sum$$' -p size=10000000 \
