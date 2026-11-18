@@ -11,7 +11,8 @@ import java.util.SplittableRandom;
  *   java -XX:+UnlockDiagnosticVMOptions -XX:-DisplayVMOutput -XX:+LogVMOutput -XX:LogFile=jit.log \
  *        -XX:+PrintCompilation -cp build/libs/benchmarks.jar meetup.jit.ToggleLiveDemo 100000 30
  * </pre>
- * In a second terminal window:
+ *
+ * <p>In a second terminal window:
  * <pre>
  *   tail -F jit.log | grep --line-buffered scoreDynamic
  * </pre>
