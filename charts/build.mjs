@@ -1378,9 +1378,73 @@ function slideLines() {
   ];
 }
 
+// Times of one pass in milliseconds from the output of StrideProbe: group title -> name of the loop -> time
+function probeGroups() {
+  const groups = new Map();
+  let group = null;
+  for (const row of lines('extra/stride-probe.txt')) {
+    const match = row.match(/^ {2}(.+?)\s+([\d.,]+) ms\s+[\d.,]+ ns per block$/);
+    if (match && group) {
+      if (group.has(match[1])) throw new Error(`stride-probe: строка «${match[1]}» повторяется в группе`);
+      group.set(match[1], Number(match[2].replace(',', '.')));
+    } else if (row.trim() && !row.startsWith(' ') && !row.startsWith('Array of')) {
+      group = new Map();
+      groups.set(row, group);
+    }
+  }
+  return groups;
+}
+
+// Claims of the README section about the step of 16 that rest on the output of StrideProbe
+function probeClaims() {
+  const groups = probeGroups();
+  const time = (title, name) => {
+    const value = groups.get(title)?.get(name);
+    if (value === undefined) throw new Error(`stride-probe: нет строки «${name}» в группе «${title}»`);
+    return value;
+  };
+  const nearlyEqual = (a, b) => a < b * 1.1 && b < a * 1.1;
+
+  const bytes = name => time('step in bytes, one read per step', name);
+  const fast = ['72 B', '80 B', '96 B', '112 B', '120 B'].map(bytes);
+  const slow = ['128 B', '136 B', '160 B'].map(bytes);
+  expect('probe', fast.every(ms => ms < bytes('64 B') * 1.15), 'шаги 64–120 байт одинаково быстрые', ...fast);
+  expect('probe', slow.every(ms => ms > bytes('64 B') * 1.3), 'шаги 128–160 байт заметно медленнее', ...slow);
+  expect('probe', bytes('192 B') < Math.min(...slow), 'шаг 192 байта снова быстрее', bytes('192 B'));
+
+  const coded = name => time('the same step as a literal and as a variable', name);
+  const literal = [coded('64 B literal'), coded('128 B literal')];
+  const claim = 'с шагом-литералом шаг 128 байт тоже медленнее шага 64 байта';
+  expect('probe', literal[1] > literal[0] * 1.2, claim, ...literal);
+
+  const block = name => time('step of 128 bytes, which longs of the block are read', name);
+  const both = block('128 B, both halves');
+  expect('probe', both < literal[1] * 0.9, 'обе половины блока читаются быстрее одной', both, literal[1]);
+
+  const streams = name => time('one stream and two independent streams', name);
+  const [wide, wideTwo] = [streams('128 B'), streams('128 B, two streams')];
+  expect('probe', wideTwo < wide * 0.9, 'два потока ускоряют шаг 128 байт', wideTwo, wide);
+  const [narrow, narrowTwo] = [streams('64 B'), streams('64 B, two streams')];
+  expect('probe', nearlyEqual(narrowTwo, narrow), 'два потока не меняют шаг 64 байта', narrowTwo, narrow);
+
+  const direction = name => time('forward and backward', name);
+  const [forward, backward] = [direction('128 B'), direction('128 B, backward')];
+  expect('probe', nearlyEqual(forward, backward), 'обход назад не меняет шаг 128 байт', forward, backward);
+
+  const size = (megabytes, name) => time(`array of ${megabytes} MB`, name);
+  const small = [size(8, '128 B'), size(8, '64 B')];
+  expect('probe', small[0] < small[1], 'на массиве 8 МБ шаг 128 байт быстрее шага 64 байта', ...small);
+  for (const megabytes of [64, 128, 256]) {
+    const large = [size(megabytes, '128 B'), size(megabytes, '64 B')];
+    const text = `на массиве ${megabytes} МБ шаг 128 байт медленнее шага 64 байта`;
+    expect('probe', large[0] > large[1] * 1.3, text, ...large);
+  }
+}
+
 // Claims of the slides that rest on results/extra: runs that change one setting against the main measurement.
 // A failing claim throws.
 function extraClaims() {
+  probeClaims();
   const gc = order => jmhIn('extra/GcDefault.json', 'LocalityBench', 'sum', { size: 10000000, order });
   const [inOrder, sorted, collected] = [gc('ALLOCATION'), gc('SORTED'), gc('SORTED_THEN_YOUNG_GC')];
   expect('slides', sorted > inOrder * 2, 'с G1 сортировка тоже замедляет обход списка', sorted, inOrder);
