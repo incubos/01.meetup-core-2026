@@ -6,10 +6,6 @@
 /jit.log
 /slides/slides.pdf
 
-# Source archives and the old preview with numbers from another machine
-/*.zip
-/all-images-preview.png
-
 # IDE and macOS
 /.idea/
 *.iml
