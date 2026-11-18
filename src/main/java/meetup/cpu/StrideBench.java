@@ -26,7 +26,7 @@ import java.util.concurrent.TimeUnit;
  *
  * <p>The step is a literal in every method and not a @Param, so every loop has a compile-time constant step.
  *
- * <p>Run: java -jar build/libs/benchmarks.jar StrideBench
+ * <p>Run with {@code java -jar build/libs/benchmarks.jar StrideBench}.
  *
  * <p>Total throughput of several threads: add {@code -t 4 -bm thrpt}.
  * In the average time mode of this class the score is the mean of the times of the threads.

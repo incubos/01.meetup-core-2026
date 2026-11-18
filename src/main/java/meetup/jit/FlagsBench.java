@@ -29,7 +29,7 @@ import java.util.concurrent.TimeUnit;
  *   <li>numericField keeps the weight 0 in a plain field and does all the work.
  * </ul>
  *
- * <p>Run: java -jar build/libs/benchmarks.jar FlagsBench
+ * <p>Run with {@code java -jar build/libs/benchmarks.jar FlagsBench}.
  */
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.NANOSECONDS)

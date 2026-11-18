@@ -45,9 +45,9 @@ import java.util.concurrent.TimeUnit;
  *   <li>A large young generation: no collection happens during setup and measurement (check with -Xlog:gc).
  * </ul>
  *
- * <p>Run: java -jar build/libs/benchmarks.jar LocalityBench
+ * <p>Run with {@code java -jar build/libs/benchmarks.jar LocalityBench}.
  *
- * <p>Cache miss counters (Linux): ... LocalityBench.sum -p size=10000000 -prof perfnorm
+ * <p>Cache miss counters on Linux with perf installed: add {@code -prof perfnorm}.
  */
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.MICROSECONDS)

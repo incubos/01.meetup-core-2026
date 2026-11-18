@@ -24,7 +24,7 @@ import java.util.concurrent.TimeUnit;
  *
  * <p>sumIfLargeBranchy is the same code with cmov forbidden, so the classic effect is expected.
  *
- * <p>Run: java -jar build/libs/benchmarks.jar BranchBench
+ * <p>Run with {@code java -jar build/libs/benchmarks.jar BranchBench}.
  */
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.MICROSECONDS)

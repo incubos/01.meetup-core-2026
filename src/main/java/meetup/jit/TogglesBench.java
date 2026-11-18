@@ -23,7 +23,7 @@ import java.util.concurrent.TimeUnit;
  * because the loop is removed, while beanField grows linearly with size.
  * With weight=3 all three variants walk the whole array.
  *
- * <p>Run: java -jar build/libs/benchmarks.jar TogglesBench
+ * <p>Run with {@code java -jar build/libs/benchmarks.jar TogglesBench}.
  *
  * <p>IMPORTANT: run it only with forks (not -f 0) because a static final is initialized once per JVM.
  */

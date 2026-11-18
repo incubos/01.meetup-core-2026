@@ -23,7 +23,7 @@ import java.util.concurrent.TimeUnit;
  * <p>Expectation: staticFinalLong and recordInStaticFinal take under a nanosecond because the loop disappears.
  * The other three variants walk the whole array.
  *
- * <p>Run: java -jar build/libs/benchmarks.jar TrustBench
+ * <p>Run with {@code java -jar build/libs/benchmarks.jar TrustBench}.
  */
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.NANOSECONDS)
