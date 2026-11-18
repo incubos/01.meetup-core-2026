@@ -1409,7 +1409,9 @@ function probeClaims() {
   const bytes = name => time('step in bytes, one read per step', name);
   const fast = ['72 B', '80 B', '96 B', '112 B', '120 B'].map(bytes);
   const slow = ['128 B', '136 B', '160 B'].map(bytes);
-  expect('probe', fast.every(ms => ms < bytes('64 B') * 1.15), 'шаги 64–120 байт одинаково быстрые', ...fast);
+  const base = bytes('64 B');
+  const same = fast.every(ms => ms < base * 1.15 && ms > base / 1.15);
+  expect('probe', same, 'шаги 64–120 байт одинаково быстрые', base, ...fast);
   expect('probe', slow.every(ms => ms > bytes('64 B') * 1.3), 'шаги 128–160 байт заметно медленнее', ...slow);
   expect('probe', bytes('192 B') < Math.min(...slow), 'шаг 192 байта снова быстрее', bytes('192 B'));
 
