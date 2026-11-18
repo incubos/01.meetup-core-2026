@@ -1,13 +1,12 @@
-39  219 %     3       meetup.jit.Scoring::scoreDynamic @ 17 (49 bytes)
-39  220       3       meetup.jit.Scoring::scoreDynamic (49 bytes)
-40  221 %     4       meetup.jit.Scoring::scoreDynamic @ 17 (49 bytes)
-41  219 %     3       meetup.jit.Scoring::scoreDynamic @ 17 (49 bytes)   made not entrant: OSR invalidation of lower level
-41  222       4       meetup.jit.Scoring::scoreDynamic (49 bytes)
-42  220       3       meetup.jit.Scoring::scoreDynamic (49 bytes)   made not entrant: not used
-3038  222       4       meetup.jit.Scoring::scoreDynamic (49 bytes)   made not entrant: marked for deoptimization
-3038  233       4       meetup.jit.Scoring::scoreDynamic (49 bytes)
-6038  233       4       meetup.jit.Scoring::scoreDynamic (49 bytes)   made not entrant: marked for deoptimization
-6038  262       4       meetup.jit.Scoring::scoreDynamic (49 bytes)
-9038  262       4       meetup.jit.Scoring::scoreDynamic (49 bytes)   made not entrant: marked for deoptimization
-9038  278       4       meetup.jit.Scoring::scoreDynamic (49 bytes)
-12038  278       4       meetup.jit.Scoring::scoreDynamic (49 bytes)   made not entrant: marked for deoptimization
+182  243 %     3       meetup.jit.Scoring::scoreDynamic @ 17 (49 bytes)
+183  244       3       meetup.jit.Scoring::scoreDynamic (49 bytes)
+183  245 %     4       meetup.jit.Scoring::scoreDynamic @ 17 (49 bytes)
+184  243 %     3       meetup.jit.Scoring::scoreDynamic @ 17 (49 bytes)   made not entrant: OSR invalidation of lower level
+184  246       4       meetup.jit.Scoring::scoreDynamic (49 bytes)
+186  244       3       meetup.jit.Scoring::scoreDynamic (49 bytes)   made not entrant: not used
+3181  246       4       meetup.jit.Scoring::scoreDynamic (49 bytes)   made not entrant: marked for deoptimization
+3182  257       4       meetup.jit.Scoring::scoreDynamic (49 bytes)
+6182  257       4       meetup.jit.Scoring::scoreDynamic (49 bytes)   made not entrant: marked for deoptimization
+6182  286       4       meetup.jit.Scoring::scoreDynamic (49 bytes)
+9182  286       4       meetup.jit.Scoring::scoreDynamic (49 bytes)   made not entrant: marked for deoptimization
+9182  300       4       meetup.jit.Scoring::scoreDynamic (49 bytes)

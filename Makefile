@@ -137,8 +137,9 @@ measure-live: $(JAR) ## Живое демо на 12 секунд, вывод и 
 measure-extra: $(JAR) ## Замеры для слайдов: gc-default, без векторизации, Native Image, в results/extra/
 	@mkdir -p results/extra
 	@set -e -o pipefail; \
-	"$(JAVA)" -jar $(JAR) -foe true 'LocalityBench.sum$$' -p size=10000000 -p order=SORTED,SORTED_THEN_YOUNG_GC \
-		-jvmArgsAppend "-Xms3g -Xmx3g" -rf json -rff results/extra/GcDefault.json; \
+	"$(JAVA)" -jar $(JAR) -foe true 'LocalityBench.sum$$' -p size=10000000 \
+		-p order=ALLOCATION,SORTED,SORTED_THEN_YOUNG_GC -jvmArgsAppend "-Xms3g -Xmx3g" \
+		-rf json -rff results/extra/GcDefault.json; \
 	"$(JAVA)" -jar $(JAR) -foe true 'BranchBench.sumIfLarge$$' \
 		-jvmArgsAppend "-Xms1g -Xmx1g -XX:-UseSuperWord" -rf json -rff results/extra/BranchNoSuperWord.json; \
 	for name in GcDefault BranchNoSuperWord; do \
