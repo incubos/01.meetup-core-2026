@@ -158,7 +158,7 @@ function score(data) {
 
 ![](charts/18-node-constant.svg)
 
-<!-- Живьём: `node node/act1-constant.js`. Почему V8 не выбросил цикл даже с нулём в коде, мы не выясняли: смотреть `--trace-opt --trace-deopt`. -->
+<!-- Живьём: `make node-constant`. Почему V8 не выбросил цикл даже с нулём в коде, мы не выясняли: смотреть `--trace-opt --trace-deopt`. -->
 
 ---
 
@@ -166,7 +166,7 @@ function score(data) {
 
 ![](charts/19-node-shapes.svg)
 
-<!-- Живьём: `node node/act1-shapes.js`. -->
+<!-- Живьём: `make node-shapes`. -->
 
 ---
 
@@ -174,7 +174,7 @@ function score(data) {
 
 ![](charts/24-node-shapes-real.svg)
 
-<!-- Живьём: `node node/act1-shapes-real.js`. -->
+<!-- Живьём: `make node-shapes-real`. -->
 
 ---
 
@@ -233,7 +233,7 @@ for (long v : data)                  // long[] на 1 млн случайных 
 
 ![](charts/20-node-branch.svg)
 
-<!-- Живьём: `node node/act2-branch.js`. -->
+<!-- Живьём: `make node-branch`. -->
 
 ---
 
@@ -297,7 +297,7 @@ for (int i = 0; i < list.size(); i++)    // ArrayList<Long> на 10 млн
 
 ![](charts/21-node-gc.svg)
 
-<!-- Живьём: `node node/act2-locality.js`, нужно около 2 ГБ свободной памяти. -->
+<!-- Живьём: `make node-locality`, нужно около 2 ГБ свободной памяти. -->
 
 ---
 
@@ -383,7 +383,7 @@ for (int i = 0; i < a.length; i += 8) s += a[i];   // каждый восьмо�
 
 ![](charts/22-node-stride.svg)
 
-<!-- Живьём: `node node/act3-stride.js`, нужен 1 ГБ свободной памяти. Шаг 32 стабильно медленнее шага 16 (так в трёх прогонах), причина не выяснена. -->
+<!-- Живьём: `make node-stride`, нужен 1 ГБ свободной памяти. Шаг 32 стабильно медленнее шага 16 (так в трёх прогонах), причина не выяснена. -->
 
 ---
 
