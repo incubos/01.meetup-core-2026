@@ -1436,11 +1436,11 @@ function probeClaims() {
 
   const size = (megabytes, name) => time(`array of ${megabytes} MB`, name);
   const small = [size(8, '128 B'), size(8, '64 B')];
-  expect('probe', small[0] < small[1], 'на массиве 8 МБ шаг 128 байт быстрее шага 64 байта', ...small);
+  expect('probe', small[0] < small[1] * 0.6, 'на массиве 8 МБ шаг 128 байт вдвое быстрее шага 64 байта', ...small);
   for (const megabytes of [64, 128, 256]) {
     const large = [size(megabytes, '128 B'), size(megabytes, '64 B')];
-    const text = `на массиве ${megabytes} МБ шаг 128 байт медленнее шага 64 байта`;
-    expect('probe', large[0] > large[1] * 1.3, text, ...large);
+    const text = `на массиве ${megabytes} МБ шаг 128 байт медленнее шага 64 байта в 1,5–1,7 раза`;
+    expect('probe', large[0] > large[1] * 1.5 && large[0] < large[1] * 1.7, text, ...large);
   }
 }
 
