@@ -1044,6 +1044,52 @@ charts['14-stride-512mb'] = () => {
   );
 };
 
+// Which of 64 longs the loop reads at the steps 1, 8, 16 and 32 and which cache lines the memory sends.
+// The size of a line is the one that the OS reports. The picture shows geometry only.
+charts['15-cache-lines'] = () => {
+  const lineBytes = Number(cacheLineBytes());
+  const perLine = lineBytes / 8;
+  const numbers = 64;
+  const x = index => 330 + index * 18 + Math.floor(index / perLine) * 14;
+  const top = row => 190 + row * 150;
+  const fetchedLines = step => new Set(Array.from({ length: numbers }, (_, index) => index)
+    .filter(index => index % step === 0)
+    .map(index => Math.floor(index / perLine)));
+  const steps = [1, 8, 16, 32];
+  const withStep8 = fetchedLines(8).size;
+  return frame(
+    '',
+    `Схема. Линия памяти ${lineBytes} байт: столько показывает sysctl hw.cachelinesize. Число long занимает 8 байт`,
+    steps.map((step, row) => {
+      const lines = fetchedLines(step);
+      const reads = Math.ceil(numbers / step);
+      const same = step > 8 && lines.size === withStep8 ? `, те же линии, что при шаге 8` : '';
+      const lineWord = plural(lines.size, 'линия', 'линии', 'линий');
+      return [
+        text(50, top(row) + 34, `шаг ${step}`, { size: 34, weight: 700 }),
+        Array.from({ length: numbers }, (_, index) => {
+          const read = index % step === 0;
+          const fetched = lines.has(Math.floor(index / perLine));
+          return rect(x(index), top(row), 17, 46, read ? C.blue : fetched ? C.blueBg : C.grid);
+        }),
+        text(
+          330,
+          top(row) + 88,
+          `читаем ${reads} ${plural(reads, 'число', 'числа', 'чисел')}, из памяти `
+            + `${plural(lines.size, 'едет', 'едут', 'едут')} ${lines.size} ${lineWord}${same}`,
+          { size: 26 },
+        ),
+      ];
+    }),
+    line(50, top(4) - 40, 1550, top(4) - 40, C.grid, { width: 3 }),
+    legend(50, top(4) + 10, [
+      [C.blue, 'прочитано программой'],
+      [C.blueBg, 'приехало вместе с линией'],
+      [C.grid, 'осталось в памяти'],
+    ], { step: 450 }),
+  );
+};
+
 charts['16-in-flight-misses'] = () => {
   const longs = 67108864;
   // Bytes per nanosecond are gigabytes per second.
@@ -1310,6 +1356,8 @@ function slideLines() {
   const sixteen = stepSixteen(inMemory[4] / inMemory[3]);
   const share = inMemory[3] / inMemory[0];
   const half = 'на большом массиве одно число из восьми стоит около половины времени';
+  const lineBytes = Number(cacheLineBytes());
+  expect('slides', lineBytes >= 128, 'шаг 16 не пропускает линии, которые читает шаг 8', lineBytes);
   expect('slides', share > 0.35 && share < 0.65, half, share);
   return [
     `## Ответ: ${times(q1)}`,
@@ -1323,8 +1371,8 @@ function slideLines() {
     `| В кэше шаг 8 быстрее в 8 раз | ${q5} | интуиция |`,
     `| И на большом массиве в 8 раз | ${q6}, а шаг 16 ${sixteen} | железо |`,
     '- На большом массиве одно число из восьми стоит около половины времени, а не восьмую часть',
-    `На схеме кэш-линия в 64 байта, как у x86. На этом ноутбуке \`sysctl hw.cachelinesize\``
-      + ` показывает ${cacheLineBytes()} байт.`,
+    `Линия на схеме такого размера, как показывает \`sysctl hw.cachelinesize\` на этом ноутбуке: ${lineBytes} байт.`
+      + ` Шаг 16 берёт из памяти те же линии, что шаг 8: он ${sixteen}.`,
     `- На 10 тыс. объектов сортировка замедлила обход ${times(small[1] / small[0])}`
       + ` (${short(small[0] / 1e3)} и ${short(small[1] / 1e3)} мкс), на 10 млн ${times(q3)}`,
   ];
