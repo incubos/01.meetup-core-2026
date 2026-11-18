@@ -41,13 +41,16 @@ PROBE_CACHE := "$(JAVA)" -Xms2g -Xmx2g -XX:+AlwaysPreTouch -cp $(JAR) meetup.cpu
 DEMO := "$(JAVA)" -XX:+UnlockDiagnosticVMOptions -XX:-DisplayVMOutput -XX:+LogVMOutput -XX:LogFile=jit.log \
 	-XX:+PrintCompilation -cp $(JAR) meetup.jit.ToggleLiveDemo
 
+# Logs of the traced demo. The output of the VM goes to stderr so that it does not mix with the output of the demo.
+TRACE := build/trace
+
 # Measurements must not compete for the CPU. Even with make -j the targets run one after another.
 .NOTPARALLEL:
 
 .DEFAULT_GOAL := help
 .PHONY: help slides pdf build bench measure check-full check-quiet measure-jmh measure-node measure-live measure-extra \
 	results/machine.txt charts q1 trust flags demo demo-jit q2 q3 q4 gc gc-default q5 q6 probe steady native native-baked \
-	probe-cache node-constant node-shapes node-shapes-real node-branch node-locality node-stride clean
+	demo-trace probe-cache node-constant node-shapes node-shapes-real node-branch node-locality node-stride clean
 
 help: ## Показать этот список
 	@awk -F ':.*## ' '/^[a-z0-9-]+:.*## / { printf "  make %-18s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
@@ -197,6 +200,18 @@ demo: $(JAR) ## Акт 1: вес переключается на лету каж
 
 demo-jit: ## Для второго окна терминала: что JIT делает с scoreDynamic во время демо
 	tail -F jit.log | grep --line-buffered scoreDynamic
+
+demo-trace: $(JAR) ## Акт 1: демо с журналами JIT в build/trace и итог по медленному окну, 12 секунд
+	@mkdir -p $(TRACE)
+	"$(JAVA)" -XX:+UnlockDiagnosticVMOptions -XX:+LogCompilation -XX:LogFile=$(TRACE)/compilation.log \
+		-XX:+PrintTieredEvents -XX:+DisplayVMOutputToStderr \
+		-Xlog:inlinecache=trace:file=$(TRACE)/inlinecache.log:uptime \
+		-cp $(JAR) meetup.jit.ToggleLiveDemo 100000 12 > $(TRACE)/demo.txt 2> $(TRACE)/tiered.log
+	@grep -E 't= +(9\.5|10\.0) ' $(TRACE)/demo.txt
+	@grep scoreDynamic $(TRACE)/inlinecache.log | grep 'set to interpreter' \
+		|| echo "Вызов scoreDynamic не привязывался к интерпретатору"
+	@echo "Событий интерпретатора для scoreDynamic:" \
+		"$$(grep -c 'loop level=0 \[meetup.jit.Scoring.scoreDynamic' $(TRACE)/tiered.log)"
 
 q2: $(JAR) ## Вопрос 2: long[] на 1 млн, случайный и отсортированный, с cmov и с веткой
 	@$(SHOW) BranchBench -tu ms $(BRIEF)
