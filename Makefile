@@ -75,7 +75,7 @@ bench: $(JAR) ## Запустить JMH как есть: make bench BENCH=Stride
 CAFFEINATE := $(shell command -v caffeinate >/dev/null 2>&1 && echo caffeinate -i)
 
 measure: check-quiet ## Полный замер на этой машине, результаты ложатся в results/
-	$(CAFFEINATE) $(MAKE) measure-jmh measure-node measure-live measure-extra
+	$(CAFFEINATE) $(MAKE) FULL=1 measure-jmh measure-node measure-live measure-extra
 
 # Background load spoils the numbers. The check samples the CPU for two seconds and names the busiest processes.
 check-quiet: ## Проверить, что машина достаточно свободна для замера (macOS)
@@ -90,11 +90,27 @@ check-quiet: ## Проверить, что машина достаточно с�
 		exit 1; \
 	fi
 
+# Set by the full measurement only
+FULL ?=
+
+# Records where the results come from: the output of a command goes to a file that the charts read.
+# Only the full measurement may change a recorded value. A partial run would relabel the results of the other runs.
+define record
+	@mkdir -p $(dir $(1))
+	@set -e; new=$$($(2)); \
+	if [ -f $(1) ] && [ "$$(cat $(1))" != "$$new" ] && [ -z "$(FULL)" ]; then \
+		echo "$(3): нужен полный замер, make measure"; \
+		exit 1; \
+	fi; \
+	printf '%s\n' "$$new" > $(1)
+endef
+
+MACHINE := sysctl -n machdep.cpu.brand_string 2>/dev/null || uname -m; \
+	sysctl -n hw.cachelinesize 2>/dev/null || getconf LEVEL1_DCACHE_LINESIZE
+
 # CPU model and cache line size for chart captions
 results/machine.txt:
-	@mkdir -p results
-	@(sysctl -n machdep.cpu.brand_string 2>/dev/null || uname -m; \
-		sysctl -n hw.cachelinesize 2>/dev/null || getconf LEVEL1_DCACHE_LINESIZE) > $@
+	$(call record,$@,$(MACHINE),Процессор отличается от процессора остальных результатов)
 
 measure-jmh: $(JAR) results/machine.txt ## Все бенчмарки JMH с настройками из аннотаций, результаты в results/jmh/
 	@mkdir -p results/jmh
@@ -105,8 +121,7 @@ measure-jmh: $(JAR) results/machine.txt ## Все бенчмарки JMH с на
 	done
 
 measure-node: results/machine.txt ## Все эксперименты на Node.js, вывод в results/node/
-	@mkdir -p results/node
-	@node --version > results/node/version.txt
+	$(call record,results/node/version.txt,node --version,Версия Node отличается от версии остальных результатов)
 	@set -e -o pipefail; for script in $(NODE_SCRIPTS); do \
 		node node/$$script.js | tee results/node/$$script.txt; \
 	done
