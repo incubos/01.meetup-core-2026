@@ -22,6 +22,11 @@ import java.util.SplittableRandom;
  */
 public final class ToggleLiveDemo {
 
+    /**
+     * Keeps the nanoTime calls of the baseline measurement alive so the JIT cannot drop them.
+     */
+    private static volatile long consumed;
+
     public static void main(String[] args) {
         int size = args.length > 0 ? Integer.parseInt(args[0]) : 100_000;
         long runNs = (args.length > 1 ? Long.parseLong(args[1]) : 30) * 1_000_000_000L;
@@ -32,6 +37,8 @@ public final class ToggleLiveDemo {
         long weight = 3;
         DynamicFlags.setWeight(weight);
         System.out.printf("size=%,d, feature.weight переключается каждые 3 с%n", size);
+        System.out.printf("JDK: %s%n", Runtime.version());
+        System.out.printf("System.nanoTime(): %,.1f нс/вызов%n", nanoTimeCost());
 
         long sink = 0;
         long calls = 0;
@@ -72,6 +79,27 @@ public final class ToggleLiveDemo {
             }
         }
         System.out.println("sink=" + sink);
+    }
+
+    /**
+     * The cost of one System.nanoTime() call in nanoseconds.
+     *
+     * <p>With weight=0 a call of scoreDynamic has no loop left, so the demo compares its time with this number.
+     * The first rounds warm the loop up and only the last one is reported.
+     */
+    private static double nanoTimeCost() {
+        int calls = 5_000_000;
+        double cost = 0;
+        for (int round = 0; round < 3; round++) {
+            long total = 0;
+            long begin = System.nanoTime();
+            for (int i = 0; i < calls; i++) {
+                total += System.nanoTime();
+            }
+            cost = (System.nanoTime() - begin) / (double) calls;
+            consumed = total;
+        }
+        return cost;
     }
 
     /**
