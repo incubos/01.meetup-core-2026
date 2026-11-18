@@ -524,7 +524,7 @@ charts['06-jit-vs-aot'] = () => {
     cell(2, 475, C.greenBg, C.green, 'компилирует, зная вес', 'цикла нет'),
     arrow(1290, 590, 1290, 650, C.green, 4),
     rect(700, 660, 780, 100, '#fff', { radius: 12, stroke: C.green }),
-    text(1090, 706, 'значение изменилось на лету', { size: 28, weight: 700, anchor: 'middle' }),
+    text(1090, 706, 'значение в MutableCallSite изменилось', { size: 28, weight: 700, anchor: 'middle' }),
     text(1090, 742, 'деоптимизация → новая компиляция с новым значением', {
       size: 24,
       anchor: 'middle',
