@@ -167,13 +167,13 @@ const nodeVersion = () => `Node ${lines('node/version.txt')[0].replace(/^v/, '')
 
 const ru = (value, digits) => value.toFixed(digits).replace('.', ',');
 
-// Two significant digits: 0,47  5,4  61  290
+// Two significant digits below 10 and a whole number from 10 up: 0,47  5,4  61  287
 function short(value) {
   if (value >= 9.95) return String(Math.round(value));
   return ru(value, value >= 0.995 ? 1 : 2);
 }
 
-// Time with the unit in which the number falls between 0.1 and 100.
+// Time with the unit in which the number falls between 0.1 and 100. Milliseconds stay milliseconds above 100.
 // A result below a nanosecond keeps one digit because the second one is below the measurement jitter.
 function time(ns) {
   if (ns < 1) return `${ru(ns, 1)} нс`;
