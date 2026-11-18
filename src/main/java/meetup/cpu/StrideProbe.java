@@ -93,7 +93,7 @@ public final class StrideProbe {
 
     private void readsInBlock() {
         System.out.println("step of 128 bytes, which longs of the block are read");
-        report(variable(16));
+        report(literal16());
         report(secondHalf());
         report(bothHalves());
         report(sameHalf());
