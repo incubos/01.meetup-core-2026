@@ -6,7 +6,9 @@ const STRIDES = [1, 2, 4, 8, 16, 32, 64, 128];
 
 // A separate function per step: the step is written in the code as a number, like in the Java version
 const fns = {};
-for (const st of STRIDES) fns[st] = new Function('a', `let s = 0; for (let i = 0; i < a.length; i += ${st}) s ^= a[i]; return s;`);
+for (const st of STRIDES) {
+  fns[st] = new Function('a', `let s = 0; for (let i = 0; i < a.length; i += ${st}) s ^= a[i]; return s;`);
+}
 
 function run(n, unit, div) {
   const a = new Int32Array(n);

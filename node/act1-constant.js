@@ -14,7 +14,11 @@ function mix(v) {                                 // A pure function with some w
 
 function fromParam(data, m) { let s = 0; for (let i = 0; i < data.length; i++) s ^= mix(data[i]) & m; return s; }
 function fromConst(data)    { let s = 0; for (let i = 0; i < data.length; i++) s ^= mix(data[i]) & MASK; return s; }
-function fromConfig(data)   { let s = 0; for (let i = 0; i < data.length; i++) s ^= mix(data[i]) & config.mask; return s; }
+function fromConfig(data) {
+  let s = 0;
+  for (let i = 0; i < data.length; i++) s ^= mix(data[i]) & config.mask;
+  return s;
+}
 function literalZero(data)  { let s = 0; for (let i = 0; i < data.length; i++) s ^= mix(data[i]) & 0; return s; }
 function emptyLoop(data)    { let s = 0; for (let i = 0; i < data.length; i++) s ^= 0; return s; }
 
