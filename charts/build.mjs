@@ -743,7 +743,7 @@ charts['05-live-toggle'] = () => {
     text(middle, y(noLoop) - 28, 'остался вызов nanoTime', blue),
     lagging.map(window => [
       text(x(window.end) + 12, y(window.ns) + 60, 'вес уже 0,', { size: 24, fill: C.red }),
-      text(x(window.end) + 12, y(window.ns) + 94, 'а код ещё старый', { size: 24, fill: C.red }),
+      text(x(window.end) + 12, y(window.ns) + 94, 'а новый код ещё не готов', { size: 24, fill: C.red }),
     ]),
   );
 };

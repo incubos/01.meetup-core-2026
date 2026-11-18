@@ -60,5 +60,5 @@
 <text x="692.5" y="619.3228265733756" font-size="24" font-weight="400" fill="#2563d9" text-anchor="middle">≈ 9,7 нс: цикла нет,</text>
 <text x="692.5" y="653.3228265733756" font-size="24" font-weight="400" fill="#2563d9" text-anchor="middle">остался вызов nanoTime</text>
 <text x="1262.8333333333333" y="357.94012213149347" font-size="24" font-weight="400" fill="#d64545" text-anchor="start">вес уже 0,</text>
-<text x="1262.8333333333333" y="391.94012213149347" font-size="24" font-weight="400" fill="#d64545" text-anchor="start">а код ещё старый</text>
+<text x="1262.8333333333333" y="391.94012213149347" font-size="24" font-weight="400" fill="#d64545" text-anchor="start">а новый код ещё не готов</text>
 </svg>
