@@ -1,0 +1,64 @@
+Array of 512 MB, best of 9 passes
+step in bytes, one read per step
+  64 B                          8.156 ms    1.94 ns per block
+  72 B                          8.184 ms    1.95 ns per block
+  80 B                          8.114 ms    1.93 ns per block
+  96 B                          8.142 ms    1.94 ns per block
+  112 B                         8.202 ms    1.96 ns per block
+  120 B                         8.033 ms    1.92 ns per block
+  128 B                        13.134 ms    3.13 ns per block
+  136 B                        13.001 ms    3.29 ns per block
+  160 B                        12.540 ms    3.74 ns per block
+  192 B                         9.282 ms    3.32 ns per block
+  256 B                         7.133 ms    3.40 ns per block
+  384 B                         6.138 ms    4.39 ns per block
+  512 B                         3.682 ms    3.51 ns per block
+the same step as a literal and as a variable
+  64 B literal                  8.034 ms    1.92 ns per block
+  64 B                          8.374 ms    2.00 ns per block
+  128 B literal                10.918 ms    2.60 ns per block
+  128 B                        13.180 ms    3.14 ns per block
+  256 B literal                 6.201 ms    2.96 ns per block
+  256 B                         7.017 ms    3.35 ns per block
+step of 128 bytes, which longs of the block are read
+  128 B                        13.340 ms    3.18 ns per block
+  128 B, second half only      10.772 ms    2.57 ns per block
+  128 B, both halves            8.168 ms    1.95 ns per block
+  128 B, two neighbours        18.342 ms    4.37 ns per block
+  128 B, four reads             8.261 ms    1.97 ns per block
+one stream and two independent streams
+  64 B                          8.166 ms    1.95 ns per block
+  64 B, two streams             7.973 ms    1.90 ns per block
+  128 B                        13.020 ms    3.10 ns per block
+  128 B, two streams           10.272 ms    2.45 ns per block
+  256 B                         6.887 ms    3.28 ns per block
+  256 B, two streams            5.850 ms    2.79 ns per block
+forward and backward
+  64 B                          8.336 ms    1.99 ns per block
+  64 B, backward                8.303 ms    1.98 ns per block
+  128 B                        13.281 ms    3.17 ns per block
+  128 B, backward              12.996 ms    3.10 ns per block
+array of 8 MB
+  64 B                          0.069 ms    1.06 ns per block
+  128 B                         0.035 ms    0.53 ns per block
+  256 B                         0.018 ms    0.56 ns per block
+array of 16 MB
+  64 B                          0.164 ms    1.25 ns per block
+  128 B                         0.194 ms    1.48 ns per block
+  256 B                         0.097 ms    1.48 ns per block
+array of 32 MB
+  64 B                          0.447 ms    1.70 ns per block
+  128 B                         0.734 ms    2.80 ns per block
+  256 B                         0.330 ms    2.52 ns per block
+array of 64 MB
+  64 B                          1.028 ms    1.96 ns per block
+  128 B                         1.694 ms    3.23 ns per block
+  256 B                         0.896 ms    3.42 ns per block
+array of 128 MB
+  64 B                          2.098 ms    2.00 ns per block
+  128 B                         3.323 ms    3.17 ns per block
+  256 B                         1.722 ms    3.29 ns per block
+array of 256 MB
+  64 B                          4.076 ms    1.94 ns per block
+  128 B                         6.568 ms    3.13 ns per block
+  256 B                         3.526 ms    3.36 ns per block

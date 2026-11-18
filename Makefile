@@ -32,6 +32,9 @@ QUIET_IDLE ?= 75
 # The Homebrew graalvm formula does not put native-image on PATH
 NATIVE_IMAGE ?= $(shell brew --prefix graalvm)/bin/native-image
 
+# The probe of the strides runs in a JVM with a heap like the one of StrideBench
+PROBE := "$(JAVA)" -Xms2g -Xmx2g -XX:+AlwaysPreTouch -cp $(JAR) meetup.cpu.StrideProbe
+
 # JIT output goes to jit.log so it does not mix with the demo output
 DEMO := "$(JAVA)" -XX:+UnlockDiagnosticVMOptions -XX:-DisplayVMOutput -XX:+LogVMOutput -XX:LogFile=jit.log \
 	-XX:+PrintCompilation -cp $(JAR) meetup.jit.ToggleLiveDemo
@@ -41,7 +44,7 @@ DEMO := "$(JAVA)" -XX:+UnlockDiagnosticVMOptions -XX:-DisplayVMOutput -XX:+LogVM
 
 .DEFAULT_GOAL := help
 .PHONY: help slides pdf build bench measure check-quiet measure-jmh measure-node measure-live measure-extra \
-	results/machine.txt charts q1 trust flags demo demo-jit q2 q3 q4 gc gc-default q5 q6 steady native native-baked \
+	results/machine.txt charts q1 trust flags demo demo-jit q2 q3 q4 gc gc-default q5 q6 probe steady native native-baked \
 	node-constant node-shapes node-shapes-real node-branch node-locality node-stride clean
 
 help: ## Показать этот список
@@ -134,7 +137,7 @@ measure-live: $(JAR) ## Живое демо на 12 секунд, вывод и 
 
 # Each run changes one thing against the main set: the JVM flags of a single benchmark or the compiler of the demo.
 # The command line replaces the flags that the annotations set, so the heap flags are repeated here.
-measure-extra: $(JAR) ## Замеры для слайдов: gc-default, без векторизации, Native Image, в results/extra/
+measure-extra: $(JAR) ## Замеры для слайдов: gc-default, без векторизации, проба шагов, Native Image, в results/extra/
 	@mkdir -p results/extra
 	@set -e -o pipefail; \
 	"$(JAVA)" -jar $(JAR) -foe true 'LocalityBench.sum$$' -p size=10000000 \
@@ -142,6 +145,7 @@ measure-extra: $(JAR) ## Замеры для слайдов: gc-default, без 
 		-rf json -rff results/extra/GcDefault.json; \
 	"$(JAVA)" -jar $(JAR) -foe true 'BranchBench.sumIfLarge$$' \
 		-jvmArgsAppend "-Xms1g -Xmx1g -XX:-UseSuperWord" -rf json -rff results/extra/BranchNoSuperWord.json; \
+	$(PROBE) | tee results/extra/stride-probe.txt; \
 	for name in GcDefault BranchNoSuperWord; do \
 		sed -E 's#("jvm" : )"[^"]*"#\1"java"#' results/extra/$$name.json > results/extra/$$name.json.tmp; \
 		mv results/extra/$$name.json.tmp results/extra/$$name.json; \
@@ -198,6 +202,9 @@ q5: $(JAR) ## Вопрос 5: шаг 1 и шаг 8 на массиве в 32 К�
 
 q6: $(JAR) ## Вопрос 6: шаги 1, 8 и 16 на массиве в 512 МБ
 	@$(SHOW) 'StrideBench.stride(1|8|16)$$' -p size=67108864 -tu ms $(BRIEF)
+
+probe: $(JAR) ## Акт 3: почему шаг 16 медленнее шага 8, проба на массиве в 512 МБ, около 10 секунд
+	@$(PROBE)
 
 steady: $(JAR) ## Акт 1 без JMH на HotSpot: вес в static final и вес в параметре
 	"$(JAVA)" -Dfeature.weight=0 -cp $(JAR) meetup.jit.ToggleSteadyMain
