@@ -1,0 +1,43 @@
+'use strict';
+// Act 1 for Node.js: V8 knows the value of the constant but the loop still runs
+// Run from the project root:  MASK=0 node node/act1-constant.js
+
+const MASK = Number(process.env.MASK ?? 0) | 0;   // A numeric feature from the environment: 0 means off
+const config = { mask: MASK };                    // A settings object: nobody changes the field
+
+function mix(v) {                                 // A pure function with some work in it
+  v = Math.imul(v ^ (v >>> 16), 0x85ebca6b);
+  v = Math.imul(v ^ (v >>> 13), 0xc2b2ae35);
+  return v ^ (v >>> 16);
+}
+
+function fromParam(data, m) { let s = 0; for (let i = 0; i < data.length; i++) s ^= mix(data[i]) & m; return s; }
+function fromConst(data)    { let s = 0; for (let i = 0; i < data.length; i++) s ^= mix(data[i]) & MASK; return s; }
+function fromConfig(data)   { let s = 0; for (let i = 0; i < data.length; i++) s ^= mix(data[i]) & config.mask; return s; }
+function literalZero(data)  { let s = 0; for (let i = 0; i < data.length; i++) s ^= mix(data[i]) & 0; return s; }
+function emptyLoop(data)    { let s = 0; for (let i = 0; i < data.length; i++) s ^= 0; return s; }
+
+const N = 1_000_000;
+const big = new Int32Array(N);
+for (let i = 0; i < N; i++) big[i] = (Math.random() * 2 ** 31) | 0;
+const small = big.slice(0, 2000);
+
+function measure(name, f, arg) {
+  // Warm up with many short calls so V8 compiles the function before the timed runs
+  for (let r = 0; r < 20000; r++) f(small, arg);
+  let best = Infinity, sink = 0;
+  for (let k = 0; k < 9; k++) {
+    const t0 = process.hrtime.bigint();
+    for (let r = 0; r < 20; r++) sink ^= f(big, arg);
+    best = Math.min(best, Number(process.hrtime.bigint() - t0) / 20);
+  }
+  console.log(name.padEnd(28), (best / 1e6).toFixed(2), 'мс');
+  return sink;
+}
+
+console.log(`MASK=${MASK}, массив на ${N} элементов, время одного прохода`);
+measure('значение из параметра', fromParam, MASK);
+measure('значение из const', fromConst);
+measure('значение из config.mask', fromConfig);
+measure('литерал 0 в коде', literalZero);
+measure('пустой цикл', emptyLoop);

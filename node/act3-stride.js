@@ -1,0 +1,37 @@
+'use strict';
+// Act 3 for Node.js: every Nth element. An int takes 4 bytes, so 16 numbers fit into 64 bytes.
+// Run from the project root:  node node/act3-stride.js       (needs 1 GB of free memory)
+const STRIDES = [1, 2, 4, 8, 16, 32, 64, 128];
+
+// A separate function per step: the step is written in the code as a number, like in the Java version
+const fns = {};
+for (const st of STRIDES) fns[st] = new Function('a', `let s = 0; for (let i = 0; i < a.length; i += ${st}) s ^= a[i]; return s;`);
+
+function run(n, unit, div) {
+  const a = new Int32Array(n);
+  for (let i = 0; i < n; i++) a[i] = Math.imul(i, 2654435761);
+  const reps = Math.max(5, Math.min(20000, (2e8 / n) | 0));
+  const row = [];
+  for (const st of STRIDES) {
+    const f = fns[st];
+    for (let r = 0; r < Math.min(reps, 300); r++) f(a);       // Warmup
+    let best = Infinity, sink = 0;
+    for (let k = 0; k < 5; k++) {
+      const t0 = process.hrtime.bigint();
+      for (let r = 0; r < reps; r++) sink ^= f(a);
+      best = Math.min(best, Number(process.hrtime.bigint() - t0) / reps);
+    }
+    row.push(`шаг ${st}: ${(best / div).toFixed(2)}`);
+  }
+  console.log(`${n * 4 / 1024} КБ, ${unit}:  ` + row.join('   '));
+}
+
+if (process.argv[2] === undefined) {
+  // Every size runs in its own process so the measurements do not affect each other
+  const { execFileSync } = require('node:child_process');
+  for (const size of ['small', 'big']) execFileSync(process.execPath, [__filename, size], { stdio: 'inherit' });
+} else if (process.argv[2] === 'small') {
+  run(8 * 1024, 'мкс', 1e3);            // 32 KB: fits into the cache
+} else {
+  run(128 * 1024 * 1024, 'мс', 1e6);    // 512 MB: fits into no cache
+}
