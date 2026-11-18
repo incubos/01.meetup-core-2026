@@ -17,7 +17,7 @@ NODE_SCRIPTS ?= act1-constant act1-shapes act1-shapes-real act2-branch act2-loca
 # JMH settings for live demos: one fork, three warmup and three measurement iterations of one second each
 LIVE ?= -f 1 -wi 3 -i 3 -w 1 -r 1
 # JMH launch for live demos. The filter drops service lines and a failing benchmark fails the target
-SHOW := set -o pipefail; $(JAVA) -jar $(JAR)
+SHOW := set -o pipefail; $(JAVA) -jar $(JAR) -foe true
 BRIEF := $(LIVE) 2>&1 | awk -f tools/brief.awk
 
 # Port of the slides server
@@ -60,7 +60,7 @@ build: $(JAR) ## Собрать build/libs/benchmarks.jar
 # --- Measurements ---
 
 bench: $(JAR) ## Запустить JMH как есть: make bench BENCH=StrideBench JMH="-f 1 -wi 2 -i 2"
-	$(JAVA) -jar $(JAR) $(BENCH) $(JMH)
+	$(JAVA) -jar $(JAR) -foe true $(BENCH) $(JMH)
 
 # A sleep in the middle of a benchmark ruins its numbers, so the machine is kept awake
 CAFFEINATE := $(shell command -v caffeinate >/dev/null 2>&1 && echo caffeinate -i)
@@ -90,7 +90,7 @@ results/machine.txt:
 measure-jmh: $(JAR) results/machine.txt ## Все бенчмарки JMH с настройками из аннотаций, результаты в results/jmh/
 	@mkdir -p results/jmh
 	@set -e; for bench in $(BENCHES); do \
-		$(JAVA) -jar $(JAR) $$bench -rf json -rff results/jmh/$$bench.json; \
+		$(JAVA) -jar $(JAR) -foe true $$bench -rf json -rff results/jmh/$$bench.json; \
 		sed -E 's#("jvm" : )"[^"]*"#\1"java"#' results/jmh/$$bench.json > results/jmh/$$bench.json.tmp; \
 		mv results/jmh/$$bench.json.tmp results/jmh/$$bench.json; \
 	done
