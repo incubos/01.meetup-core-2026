@@ -726,10 +726,11 @@ charts['23-java-flags'] = () => {
   );
 };
 
-charts['05-live-toggle'] = () => {
-  // The demo prints the call time for every half second and every weight switch on its own line.
-  // A window report comes before the switch, so the weight in a report line is the weight of the whole window.
-  const rows = lines('live/toggle.txt');
+// The lines, the windows and the weight switches from the output of ToggleLiveDemo.
+// The demo prints the call time for every half second and every weight switch on its own line.
+// A window report comes before the switch, so the weight in a report line is the weight of the whole window.
+function demoRun(path) {
+  const rows = lines(path);
   const size = Number(rows[0].match(/^size=(.+), feature\.weight/)?.[1].replace(/\D/g, ''));
   const windows = [];
   const switches = [];
@@ -747,8 +748,21 @@ charts['05-live-toggle'] = () => {
     if (change) switches.push({ at: windows.at(-1).end, weight: Number(change[1]) });
   }
   if (!size || !windows.length || !switches.length) {
-    throw new Error('05: вывод демо не разобран. Перемерьте: make measure-live');
+    throw new Error(`${path}: вывод демо не разобран. Перемерьте: make measure-live`);
   }
+  return { rows, size, windows, switches };
+}
+
+const median = values => values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)];
+
+// Windows where the weight is already 0 but a call still costs more than half of a call with the loop
+function slowWindows(windows) {
+  const loop = median(windows.filter(window => window.weight !== 0).map(window => window.ns));
+  return windows.filter(window => window.weight === 0 && window.ns > loop / 2);
+}
+
+charts['05-live-toggle'] = () => {
+  const { rows, size, windows, switches } = demoRun('live/toggle.txt');
   const jdkLine = rows.find(row => row.startsWith('JDK: '))?.match(/^JDK: (\d+)/);
   const nanoTimeLine = rows
     .find(row => row.startsWith('System.nanoTime(): '))
@@ -757,15 +771,13 @@ charts['05-live-toggle'] = () => {
     throw new Error('05: в выводе демо нет строк JDK и nanoTime. Перемерьте: make measure-live');
   }
   const nanoTime = Number(nanoTimeLine[1].replace(/\D/g, '')) / 10;
-  const median = values => values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)];
   const loop = median(windows.filter(window => window.weight !== 0).map(window => window.ns));
   const noLoop = median(windows.filter(window => window.weight === 0).map(window => window.ns));
   expect('05', noLoop < loop / 100, 'с весом 0 вызов на порядки быстрее', noLoop, loop);
   const onlyNanoTime = noLoop > nanoTime * 0.7 && noLoop < nanoTime * 1.3;
   expect('05', onlyNanoTime, 'с весом 0 остаётся один вызов nanoTime', noLoop, nanoTime);
-  // Windows where the weight is already 0 but a call still costs more than half of a call with the loop.
-  // The chart does not say why. The demo does not measure the cause.
-  const lagging = windows.filter(window => window.weight === 0 && window.ns > loop / 2);
+  // The chart does not say why the call is slow. The README explains it.
+  const lagging = slowWindows(windows);
   const seconds = Math.ceil(windows.at(-1).end);
   const left = 190;
   const right = 1530;
