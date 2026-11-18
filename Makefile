@@ -142,7 +142,7 @@ gc: $(JAR) ## Акт 2, поворот: отсортированный спис�
 	@$(SHOW) 'LocalityBench.sum$$' -p size=10000000 -p order=SORTED,SORTED_THEN_YOUNG_GC -tu ms $(BRIEF)
 
 # The command line replaces the Serial GC and the 2 GB young generation that LocalityBench sets with annotations
-gc-default: $(JAR) ## То же, что gc, но с настройками JVM по умолчанию: молодая сборка возвращает лишь часть скорости
+gc-default: $(JAR) ## То же, что gc, но с G1 и молодым поколением по умолчанию, куча 3 ГБ
 	@$(SHOW) 'LocalityBench.sum$$' -p size=10000000 -p order=SORTED,SORTED_THEN_YOUNG_GC \
 		-jvmArgsAppend "-Xms3g -Xmx3g" -tu ms $(BRIEF)
 
