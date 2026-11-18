@@ -1516,7 +1516,8 @@ function fenceOf(row) {
   return row.match(/^ {0,3}(`{3,}|~{3,})/)?.[1] ?? null;
 }
 
-// The opening fence of the code block that is open after the line, or null. The state before the line is the same.
+// The state is the opening fence of the code block that is open, or null.
+// The function takes the state before a line and returns the state after it.
 // A fence closes a block when it has the same character and is at least as long as the opening one.
 function afterFence(open, row) {
   const fence = fenceOf(row);
