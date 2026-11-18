@@ -82,7 +82,9 @@ measure: check-quiet ## Полный замер на этой машине, ре
 
 # Background load spoils the numbers. The check samples the CPU for two seconds and names the busiest processes.
 check-quiet: ## Проверить, что машина достаточно свободна для замера (macOS)
-	@if [ "$$(uname)" != Darwin ]; then echo "Проверка пропущена: нужен top из macOS"; exit 0; fi; \
+	@case "$(QUIET_IDLE)" in ''|*[!0-9]*) echo "QUIET_IDLE должен быть целым числом: $(QUIET_IDLE)"; exit 1;; esac; \
+	if [ "$(QUIET_IDLE)" -eq 0 ]; then echo "Проверка отключена: QUIET_IDLE=0"; exit 0; fi; \
+	if [ "$$(uname)" != Darwin ]; then echo "Проверка пропущена: нужен top из macOS"; exit 0; fi; \
 	idle=$$(top -l 2 -s 2 -n 0 | grep "CPU usage" | tail -1 | sed -E "s/.* ([0-9]+)[.,][0-9]+% idle.*/\1/"); \
 	case "$$idle" in ''|*[!0-9]*) echo "Не удалось разобрать вывод top: $$idle"; exit 1;; esac; \
 	echo "Свободный процессор: $$idle%, нужно не меньше $(QUIET_IDLE)%"; \
