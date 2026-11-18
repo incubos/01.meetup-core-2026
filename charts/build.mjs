@@ -1472,15 +1472,28 @@ function slidesWithoutComments() {
   return readFileSync('slides/slides.md', 'utf8').replace(/<!--[\s\S]*?-->/g, comment => comment.replace(/[^\n]/g, ''));
 }
 
+// The fence that a line of slides.md starts or ends a code block with, or null.
+// A fence is three or more backticks or tildes, indented by up to three spaces.
+function fenceOf(row) {
+  return row.match(/^ {0,3}(`{3,}|~{3,})/)?.[1] ?? null;
+}
+
+// The opening fence of the code block that is open after the line, or null. The state before the line is the same.
+// A fence closes a block when it has the same character and is at least as long as the opening one.
+function afterFence(open, row) {
+  const fence = fenceOf(row);
+  if (fence === null) return open;
+  if (open === null) return fence;
+  return fence[0] === open[0] && fence.length >= open.length ? null : open;
+}
+
 // Lines of slides.md that a viewer sees: outside comments and code blocks
 function visibleLines() {
-  let fence = false;
+  let open = null;
   return slidesWithoutComments().split('\n').filter(row => {
-    if (row.startsWith('```')) {
-      fence = !fence;
-      return false;
-    }
-    return !fence;
+    const before = open;
+    open = afterFence(open, row);
+    return before === null && open === null;
   });
 }
 
@@ -1491,12 +1504,13 @@ function slideIndex() {
   const index = new Map();
   let number = 1;
   let title = '';
-  let fence = false;
+  let open = null;
   let i = text[0] === '---' ? text.indexOf('---', 1) + 1 : 0;
   for (; i < text.length; i++) {
     const row = text[i];
-    if (row.startsWith('```')) fence = !fence;
-    if (fence) continue;
+    const before = open;
+    open = afterFence(open, row);
+    if (before !== null || open !== null) continue;
     if (row === '---') {
       number++;
       title = '';
