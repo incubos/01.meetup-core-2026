@@ -15,8 +15,10 @@ import java.lang.invoke.MutableCallSite;
  */
 public final class DynamicFlags {
 
-    private static final MutableCallSite SITE =
-            new MutableCallSite(MethodHandles.constant(long.class, 1L));
+    private static final MutableCallSite SITE = new MutableCallSite(MethodHandles.constant(
+            long.class,
+            // The weight before the first switch
+            1L));
 
     /**
      * A static final MethodHandle is a constant for the JIT. C2 sees the call site target through it.
@@ -35,7 +37,9 @@ public final class DynamicFlags {
     }
 
     public static void setWeight(long weight) {
-        SITE.setTarget(MethodHandles.constant(long.class, weight));
+        SITE.setTarget(MethodHandles.constant(
+                long.class,
+                weight));
         // Forces other threads to see the new target
         MutableCallSite.syncAll(new MutableCallSite[]{SITE});
     }

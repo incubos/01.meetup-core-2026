@@ -2,8 +2,7 @@ package meetup.memory;
 
 import java.lang.management.GarbageCollectorMXBean;
 import java.lang.management.ManagementFactory;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.List;
 import java.util.Set;
 
 final class GcUtil {
@@ -16,12 +15,24 @@ final class GcUtil {
     /**
      * Names of the HotSpot collectors that collect only the young generation.
      */
-    private static final Set<String> YOUNG = Set.of("Copy", "PS Scavenge", "G1 Young Generation");
+    private static final Set<String> YOUNG = Set.of(
+            // Serial
+            "Copy",
+            // Parallel
+            "PS Scavenge",
+            // G1
+            "G1 Young Generation");
 
     /**
      * Names of the HotSpot collectors that collect the old generation.
      */
-    private static final Set<String> OLD = Set.of("MarkSweepCompact", "PS MarkSweep", "G1 Old Generation");
+    private static final Set<String> OLD = Set.of(
+            // Serial
+            "MarkSweepCompact",
+            // Parallel
+            "PS MarkSweep",
+            // G1
+            "G1 Old Generation");
 
     private GcUtil() {
     }
@@ -34,38 +45,51 @@ final class GcUtil {
      * It throws the same exception when none of the collectors of the JVM is in the list of young collectors.
      */
     static void forceYoungGc() {
-        Map<String, Long> before = collectionCounts();
-        if (before.keySet().stream().noneMatch(YOUNG::contains)) {
-            throw new IllegalStateException("No known young collector among " + before.keySet());
+        Counts before = counts();
+        if (!before.youngKnown()) {
+            throw new IllegalStateException("No known young collector among " + collectorNames());
         }
-        while (count(YOUNG, collectionCounts()) == count(YOUNG, before)) {
+        while (counts().young() == before.young()) {
             sink = new byte[64 * 1024];
         }
         sink = null;
-        Map<String, Long> after = collectionCounts();
-        if (count(OLD, after) != count(OLD, before)) {
+        Counts after = counts();
+        if (after.old() != before.old()) {
             throw new IllegalStateException("The old generation was collected too: " + before + " -> " + after);
         }
     }
 
     /**
-     * Number of collections of every collector by its name.
+     * The number of young and old collections so far, and whether the JVM has a collector known as a young one.
      */
-    private static Map<String, Long> collectionCounts() {
-        Map<String, Long> counts = new HashMap<>();
-        for (GarbageCollectorMXBean bean : ManagementFactory.getGarbageCollectorMXBeans()) {
-            counts.put(bean.getName(), Math.max(0, bean.getCollectionCount()));
-        }
-        return counts;
+    private record Counts(
+            boolean youngKnown,
+            long young,
+            long old) {
     }
 
-    private static long count(
-            Set<String> names,
-            Map<String, Long> counts) {
-        long total = 0;
-        for (String name : names) {
-            total += counts.getOrDefault(name, 0L);
+    private static Counts counts() {
+        boolean youngKnown = false;
+        long young = 0;
+        long old = 0;
+        for (GarbageCollectorMXBean bean : ManagementFactory.getGarbageCollectorMXBeans()) {
+            // The count is -1 when the collector does not report it
+            long reported = bean.getCollectionCount();
+            long count = reported < 0 ? 0 : reported;
+            if (YOUNG.contains(bean.getName())) {
+                youngKnown = true;
+                young += count;
+            } else if (OLD.contains(bean.getName())) {
+                old += count;
+            }
         }
-        return total;
+        return new Counts(
+                youngKnown,
+                young,
+                old);
+    }
+
+    private static List<String> collectorNames() {
+        return ManagementFactory.getGarbageCollectorMXBeans().stream().map(GarbageCollectorMXBean::getName).toList();
     }
 }

@@ -15,7 +15,10 @@ public final class StaticFlags {
      */
     public static final String PROPERTY = "feature.weight";
 
-    public static final long WEIGHT = Long.getLong(PROPERTY, 1L);
+    public static final long WEIGHT = Long.getLong(
+            PROPERTY,
+            // The weight when the property is not set
+            1L);
 
     private StaticFlags() {
     }

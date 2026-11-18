@@ -55,7 +55,9 @@ public class TogglesBench {
     public void setup() {
         // Every parameter combination runs in its own JVM fork.
         // So StaticFlags is initialized exactly once, after the property is set.
-        System.setProperty(StaticFlags.PROPERTY, Long.toString(weight));
+        System.setProperty(
+                StaticFlags.PROPERTY,
+                Long.toString(weight));
         if (StaticFlags.WEIGHT != weight) {
             throw new IllegalStateException("StaticFlags already holds another value: do not run with -f 0");
         }
@@ -66,7 +68,9 @@ public class TogglesBench {
 
     @Benchmark
     public long beanField() {
-        return Scoring.score(data, beanWeight);
+        return Scoring.score(
+                data,
+                beanWeight);
     }
 
     @Benchmark

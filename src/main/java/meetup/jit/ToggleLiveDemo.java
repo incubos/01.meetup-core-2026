@@ -107,7 +107,10 @@ public final class ToggleLiveDemo {
      * A logarithmic bar: two '#' for every order of magnitude.
      */
     private static String bar(double ns) {
-        int len = (int) Math.max(1, Math.round(Math.log10(ns) * 2));
+        int len = (int) Math.max(
+                // At least one character
+                1,
+                Math.round(Math.log10(ns) * 2));
         return "#".repeat(len);
     }
 }

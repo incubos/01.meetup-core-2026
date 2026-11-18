@@ -23,7 +23,9 @@ public final class Scoring {
     /**
      * The weight comes as a parameter, for example from a Spring bean field. For the JIT it is just a number.
      */
-    public static long score(long[] data, long weight) {
+    public static long score(
+            long[] data,
+            long weight) {
         long s = 0;
         for (long v : data) {
             s += mix(v) * weight;

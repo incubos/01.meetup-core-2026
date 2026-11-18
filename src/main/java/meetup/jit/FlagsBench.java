@@ -57,7 +57,11 @@ public class FlagsBench {
     @Setup
     public void setup() {
         data = new SplittableRandom(42).longs(size).toArray();
-        FLAGS.put("feature.on", false);
+        FLAGS.put(
+                // The key that mapLookup reads
+                "feature.on",
+                // The flag is off
+                false);
     }
 
     @Benchmark
