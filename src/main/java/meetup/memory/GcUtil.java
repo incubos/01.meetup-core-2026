@@ -13,7 +13,7 @@ final class GcUtil {
     static volatile Object sink;
 
     /**
-     * Names of the HotSpot collectors that collect only the young generation.
+     * Names of the HotSpot collectors whose collections count as the young collection that the caller waits for.
      */
     private static final Set<String> YOUNG = Set.of(
             // Serial
@@ -24,7 +24,7 @@ final class GcUtil {
             "G1 Young Generation");
 
     /**
-     * Names of the HotSpot collectors that collect the old generation.
+     * Names of the HotSpot collectors that run full collections.
      */
     private static final Set<String> OLD = Set.of(
             // Serial
@@ -40,8 +40,8 @@ final class GcUtil {
     /**
      * Triggers one young collection by allocating garbage until the eden space overflows.
      *
-     * <p>The old generation must not be collected during the call: that is a different collection from the one
-     * that the caller asks for. The method throws IllegalStateException if it was.
+     * <p>A full collection must not run during the call: that is a different collection from the one
+     * that the caller asks for. The method throws IllegalStateException if one did.
      * It throws the same exception when none of the collectors of the JVM is in the list of young collectors.
      */
     static void forceYoungGc() {
@@ -55,7 +55,7 @@ final class GcUtil {
         sink = null;
         Counts after = counts();
         if (after.old() != before.old()) {
-            throw new IllegalStateException("The old generation was collected too: " + before + " -> " + after);
+            throw new IllegalStateException("A full collection ran too: " + before + " -> " + after);
         }
     }
 
