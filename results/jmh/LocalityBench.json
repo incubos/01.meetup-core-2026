@@ -5,7 +5,7 @@
         "mode" : "avgt",
         "threads" : 1,
         "forks" : 2,
-        "jvm" : "/Users/incubos/.sdkman/candidates/java/25.0.4.1+1-tem/bin/java",
+        "jvm" : "java",
         "jvmArgs" : [
             "-XX:+UseSerialGC",
             "-Xms3g",
@@ -73,7 +73,7 @@
         "mode" : "avgt",
         "threads" : 1,
         "forks" : 2,
-        "jvm" : "/Users/incubos/.sdkman/candidates/java/25.0.4.1+1-tem/bin/java",
+        "jvm" : "java",
         "jvmArgs" : [
             "-XX:+UseSerialGC",
             "-Xms3g",
@@ -141,7 +141,7 @@
         "mode" : "avgt",
         "threads" : 1,
         "forks" : 2,
-        "jvm" : "/Users/incubos/.sdkman/candidates/java/25.0.4.1+1-tem/bin/java",
+        "jvm" : "java",
         "jvmArgs" : [
             "-XX:+UseSerialGC",
             "-Xms3g",
@@ -209,7 +209,7 @@
         "mode" : "avgt",
         "threads" : 1,
         "forks" : 2,
-        "jvm" : "/Users/incubos/.sdkman/candidates/java/25.0.4.1+1-tem/bin/java",
+        "jvm" : "java",
         "jvmArgs" : [
             "-XX:+UseSerialGC",
             "-Xms3g",
@@ -277,7 +277,7 @@
         "mode" : "avgt",
         "threads" : 1,
         "forks" : 2,
-        "jvm" : "/Users/incubos/.sdkman/candidates/java/25.0.4.1+1-tem/bin/java",
+        "jvm" : "java",
         "jvmArgs" : [
             "-XX:+UseSerialGC",
             "-Xms3g",
@@ -345,7 +345,7 @@
         "mode" : "avgt",
         "threads" : 1,
         "forks" : 2,
-        "jvm" : "/Users/incubos/.sdkman/candidates/java/25.0.4.1+1-tem/bin/java",
+        "jvm" : "java",
         "jvmArgs" : [
             "-XX:+UseSerialGC",
             "-Xms3g",
@@ -413,7 +413,7 @@
         "mode" : "avgt",
         "threads" : 1,
         "forks" : 2,
-        "jvm" : "/Users/incubos/.sdkman/candidates/java/25.0.4.1+1-tem/bin/java",
+        "jvm" : "java",
         "jvmArgs" : [
             "-XX:+UseSerialGC",
             "-Xms3g",
@@ -481,7 +481,7 @@
         "mode" : "avgt",
         "threads" : 1,
         "forks" : 2,
-        "jvm" : "/Users/incubos/.sdkman/candidates/java/25.0.4.1+1-tem/bin/java",
+        "jvm" : "java",
         "jvmArgs" : [
             "-XX:+UseSerialGC",
             "-Xms3g",
@@ -549,7 +549,7 @@
         "mode" : "avgt",
         "threads" : 1,
         "forks" : 2,
-        "jvm" : "/Users/incubos/.sdkman/candidates/java/25.0.4.1+1-tem/bin/java",
+        "jvm" : "java",
         "jvmArgs" : [
             "-XX:+UseSerialGC",
             "-Xms3g",
@@ -617,7 +617,7 @@
         "mode" : "avgt",
         "threads" : 1,
         "forks" : 2,
-        "jvm" : "/Users/incubos/.sdkman/candidates/java/25.0.4.1+1-tem/bin/java",
+        "jvm" : "java",
         "jvmArgs" : [
             "-XX:+UseSerialGC",
             "-Xms3g",
@@ -685,7 +685,7 @@
         "mode" : "avgt",
         "threads" : 1,
         "forks" : 2,
-        "jvm" : "/Users/incubos/.sdkman/candidates/java/25.0.4.1+1-tem/bin/java",
+        "jvm" : "java",
         "jvmArgs" : [
             "-XX:+UseSerialGC",
             "-Xms3g",
@@ -753,7 +753,7 @@
         "mode" : "avgt",
         "threads" : 1,
         "forks" : 2,
-        "jvm" : "/Users/incubos/.sdkman/candidates/java/25.0.4.1+1-tem/bin/java",
+        "jvm" : "java",
         "jvmArgs" : [
             "-XX:+UseSerialGC",
             "-Xms3g",
@@ -821,7 +821,7 @@
         "mode" : "avgt",
         "threads" : 1,
         "forks" : 2,
-        "jvm" : "/Users/incubos/.sdkman/candidates/java/25.0.4.1+1-tem/bin/java",
+        "jvm" : "java",
         "jvmArgs" : [
             "-XX:+UseSerialGC",
             "-Xms3g",
@@ -889,7 +889,7 @@
         "mode" : "avgt",
         "threads" : 1,
         "forks" : 2,
-        "jvm" : "/Users/incubos/.sdkman/candidates/java/25.0.4.1+1-tem/bin/java",
+        "jvm" : "java",
         "jvmArgs" : [
             "-XX:+UseSerialGC",
             "-Xms3g",
@@ -957,7 +957,7 @@
         "mode" : "avgt",
         "threads" : 1,
         "forks" : 2,
-        "jvm" : "/Users/incubos/.sdkman/candidates/java/25.0.4.1+1-tem/bin/java",
+        "jvm" : "java",
         "jvmArgs" : [
             "-XX:+UseSerialGC",
             "-Xms3g",
@@ -1025,7 +1025,7 @@
         "mode" : "avgt",
         "threads" : 1,
         "forks" : 2,
-        "jvm" : "/Users/incubos/.sdkman/candidates/java/25.0.4.1+1-tem/bin/java",
+        "jvm" : "java",
         "jvmArgs" : [
             "-XX:+UseSerialGC",
             "-Xms3g",
@@ -1093,7 +1093,7 @@
         "mode" : "avgt",
         "threads" : 1,
         "forks" : 2,
-        "jvm" : "/Users/incubos/.sdkman/candidates/java/25.0.4.1+1-tem/bin/java",
+        "jvm" : "java",
         "jvmArgs" : [
             "-XX:+UseSerialGC",
             "-Xms3g",
@@ -1161,7 +1161,7 @@
         "mode" : "avgt",
         "threads" : 1,
         "forks" : 2,
-        "jvm" : "/Users/incubos/.sdkman/candidates/java/25.0.4.1+1-tem/bin/java",
+        "jvm" : "java",
         "jvmArgs" : [
             "-XX:+UseSerialGC",
             "-Xms3g",
@@ -1229,7 +1229,7 @@
         "mode" : "avgt",
         "threads" : 1,
         "forks" : 2,
-        "jvm" : "/Users/incubos/.sdkman/candidates/java/25.0.4.1+1-tem/bin/java",
+        "jvm" : "java",
         "jvmArgs" : [
             "-XX:+UseSerialGC",
             "-Xms3g",
@@ -1298,7 +1298,7 @@
         "mode" : "avgt",
         "threads" : 1,
         "forks" : 2,
-        "jvm" : "/Users/incubos/.sdkman/candidates/java/25.0.4.1+1-tem/bin/java",
+        "jvm" : "java",
         "jvmArgs" : [
             "-XX:+UseSerialGC",
             "-Xms3g",
@@ -1367,7 +1367,7 @@
         "mode" : "avgt",
         "threads" : 1,
         "forks" : 2,
-        "jvm" : "/Users/incubos/.sdkman/candidates/java/25.0.4.1+1-tem/bin/java",
+        "jvm" : "java",
         "jvmArgs" : [
             "-XX:+UseSerialGC",
             "-Xms3g",
@@ -1436,7 +1436,7 @@
         "mode" : "avgt",
         "threads" : 1,
         "forks" : 2,
-        "jvm" : "/Users/incubos/.sdkman/candidates/java/25.0.4.1+1-tem/bin/java",
+        "jvm" : "java",
         "jvmArgs" : [
             "-XX:+UseSerialGC",
             "-Xms3g",
@@ -1505,7 +1505,7 @@
         "mode" : "avgt",
         "threads" : 1,
         "forks" : 2,
-        "jvm" : "/Users/incubos/.sdkman/candidates/java/25.0.4.1+1-tem/bin/java",
+        "jvm" : "java",
         "jvmArgs" : [
             "-XX:+UseSerialGC",
             "-Xms3g",
@@ -1574,7 +1574,7 @@
         "mode" : "avgt",
         "threads" : 1,
         "forks" : 2,
-        "jvm" : "/Users/incubos/.sdkman/candidates/java/25.0.4.1+1-tem/bin/java",
+        "jvm" : "java",
         "jvmArgs" : [
             "-XX:+UseSerialGC",
             "-Xms3g",

@@ -90,6 +90,8 @@ measure-jmh: $(JAR) results/machine.txt ## Все бенчмарки JMH с на
 	@mkdir -p results/jmh
 	@set -e; for bench in $(BENCHES); do \
 		$(JAVA) -jar $(JAR) $$bench -rf json -rff results/jmh/$$bench.json; \
+		sed -E 's#("jvm" : )"[^"]*"#\1"java"#' results/jmh/$$bench.json > results/jmh/$$bench.json.tmp; \
+		mv results/jmh/$$bench.json.tmp results/jmh/$$bench.json; \
 	done
 
 measure-node: results/machine.txt ## Все эксперименты на Node.js, вывод в results/node/
