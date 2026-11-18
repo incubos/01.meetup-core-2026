@@ -395,7 +395,7 @@ const LONG_VALUES = [57, 12, 93, 34, 71, 8, 66, 25];
 const SORTED_TARGETS = [5, 1, 7, 3, 0, 6, 4, 2];
 
 // Heading, a row of references above a row of Long objects, arrows between them and a message under the panel.
-// targets[i] is the index of the object that reference i points to
+// Reference i points to the object targets[i].
 function memoryPanel({ x, top, heading, values, targets, color, message }) {
   const pitch = 80;
   const refTop = top + 80;
