@@ -1072,7 +1072,7 @@ charts['15-cache-lines'] = () => {
   const withStep8 = fetchedLines(8).size;
   return frame(
     '',
-    `Схема. Линия памяти ${lineBytes} байт: столько показывает sysctl hw.cachelinesize. Число long занимает 8 байт`,
+    `Схема. Линия кэша L2 ${lineBytes} байт: столько показывает sysctl hw.cachelinesize. Число long занимает 8 байт`,
     steps.map((step, row) => {
       const lines = fetchedLines(step);
       const reads = Math.ceil(numbers / step);
@@ -1388,7 +1388,7 @@ function slideLines() {
     `| И на большом массиве в 8 раз | ${q6}, а шаг 16 ${sixteen} | железо |`,
     '- На большом массиве одно число из восьми стоит около половины времени, а не восьмую часть',
     `Линия на схеме такого размера, как показывает \`sysctl hw.cachelinesize\` на этом ноутбуке: ${lineBytes} байт.`
-      + ` Шаг 16 берёт из памяти те же линии, что шаг 8: он ${sixteen}.`,
+      + ` Это линия кэша L2, в L1 она вдвое короче. Шаг 16 берёт из памяти те же линии, что шаг 8: он ${sixteen}.`,
     `- На 10 тыс. объектов сортировка замедлила обход ${times(small[1] / small[0])}`
       + ` (${short(small[0] / 1e3)} и ${short(small[1] / 1e3)} мкс), на 10 млн ${times(q3)}`,
   ];
