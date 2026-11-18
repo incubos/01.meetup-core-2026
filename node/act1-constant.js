@@ -32,8 +32,9 @@ function measure(name, f, arg) {
     for (let r = 0; r < 20; r++) sink ^= f(big, arg);
     best = Math.min(best, Number(process.hrtime.bigint() - t0) / 20);
   }
+  // An observable store keeps V8 from dropping the sums
+  globalThis.sink = sink;
   console.log(name.padEnd(28), (best / 1e6).toFixed(2), 'мс');
-  return sink;
 }
 
 console.log(`MASK=${MASK}, массив на ${N} элементов, время одного прохода`);

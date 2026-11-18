@@ -22,6 +22,8 @@ function run(n, unit, div) {
       for (let r = 0; r < reps; r++) sink ^= f(a);
       best = Math.min(best, Number(process.hrtime.bigint() - t0) / reps);
     }
+    // An observable store keeps V8 from dropping the sums
+    globalThis.sink = sink;
     row.push(`шаг ${st}: ${(best / div).toFixed(2)}`);
   }
   console.log(`${n * 4 / 1024} КБ, ${unit}:  ` + row.join('   '));

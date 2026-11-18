@@ -28,6 +28,8 @@ if (process.argv[2] === undefined) {
       sink += f(data);
       best = Math.min(best, Number(process.hrtime.bigint() - t0));
     }
+    // An observable store keeps V8 from dropping the sums
+    globalThis.sink = sink;
     console.log(`${order}, ${name}`.padEnd(30), (best / 1e6).toFixed(2), 'мс');
   }
 }
