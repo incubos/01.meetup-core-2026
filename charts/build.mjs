@@ -748,10 +748,20 @@ charts['05-live-toggle'] = () => {
   if (!size || !windows.length || !switches.length) {
     throw new Error('05: вывод демо не разобран. Перемерьте: make measure-live');
   }
+  const jdkLine = rows.find(row => row.startsWith('JDK: '))?.match(/^JDK: (\d+)/);
+  const nanoTimeLine = rows
+    .find(row => row.startsWith('System.nanoTime(): '))
+    ?.match(/^System\.nanoTime\(\): (.+) нс\/вызов/);
+  if (!jdkLine || !nanoTimeLine) {
+    throw new Error('05: в выводе демо нет строк JDK и nanoTime. Перемерьте: make measure-live');
+  }
+  const nanoTime = Number(nanoTimeLine[1].replace(/\D/g, '')) / 10;
   const median = values => values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)];
   const loop = median(windows.filter(window => window.weight !== 0).map(window => window.ns));
   const noLoop = median(windows.filter(window => window.weight === 0).map(window => window.ns));
   expect('05', noLoop < loop / 100, 'с весом 0 вызов на порядки быстрее', noLoop, loop);
+  const onlyNanoTime = noLoop > nanoTime * 0.7 && noLoop < nanoTime * 1.3;
+  expect('05', onlyNanoTime, 'с весом 0 остаётся один вызов nanoTime', noLoop, nanoTime);
   // Windows where the weight is already 0 but a call still costs more than half of a call with the loop.
   // The chart does not say why. The demo does not measure the cause.
   const lagging = windows.filter(window => window.weight === 0 && window.ns > loop / 2);
@@ -773,7 +783,7 @@ charts['05-live-toggle'] = () => {
   return frame(
     'Тоггл меняется на лету: код перекомпилируется под новое значение',
     `Время одного вызова scoreDynamic на ${size / 1000} тыс. элементов, окна по 0,5 с.`
-      + ` ${jdk('TogglesBench')}, ${machine()}`,
+      + ` OpenJDK ${jdkLine[1]}, ${machine()}`,
     periods.map(period => [
       rect(x(period.from), top, x(period.to) - x(period.from), bottom - top, period.weight === 0 ? C.blueBg : C.panel),
       text((x(period.from) + x(period.to)) / 2, top + 42, `вес = ${period.weight}`, {
@@ -798,8 +808,9 @@ charts['05-live-toggle'] = () => {
     ),
     Array.from({ length: seconds + 1 }, (_, t) => text(x(t), bottom + 34, t, axis)),
     text((left + right) / 2, bottom + 76, 'секунды от старта', axis),
-    text(middle, y(noLoop) - 62, `≈ ${short(noLoop)} нс: цикла нет,`, blue),
-    text(middle, y(noLoop) - 28, 'остался вызов nanoTime', blue),
+    text(middle, y(noLoop) - 96, `≈ ${short(noLoop)} нс: цикла нет,`, blue),
+    text(middle, y(noLoop) - 62, 'остался вызов nanoTime', blue),
+    text(middle, y(noLoop) - 28, `(он сам стоит ${short(nanoTime)} нс)`, blue),
     lagging.map(window => [
       text(x(window.end) + 12, y(window.ns) + 60, 'вес уже 0,', { size: 24, fill: C.red }),
       text(x(window.end) + 12, y(window.ns) + 94, 'а вызов ещё дорогой', { size: 24, fill: C.red }),

@@ -57,8 +57,9 @@
 <text x="1418.3333333333333" y="814" font-size="24" font-weight="400" fill="#64748b" text-anchor="middle">11</text>
 <text x="1530" y="814" font-size="24" font-weight="400" fill="#64748b" text-anchor="middle">12</text>
 <text x="860" y="856" font-size="24" font-weight="400" fill="#64748b" text-anchor="middle">секунды от старта</text>
-<text x="692.5" y="619.7728766960431" font-size="24" font-weight="400" fill="#2563d9" text-anchor="middle">≈ 9,6 нс: цикла нет,</text>
-<text x="692.5" y="653.7728766960431" font-size="24" font-weight="400" fill="#2563d9" text-anchor="middle">остался вызов nanoTime</text>
+<text x="692.5" y="585.7728766960431" font-size="24" font-weight="400" fill="#2563d9" text-anchor="middle">≈ 9,6 нс: цикла нет,</text>
+<text x="692.5" y="619.7728766960431" font-size="24" font-weight="400" fill="#2563d9" text-anchor="middle">остался вызов nanoTime</text>
+<text x="692.5" y="653.7728766960431" font-size="24" font-weight="400" fill="#2563d9" text-anchor="middle">(он сам стоит 9,3 нс)</text>
 <text x="1262.8333333333333" y="358.26270317959245" font-size="24" font-weight="400" fill="#d64545" text-anchor="start">вес уже 0,</text>
 <text x="1262.8333333333333" y="392.26270317959245" font-size="24" font-weight="400" fill="#d64545" text-anchor="start">а вызов ещё дорогой</text>
 </svg>
