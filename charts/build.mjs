@@ -1153,6 +1153,7 @@ charts['16-in-flight-misses'] = () => {
 };
 
 charts['18-node-constant'] = () => {
+  expect('18', lines('node/act1-constant.txt')[0].startsWith('MASK=0,'), 'в замере фича выключена: MASK=0');
   const ms = label => node('act1-constant', label) / 1e6;
   const param = ms('значение из параметра');
   const constant = ms('значение из const');
