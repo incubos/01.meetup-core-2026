@@ -1534,8 +1534,14 @@ function cacheClaims() {
 
   const distanceTitle = 'step of 128 bytes and one read every 64 iterations at +distance';
   const distance = bytes => time(distanceTitle, `+${bytes} B`);
-  const close = [64, 192, 2112].map(distance);
-  expect('probe', close.every(ms => ms < never * 0.85), 'чтение на расстоянии до 2 КБ ускоряет поток', never, ...close);
+  const close = [64, 192, 2112, 4160].map(distance);
+  expect('probe', close.every(ms => ms < never * 0.85), 'чтение на расстоянии до 4 КБ ускоряет поток', never, ...close);
+  const gap = [8256, 16448].map(distance);
+  const gapClaim = 'чтение на расстоянии 8 и 16 КБ поток не ускоряет';
+  expect('probe', gap.every(ms => nearlyEqual(ms, never)), gapClaim, never, ...gap);
+  const partial = [32832, 65600].map(distance);
+  const partialClaim = 'чтение на расстоянии 32 и 64 КБ ускоряет поток частично';
+  expect('probe', partial.every(ms => ms > close[0] * 1.1 && ms < never * 0.95), partialClaim, ...close, ...partial);
   const faraway = [524352, 4194368, 33554496].map(distance);
   const farawayClaim = 'чтение на расстоянии от 512 КБ не ускоряет';
   expect('probe', faraway.every(ms => nearlyEqual(ms, never)), farawayClaim, never, ...faraway);
@@ -1553,6 +1559,14 @@ function cacheClaims() {
   const parityClaim = 'второе чтение в блоке той же чётности замедляет шаг 128 байт';
   expect('probe', sameParity.every(ms => ms > single * 1.3), parityClaim, single, ...sameParity);
 
+  const parityTitle = 'step of 128 bytes and a second read of a block of the same parity in every iteration';
+  const parity = blocks => time(parityTitle, `second read at ${blocks} blocks`);
+  const slowed = ['-32', '-8', '-4', '-2', '-1', '+1', '+2', '+4', '+8'].map(parity);
+  const slowedClaim = 'второе чтение блока той же чётности замедляет шаг 128 байт, хотя блок уже в L1';
+  expect('probe', slowed.every(ms => ms > single * 1.2), slowedClaim, single, ...slowed);
+  const decayClaim = 'чем ближе второе чтение к потоку, тем медленнее цикл';
+  expect('probe', parity('-1') > parity('-32') * 1.05 && parity('+1') > parity('+8') * 1.05, decayClaim, ...slowed);
+
   const shiftTitle = 'step of 128 bytes that starts at a shifted index, with a second read in every iteration';
   for (const shift of [0, 32, 64, 96]) {
     const shifted = offset => time(shiftTitle, `stream shifted by ${shift} B, second read at ${offset} B`);
@@ -1567,6 +1581,21 @@ function cacheClaims() {
   expect('probe', nearlyEqual(other[0], other[1]), 'чтение из другого массива поток не ускоряет', ...other);
 
   const content = (kind, loop) => time('content of the array', `${kind}, ${loop}`);
+  const chainTitle = 'dependent chain with a step of 128 bytes and an extra read in the hops';
+  const chain = name => result(chainTitle, name).ns;
+  const plainChain = chain('plain chain');
+  const plainClaim = 'зависимая цепочка с шагом 128 байт стоит как чтение из L2: от 6 до 12 нс на шаг';
+  expect('probe', plainChain > 6 && plainChain < 12, plainClaim, plainChain);
+  const triggers = ['+64 B every hop', '-64 B every hop', '+64 B every 64 hops', '+192 B every hop']
+    .map(name => chain(`extra read at ${name}`));
+  const fasterClaim = 'чтение соседнего блока делает зависимую цепочку более чем вдвое быстрее';
+  expect('probe', triggers.every(ns => ns < plainChain * 0.5), fasterClaim, plainChain, ...triggers);
+  const l1Claim = 'шаг цепочки с чтением соседнего блока стоит как чтение из L1: меньше 3 нс';
+  expect('probe', triggers.every(ns => ns < 3), l1Claim, ...triggers);
+  const silent = ['+32 B every hop', '+128 B every hop'].map(name => chain(`extra read at ${name}`));
+  const silentClaim = 'чтение в том же блоке или в блоке той же чётности цепочку почти не ускоряет';
+  expect('probe', silent.every(ns => ns > plainChain * 0.8), silentClaim, plainChain, ...silent);
+
   const [step64, step128, neighbour] = ['64 B', '128 B', '128 B and neighbour'].map(loop => content('random', loop));
   const slowClaim = 'на случайных значениях шаг 128 байт медленнее шага 64 байта';
   expect('probe', step128 > step64 * 1.2, slowClaim, step64, step128);

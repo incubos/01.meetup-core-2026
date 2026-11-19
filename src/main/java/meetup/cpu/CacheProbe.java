@@ -7,8 +7,9 @@ import java.util.SplittableRandom;
  *
  * <p>The groups are the latency of a read by the size of the array, the line of the first level cache,
  * how long the fast mode lives after the last extra read, how far from the stream the extra read can be,
- * which second read in every iteration speeds the stream up, whether the alignment of the stream matters,
- * an extra read from another array and the content of the array.
+ * which second read in every iteration speeds the stream up, how a second read of a block of the same parity behind
+ * or ahead of the stream slows it down, whether the alignment of the stream matters, an extra read from another array,
+ * the content of the array and a chain of dependent reads with an extra read.
  *
  * <p>The time is the best of several passes. The cost of a block is the time of a pass divided by the number of
  * 128-byte blocks of the array. The cost of a read is the time of a pass divided by the number of reads.
@@ -78,6 +79,9 @@ public final class CacheProbe {
         secondRead(
                 small,
                 large);
+        sameParity(
+                small,
+                large);
         shiftedStream(
                 small,
                 large);
@@ -87,6 +91,7 @@ public final class CacheProbe {
         content(
                 small,
                 large);
+        dependentChain();
     }
 
     // ---- The groups ----
@@ -176,7 +181,7 @@ public final class CacheProbe {
             long[] small,
             long[] large) {
         System.out.println("step of 128 bytes and one read every 64 iterations at +distance");
-        for (long bytes : new long[] {64, 192, 2112, 8256, 65600, 524352, 4194368, 33554496}) {
+        for (long bytes : new long[] {64, 192, 2112, 4160, 8256, 16448, 32832, 65600, 524352, 4194368, 33554496}) {
             int delta = (int) (bytes / 8);
             report(
                     "+" + bytes + " B",
@@ -207,6 +212,24 @@ public final class CacheProbe {
                     a -> pair(
                             a,
                             bytes / 8),
+                    small,
+                    large);
+        }
+    }
+
+    private static void sameParity(
+            long[] small,
+            long[] large) {
+        System.out.println("step of 128 bytes and a second read of a block of the same parity in every iteration");
+        for (int blocks : new int[] {-32, -8, -4, -2, -1, 1, 2, 4, 8}) {
+            report(
+                    "second read at " + (blocks > 0 ? "+" : "") + blocks + " blocks",
+                    // The loop
+                    a -> shifted(
+                            a,
+                            // The start leaves room for the reads behind the stream
+                            32 * BLOCK_LONGS,
+                            blocks * BLOCK_LONGS),
                     small,
                     large);
         }
@@ -295,6 +318,45 @@ public final class CacheProbe {
         }
     }
 
+    private static void dependentChain() {
+        System.out.println("dependent chain with a step of 128 bytes and an extra read in the hops");
+        long[] small = chain(SMALL_LONGS);
+        long[] large = chain(LARGE_LONGS);
+        report(
+                // The name in the report
+                "plain chain",
+                // The loop
+                a -> follow(
+                        a,
+                        NEVER,
+                        NEIGHBOUR),
+                small,
+                large);
+        // Each row is the offset of the extra read in bytes and the period of it in hops
+        for (int[] variant : new int[][] {{64, 1}, {-64, 1}, {64, 64}, {32, 1}, {128, 1}, {192, 1}}) {
+            int bytes = variant[0];
+            int period = variant[1];
+            report(
+                    chainName(
+                            bytes,
+                            period),
+                    // The loop
+                    a -> follow(
+                            a,
+                            period,
+                            bytes / 8),
+                    small,
+                    large);
+        }
+    }
+
+    private static String chainName(
+            int bytes,
+            int period) {
+        String offset = (bytes > 0 ? "+" : "") + bytes;
+        return "extra read at " + offset + " B every " + (period == 1 ? "hop" : period + " hops");
+    }
+
     /**
      * A value of the kind that the group of the content measures. Address-like values look like addresses of
      * user space: they are 8-byte aligned and lie in a range of 1 GB that starts at 0x600000000.
@@ -361,7 +423,11 @@ public final class CacheProbe {
             int start,
             int delta) {
         long s = 0;
-        for (int i = start; i < a.length - 4 * BLOCK_LONGS; i += BLOCK_LONGS) {
+        int limit = a.length - BLOCK_LONGS - Math.max(
+                // A read behind the index needs no room at the end
+                0,
+                delta);
+        for (int i = start; i < limit; i += BLOCK_LONGS) {
             s += a[i] + a[i + delta];
         }
         return s;
@@ -405,6 +471,28 @@ public final class CacheProbe {
     }
 
     /**
+     * Follows a chain that steps by 128 bytes and, every {@code period} hops, reads one more long {@code delta} longs
+     * from the element that the hop reached. The extra read does not take part in the address of the next hop.
+     */
+    private static long follow(
+            long[] chain,
+            int period,
+            int delta) {
+        int i = 0;
+        long hops = 0;
+        long s = 0;
+        int mask = period - 1;
+        while (i < chain.length - 4 * BLOCK_LONGS) {
+            i = (int) chain[i];
+            if ((hops & mask) == 0) {
+                s += chain[i + delta];
+            }
+            hops++;
+        }
+        return hops + (s & 1);
+    }
+
+    /**
      * Follows a chain in which every element holds the index of the next one, so a read waits for the previous one.
      * The chain is a cycle that starts at index zero. The loop goes around it {@code cycles} times.
      */
@@ -433,6 +521,18 @@ public final class CacheProbe {
             a[i] = random.nextLong();
         }
         return a;
+    }
+
+    /**
+     * A chain that steps by one 128-byte block: the element at the start of every block holds the index of the next
+     * block.
+     */
+    private static long[] chain(int longs) {
+        long[] chain = new long[longs];
+        for (int i = 0; i + BLOCK_LONGS <= longs; i += BLOCK_LONGS) {
+            chain[i] = (long) i + BLOCK_LONGS;
+        }
+        return chain;
     }
 
     /**
