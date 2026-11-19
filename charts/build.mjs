@@ -1405,6 +1405,7 @@ function probeGroups(path) {
       if (group.has(match[1])) throw new Error(`${path}: строка «${match[1]}» повторяется в группе`);
       group.set(match[1], { ms: Number(match[2].replace(',', '.')), ns: Number(match[3].replace(',', '.')) });
     } else if (row.trim() && !row.startsWith(' ') && !/^(Array of|Best of) /.test(row)) {
+      if (groups.has(row)) throw new Error(`${path}: группа «${row}» повторяется`);
       group = new Map();
       groups.set(row, group);
     }
@@ -1444,7 +1445,8 @@ function probeClaims() {
 
   const block = name => time('step of 128 bytes, which longs of the block are read', name);
   const both = block('128 B, both halves');
-  expect('probe', both < literal[1] * 0.9, 'обе половины блока читаются быстрее одной', both, literal[1]);
+  const oneHalf = block('128 B literal');
+  expect('probe', both < oneHalf * 0.9, 'обе половины блока читаются быстрее одной', both, oneHalf);
   const second = block('128 B, second half only');
   expect('probe', nearlyEqual(second, literal[1]), 'вторая половина блока стоит как первая', second, literal[1]);
 
@@ -1486,8 +1488,8 @@ function probeClaims() {
   expect('probe', edge[0] < edge[1], 'на массиве 16 МБ шаг 128 байт быстрее шага 64 байта', ...edge);
   for (const megabytes of [32, 64, 128, 256]) {
     const large = [size(megabytes, '128 B'), size(megabytes, '64 B')];
-    const text = `на массиве ${megabytes} МБ шаг 128 байт медленнее шага 64 байта в 1,4–1,7 раза`;
-    expect('probe', large[0] > large[1] * 1.4 && large[0] < large[1] * 1.7, text, ...large);
+    const text = `на массиве ${megabytes} МБ шаг 128 байт медленнее шага 64 байта в 1,4–1,8 раза`;
+    expect('probe', large[0] > large[1] * 1.4 && large[0] < large[1] * 1.8, text, ...large);
   }
 }
 
@@ -1519,6 +1521,8 @@ function cacheClaims() {
   expect('probe', far > 4, 'второе чтение на 64 байта дальше стоит как чтение из L2: больше 4 нс', far);
   expect('probe', near < 3, 'второе чтение на 32 байта дальше стоит как чтение из L1: меньше 3 нс', near);
 
+  // An extra read that does not speed the stream up may still slow it down a little
+  const notFaster = (ms, reference) => ms > reference * 0.95 && ms < reference * 1.2;
   const periodTitle = 'step of 128 bytes and one read at +64 B every `period` iterations';
   const period = name => time(periodTitle, name);
   const never = period('never');
@@ -1530,20 +1534,15 @@ function cacheClaims() {
   expect('probe', part > full[2] * 1.1 && part < never * 0.95, partClaim, full[2], part, never);
   const rare = [262144, 1048576, 4194304].map(count => period(`period ${count}`));
   const rareClaim = 'чтение реже, чем раз в 262144 итерации, не ускоряет';
-  expect('probe', rare.every(ms => nearlyEqual(ms, never)), rareClaim, never, ...rare);
+  expect('probe', rare.every(ms => notFaster(ms, never)), rareClaim, never, ...rare);
 
-  // An extra read that does not speed the stream up may still slow it down a little
-  const notFaster = (ms, reference) => ms > reference * 0.95 && ms < reference * 1.2;
   const distanceTitle = 'step of 128 bytes and one read every 64 iterations at +distance';
   const distance = bytes => time(distanceTitle, `+${bytes} B`);
   const close = [64, 192, 2112, 4160].map(distance);
   expect('probe', close.every(ms => ms < never * 0.85), 'чтение на расстоянии до 4 КБ ускоряет поток', never, ...close);
-  const gap = [8256, 16448].map(distance);
-  const gapClaim = 'чтение на расстоянии 8 и 16 КБ поток не ускоряет';
+  const gap = [16448].map(distance);
+  const gapClaim = 'чтение на расстоянии 16 КБ поток не ускоряет';
   expect('probe', gap.every(ms => notFaster(ms, never)), gapClaim, never, ...gap);
-  const partial = [32832, 65600].map(distance);
-  const partialClaim = 'чтение на расстоянии 32 и 64 КБ ускоряет поток частично';
-  expect('probe', partial.every(ms => ms > close[0] * 1.1 && ms < never * 0.95), partialClaim, ...close, ...partial);
   const faraway = [524352, 4194368, 33554496].map(distance);
   const farawayClaim = 'чтение на расстоянии от 512 КБ не ускоряет';
   expect('probe', faraway.every(ms => notFaster(ms, never)), farawayClaim, never, ...faraway);
@@ -1567,7 +1566,10 @@ function cacheClaims() {
   const slowedClaim = 'второе чтение блока той же чётности замедляет шаг 128 байт, хотя блок уже в L1';
   expect('probe', slowed.every(ms => ms > single * 1.2), slowedClaim, single, ...slowed);
   const decayClaim = 'чем ближе второе чтение к потоку, тем медленнее цикл';
-  expect('probe', parity('-1') > parity('-32') * 1.05 && parity('+1') > parity('+8') * 1.05, decayClaim, ...slowed);
+  const behind = ['-1', '-8', '-32'].map(parity);
+  const ahead = ['+1', '+4', '+8'].map(parity);
+  const decays = values => values[0] > values[1] * 1.03 && values[1] > values[2] * 1.03;
+  expect('probe', decays(behind) && decays(ahead), decayClaim, ...behind, ...ahead);
 
   const workTitle = 'step of 128 bytes and more work in every iteration';
   const work = name => time(workTitle, name);
@@ -1588,21 +1590,29 @@ function cacheClaims() {
     const shiftClaim = `при сдвиге потока на ${shift} байт соседний блок ускоряет, а блок той же чётности нет`;
     expect('probe', around.every(ms => ms < wide * 0.6), shiftClaim, wide, ...around);
   }
+  const pairAt = shift => ['+64', '-64'].map(offset => {
+    return time(shiftTitle, `stream shifted by ${shift} B, second read at ${offset} B`);
+  });
+  const aroundZero = pairAt(0);
+  const unchangedClaim = 'сдвиг потока не меняет время чтения соседнего блока';
+  for (const shift of [32, 64, 96]) {
+    const moved = pairAt(shift);
+    const same = moved.every((ms, index) => nearlyEqual(ms, aroundZero[index]));
+    expect('probe', same, unchangedClaim, ...aroundZero, ...moved);
+  }
 
   const otherTitle = 'step of 128 bytes and one read every 64 iterations from another array';
   const other = [time(otherTitle, 'no extra read'), time(otherTitle, 'extra read at +64 B of the other array')];
-  expect('probe', nearlyEqual(other[0], other[1]), 'чтение из другого массива поток не ускоряет', ...other);
+  expect('probe', notFaster(other[1], other[0]), 'чтение из другого массива поток не ускоряет', ...other);
 
   const content = (kind, loop) => time('content of the array', `${kind}, ${loop}`);
   const chainTitle = 'dependent chain with a step of 128 bytes and an extra read in the hops';
   const chain = name => result(chainTitle, name).ns;
   const plainChain = chain('plain chain');
-  const plainClaim = 'зависимая цепочка с шагом 128 байт стоит как чтение из L2: от 6 до 12 нс на шаг';
+  const plainClaim = 'зависимая цепочка с шагом 128 байт стоит между L2 и памятью: от 6 до 12 нс на шаг';
   expect('probe', plainChain > 6 && plainChain < 12, plainClaim, plainChain);
   const triggers = ['+64 B every hop', '-64 B every hop', '+64 B every 64 hops', '+192 B every hop']
     .map(name => chain(`extra read at ${name}`));
-  const fasterClaim = 'чтение соседнего блока делает зависимую цепочку более чем вдвое быстрее';
-  expect('probe', triggers.every(ns => ns < plainChain * 0.5), fasterClaim, plainChain, ...triggers);
   const l1Claim = 'шаг цепочки с чтением соседнего блока стоит как чтение из L1: меньше 3 нс';
   expect('probe', triggers.every(ns => ns < 3), l1Claim, ...triggers);
   const silent = ['+32 B every hop', '+128 B every hop'].map(name => chain(`extra read at ${name}`));

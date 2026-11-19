@@ -23,7 +23,8 @@ public final class CacheProbe {
 
     /**
      * How many times a loop runs on a small array before its measured passes. A measured pass is a regular call of
-     * a method that already ran this many times.
+     * a method that already ran this many times. A distance that does not fit the small array leaves the loop with no
+     * iterations there, so such a row runs on the code that the earlier rows of the method compiled.
      */
     private static final int WARMUP_CALLS = 30_000;
 
@@ -40,7 +41,7 @@ public final class CacheProbe {
     private static final int NEIGHBOUR = 8;
 
     /**
-     * A period so long that the extra read happens only in the first block of a pass.
+     * A period so long that no pass reaches it: the extra read never happens.
      */
     private static final int NEVER = 1 << 30;
 
@@ -206,6 +207,7 @@ public final class CacheProbe {
         report(
                 // The name in the report
                 "single read",
+                // The loop
                 CacheProbe::single,
                 small,
                 large);
@@ -250,6 +252,7 @@ public final class CacheProbe {
         report(
                 // The name in the report
                 "single read",
+                // The loop
                 CacheProbe::single,
                 small,
                 large);
@@ -274,6 +277,7 @@ public final class CacheProbe {
         report(
                 // The name in the report
                 "plus arithmetic",
+                // The loop
                 CacheProbe::arithmetic,
                 small,
                 large);
@@ -498,7 +502,7 @@ public final class CacheProbe {
 
     /**
      * Reads one long per 128-byte block from the index {@code start} and, in every iteration, one more long
-     * {@code delta} longs further. The offset may be negative if the start leaves room for it.
+     * {@code delta} longs further. The distance may be negative if the start leaves room for it.
      */
     private static long shifted(
             long[] a,
@@ -526,7 +530,7 @@ public final class CacheProbe {
         long s = 0;
         int mask = period - 1;
         int limit = a.length - delta - BLOCK_LONGS;
-        for (int i = BLOCK_LONGS, k = 0; i < limit; i += BLOCK_LONGS, k++) {
+        for (int i = BLOCK_LONGS, k = 1; i < limit; i += BLOCK_LONGS, k++) {
             s += a[i];
             if ((k & mask) == 0) {
                 s += a[i + delta];
@@ -543,7 +547,7 @@ public final class CacheProbe {
             long[] other) {
         long s = 0;
         int limit = a.length - BLOCK_LONGS - NEIGHBOUR;
-        for (int i = BLOCK_LONGS, k = 0; i < limit; i += BLOCK_LONGS, k++) {
+        for (int i = BLOCK_LONGS, k = 1; i < limit; i += BLOCK_LONGS, k++) {
             s += a[i];
             if ((k & (EVERY_64 - 1)) == 0) {
                 s += other[i + NEIGHBOUR];
@@ -561,7 +565,7 @@ public final class CacheProbe {
             int period,
             int delta) {
         int i = 0;
-        long hops = 0;
+        long hops = 1;
         long s = 0;
         int mask = period - 1;
         while (i < chain.length - 4 * BLOCK_LONGS) {
@@ -643,7 +647,7 @@ public final class CacheProbe {
 
     /**
      * A chain in which every block holds two reads. The first read leads {@code offset} longs further in the same
-     * block, the second one leads to the next block.
+     * block. The second read leads to the next block.
      */
     private static long[] twoReads(
             int[] next,
