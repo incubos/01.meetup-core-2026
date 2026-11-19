@@ -50,7 +50,8 @@ TRACE := build/trace
 .DEFAULT_GOAL := help
 .PHONY: help slides pdf build bench measure check-full check-quiet measure-jmh measure-node measure-live measure-extra \
 	results/machine.txt charts q1 trust flags demo demo-jit q2 q3 q4 gc gc-default q5 q6 probe steady native native-baked \
-	demo-trace probe-cache node-constant node-shapes node-shapes-real node-branch node-locality node-stride clean
+	demo-trace probe-cache probe-misses node-constant node-shapes node-shapes-real node-branch node-locality \
+	node-stride clean
 
 help: ## Показать этот список
 	@awk -F ':.*## ' '/^[a-z0-9-]+:.*## / { printf "  make %-18s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
@@ -161,6 +162,12 @@ measure-extra: $(JAR) results/machine.txt ## Замеры для слайдов 
 		-jvmArgsAppend "-Xms1g -Xmx1g -XX:-UseSuperWord" -rf json -rff results/extra/BranchNoSuperWord.json; \
 	$(PROBE) | tee results/extra/stride-probe.txt; \
 	$(PROBE_CACHE) | tee results/extra/cache-probe.txt; \
+	if command -v jq > /dev/null && xcrun --find xctrace > /dev/null 2>&1; then \
+		JAVA="$(JAVA)" tools/l1d-misses.sh $(JAR) | tee results/extra/l1d-misses.txt; \
+	else \
+		rm -f results/extra/l1d-misses.txt; \
+		echo "xctrace или jq не найден: прежние промахи L1D удалены, проверки по ним пропущены"; \
+	fi; \
 	for variant in no-osr:-XX:-UseOnStackReplacement single-compiler:-XX:-TieredCompilation \
 			notify10:-XX:Tier3BackedgeNotifyFreqLog=10; do \
 		name=$${variant%%:*}; flag=$${variant#*:}; \
@@ -243,6 +250,9 @@ probe: $(JAR) ## Акт 3: почему шаг 16 медленнее шага 8,
 
 probe-cache: $(JAR) ## Акт 3: задержки кэшей, линия L1 и что включает быстрый режим шага 128 байт
 	@$(PROBE_CACHE)
+
+probe-misses: $(JAR) ## Акт 3: промахи L1D в быстром и медленном режиме шага 128 байт, нужны Xcode и jq, около 3 минут
+	@JAVA="$(JAVA)" tools/l1d-misses.sh $(JAR)
 
 steady: $(JAR) ## Акт 1 без JMH на HotSpot: вес в static final и вес в параметре
 	"$(JAVA)" -Dfeature.weight=0 -cp $(JAR) meetup.jit.ToggleSteadyMain

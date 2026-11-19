@@ -1631,11 +1631,41 @@ function cacheClaims() {
   }
 }
 
+// Claims that rest on the counts of the loads that missed the first level data cache. The file is optional: it needs
+// Xcode, so a machine without it has no such file and the claims are skipped.
+function missClaims() {
+  if (!existsSync('results/extra/l1d-misses.txt')) return;
+  const rows = new Map();
+  for (const row of lines('extra/l1d-misses.txt').filter(line => line.trim())) {
+    const match = row.match(/^ {2}(\S+)\s+(\d+) iterations\s+(\d+) cycles\s+(\d+) load misses$/);
+    if (!match) throw new Error(`l1d-misses: непонятная строка «${row}»`);
+    if (rows.has(match[1])) throw new Error(`l1d-misses: вариант «${match[1]}» повторяется`);
+    const [iterations, cycles, misses] = [match[2], match[3], match[4]].map(Number);
+    rows.set(match[1], { cycles: cycles / iterations, misses: misses / iterations });
+  }
+  const row = name => {
+    if (!rows.has(name)) throw new Error(`l1d-misses: нет варианта «${name}»`);
+    return rows.get(name);
+  };
+  const single = row('single');
+  const fast = row('neighbour-every-64');
+  const same = row('same-block');
+  const slowClaim = 'в медленном режиме потока почти каждое чтение считается промахом L1D';
+  expect('probe', single.misses > 0.9, slowClaim, single.misses);
+  const fastClaim = 'в быстром режиме потока чтения по-прежнему считаются промахами L1D, а циклов на итерацию меньше';
+  const sameMisses = fast.misses > single.misses * 0.9 && fast.misses < single.misses * 1.1;
+  const fewerCycles = fast.cycles < single.cycles * 0.8;
+  expect('probe', sameMisses && fewerCycles, fastClaim, single.misses, fast.misses, single.cycles, fast.cycles);
+  const sameClaim = 'второе чтение в том же блоке тоже считается промахом L1D';
+  expect('probe', same.misses > single.misses * 1.5, sameClaim, single.misses, same.misses);
+}
+
 // Claims of the slides that rest on results/extra: runs that change one setting against the main measurement.
 // A failing claim throws.
 function extraClaims() {
   probeClaims();
   cacheClaims();
+  missClaims();
   const gc = order => jmhIn('extra/GcDefault.json', 'LocalityBench', 'sum', { size: 10000000, order });
   const [inOrder, sorted, collected] = [gc('ALLOCATION'), gc('SORTED'), gc('SORTED_THEN_YOUNG_GC')];
   expect('slides', sorted > inOrder * 2, 'с G1 сортировка тоже замедляет обход списка', sorted, inOrder);
