@@ -1532,19 +1532,21 @@ function cacheClaims() {
   const rareClaim = 'чтение реже, чем раз в 262144 итерации, не ускоряет';
   expect('probe', rare.every(ms => nearlyEqual(ms, never)), rareClaim, never, ...rare);
 
+  // An extra read that does not speed the stream up may still slow it down a little
+  const notFaster = (ms, reference) => ms > reference * 0.95 && ms < reference * 1.2;
   const distanceTitle = 'step of 128 bytes and one read every 64 iterations at +distance';
   const distance = bytes => time(distanceTitle, `+${bytes} B`);
   const close = [64, 192, 2112, 4160].map(distance);
   expect('probe', close.every(ms => ms < never * 0.85), 'чтение на расстоянии до 4 КБ ускоряет поток', never, ...close);
   const gap = [8256, 16448].map(distance);
   const gapClaim = 'чтение на расстоянии 8 и 16 КБ поток не ускоряет';
-  expect('probe', gap.every(ms => nearlyEqual(ms, never)), gapClaim, never, ...gap);
+  expect('probe', gap.every(ms => notFaster(ms, never)), gapClaim, never, ...gap);
   const partial = [32832, 65600].map(distance);
   const partialClaim = 'чтение на расстоянии 32 и 64 КБ ускоряет поток частично';
   expect('probe', partial.every(ms => ms > close[0] * 1.1 && ms < never * 0.95), partialClaim, ...close, ...partial);
   const faraway = [524352, 4194368, 33554496].map(distance);
   const farawayClaim = 'чтение на расстоянии от 512 КБ не ускоряет';
-  expect('probe', faraway.every(ms => nearlyEqual(ms, never)), farawayClaim, never, ...faraway);
+  expect('probe', faraway.every(ms => notFaster(ms, never)), farawayClaim, never, ...faraway);
 
   const secondTitle = 'step of 128 bytes and a second read in every iteration at +offset';
   const secondAt = bytes => time(secondTitle, `second read at +${bytes} B`);
@@ -1566,6 +1568,17 @@ function cacheClaims() {
   expect('probe', slowed.every(ms => ms > single * 1.2), slowedClaim, single, ...slowed);
   const decayClaim = 'чем ближе второе чтение к потоку, тем медленнее цикл';
   expect('probe', parity('-1') > parity('-32') * 1.05 && parity('+1') > parity('+8') * 1.05, decayClaim, ...slowed);
+
+  const workTitle = 'step of 128 bytes and more work in every iteration';
+  const work = name => time(workTitle, name);
+  const [workSingle, withRead, withTwo, withMath] = ['single read', 'plus a read of an unrelated small array',
+    'plus two reads of the unrelated array', 'plus arithmetic'].map(work);
+  const readClaim = 'чтение постороннего массива замедляет шаг 128 байт';
+  expect('probe', withRead > workSingle * 1.15, readClaim, workSingle, withRead);
+  const twoClaim = 'два чтения постороннего массива замедляют цикл сильнее одного';
+  expect('probe', withTwo > withRead * 1.2, twoClaim, withRead, withTwo);
+  const mathClaim = 'арифметика замедляет шаг 128 байт';
+  expect('probe', withMath > workSingle * 1.3, mathClaim, workSingle, withMath);
 
   const shiftTitle = 'step of 128 bytes that starts at a shifted index, with a second read in every iteration';
   for (const shift of [0, 32, 64, 96]) {

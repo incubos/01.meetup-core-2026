@@ -8,8 +8,9 @@ import java.util.SplittableRandom;
  * <p>The groups are the latency of a read by the size of the array, the line of the first level cache,
  * how long the fast mode lives after the last extra read, how far from the stream the extra read can be,
  * which second read in every iteration speeds the stream up, how a second read of a block of the same parity behind
- * or ahead of the stream slows it down, whether the alignment of the stream matters, an extra read from another array,
- * the content of the array and a chain of dependent reads with an extra read.
+ * or ahead of the stream slows it down, how much any other extra work in an iteration costs, whether the alignment of
+ * the stream matters, an extra read from another array, the content of the array and a chain of dependent reads with
+ * an extra read.
  *
  * <p>The time is the best of several passes. The cost of a block is the time of a pass divided by the number of
  * 128-byte blocks of the array. The cost of a read is the time of a pass divided by the number of reads.
@@ -80,6 +81,9 @@ public final class CacheProbe {
                 small,
                 large);
         sameParity(
+                small,
+                large);
+        extraWork(
                 small,
                 large);
         shiftedStream(
@@ -233,6 +237,46 @@ public final class CacheProbe {
                     small,
                     large);
         }
+    }
+
+    private static void extraWork(
+            long[] small,
+            long[] large) {
+        System.out.println("step of 128 bytes and more work in every iteration");
+        long[] other = new long[1024];
+        for (int i = 0; i < other.length; i++) {
+            other[i] = i;
+        }
+        report(
+                // The name in the report
+                "single read",
+                CacheProbe::single,
+                small,
+                large);
+        report(
+                // The name in the report
+                "plus a read of an unrelated small array",
+                // The loop
+                a -> unrelated(
+                        a,
+                        other),
+                small,
+                large);
+        report(
+                // The name in the report
+                "plus two reads of the unrelated array",
+                // The loop
+                a -> unrelatedTwice(
+                        a,
+                        other),
+                small,
+                large);
+        report(
+                // The name in the report
+                "plus arithmetic",
+                CacheProbe::arithmetic,
+                small,
+                large);
     }
 
     private static void shiftedStream(
@@ -397,6 +441,44 @@ public final class CacheProbe {
         long s = 0;
         for (int i = 0; i < a.length - 2 * BLOCK_LONGS; i += BLOCK_LONGS) {
             s += a[i];
+        }
+        return s;
+    }
+
+    /**
+     * Reads one long per 128-byte block and one long of another small array.
+     */
+    private static long unrelated(
+            long[] a,
+            long[] other) {
+        long s = 0;
+        for (int i = 0, k = 0; i < a.length - 2 * BLOCK_LONGS; i += BLOCK_LONGS, k++) {
+            s += a[i] + other[k & (other.length - 1)];
+        }
+        return s;
+    }
+
+    /**
+     * Reads one long per 128-byte block and two longs of another small array.
+     */
+    private static long unrelatedTwice(
+            long[] a,
+            long[] other) {
+        long s = 0;
+        int half = other.length / 2;
+        for (int i = 0, k = 0; i < a.length - 2 * BLOCK_LONGS; i += BLOCK_LONGS, k++) {
+            s += a[i] + other[k & (other.length - 1)] + other[(k + half) & (other.length - 1)];
+        }
+        return s;
+    }
+
+    /**
+     * Reads one long per 128-byte block and does some arithmetic with the sum and the index.
+     */
+    private static long arithmetic(long[] a) {
+        long s = 0;
+        for (int i = 0; i < a.length - 2 * BLOCK_LONGS; i += BLOCK_LONGS) {
+            s += a[i] + ((s ^ i) * 31);
         }
         return s;
     }

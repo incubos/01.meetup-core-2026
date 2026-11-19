@@ -1,112 +1,117 @@
 Best of 9 passes
 dependent reads over a random cycle of 128-byte blocks, by the size of the array
-  16 KB                                    57.655 ms     1.92 ns per read
-  32 KB                                    57.462 ms     1.92 ns per read
-  64 KB                                    57.212 ms     1.91 ns per read
-  128 KB                                   58.716 ms     1.96 ns per read
-  256 KB                                  132.034 ms     4.40 ns per read
-  512 KB                                  152.801 ms     5.09 ns per read
-  1 MB                                    162.523 ms     5.42 ns per read
-  2 MB                                    168.994 ms     5.63 ns per read
-  4 MB                                    188.449 ms     6.29 ns per read
-  8 MB                                    204.584 ms     6.83 ns per read
-  12 MB                                   210.582 ms     7.02 ns per read
-  16 MB                                   255.416 ms     8.55 ns per read
-  24 MB                                  1248.014 ms    41.76 ns per read
-  32 MB                                  2067.910 ms    69.20 ns per read
-  64 MB                                  2917.590 ms    97.63 ns per read
-  128 MB                                 2957.890 ms   100.75 ns per read
-  512 MB                                 3017.709 ms   102.78 ns per read
+  16 KB                                    57.970 ms     1.93 ns per read
+  32 KB                                    57.134 ms     1.90 ns per read
+  64 KB                                    56.046 ms     1.87 ns per read
+  128 KB                                   57.750 ms     1.93 ns per read
+  256 KB                                  130.084 ms     4.34 ns per read
+  512 KB                                  152.491 ms     5.08 ns per read
+  1 MB                                    162.522 ms     5.42 ns per read
+  2 MB                                    168.462 ms     5.62 ns per read
+  4 MB                                    188.774 ms     6.30 ns per read
+  8 MB                                    204.543 ms     6.83 ns per read
+  12 MB                                   209.840 ms     7.00 ns per read
+  16 MB                                   258.786 ms     8.66 ns per read
+  24 MB                                  1248.644 ms    41.78 ns per read
+  32 MB                                  2094.655 ms    70.09 ns per read
+  64 MB                                  2912.036 ms    97.44 ns per read
+  128 MB                                 2956.865 ms   100.71 ns per read
+  512 MB                                 3017.028 ms   102.76 ns per read
 random cycle over 4 MB, what follows the first read of a block
-  one read per block                      222.577 ms     7.42 ns per read
-  then a read at +64 B                    214.652 ms     7.17 ns per read
-  then a read at +32 B                    139.176 ms     4.65 ns per read
+  one read per block                      188.827 ms     6.30 ns per read
+  then a read at +64 B                    181.202 ms     6.05 ns per read
+  then a read at +32 B                    122.022 ms     4.07 ns per read
 step of 128 bytes and one read at +64 B every `period` iterations
-  never                                    11.021 ms     2.63 ns per block
-  period 4194304                           10.998 ms     2.62 ns per block
-  period 1048576                           10.972 ms     2.62 ns per block
-  period 262144                            10.805 ms     2.58 ns per block
-  period 65536                              9.936 ms     2.37 ns per block
-  period 16384                              8.583 ms     2.05 ns per block
-  period 4096                               8.122 ms     1.94 ns per block
-  period 64                                 8.169 ms     1.95 ns per block
+  never                                    11.113 ms     2.65 ns per block
+  period 4194304                           11.042 ms     2.63 ns per block
+  period 1048576                           10.992 ms     2.62 ns per block
+  period 262144                            10.751 ms     2.56 ns per block
+  period 65536                              9.948 ms     2.37 ns per block
+  period 16384                              8.577 ms     2.04 ns per block
+  period 4096                               8.103 ms     1.93 ns per block
+  period 64                                 7.918 ms     1.89 ns per block
 step of 128 bytes and one read every 64 iterations at +distance
-  +64 B                                     7.959 ms     1.90 ns per block
-  +192 B                                    7.972 ms     1.90 ns per block
-  +2112 B                                   7.978 ms     1.90 ns per block
-  +4160 B                                   7.986 ms     1.90 ns per block
-  +8256 B                                  11.617 ms     2.77 ns per block
-  +16448 B                                 11.984 ms     2.86 ns per block
-  +32832 B                                  9.628 ms     2.30 ns per block
-  +65600 B                                  9.528 ms     2.27 ns per block
-  +524352 B                                12.099 ms     2.88 ns per block
-  +4194368 B                               11.371 ms     2.71 ns per block
-  +33554496 B                              11.360 ms     2.71 ns per block
+  +64 B                                     7.945 ms     1.89 ns per block
+  +192 B                                    7.959 ms     1.90 ns per block
+  +2112 B                                   7.976 ms     1.90 ns per block
+  +4160 B                                   7.960 ms     1.90 ns per block
+  +8256 B                                  11.169 ms     2.66 ns per block
+  +16448 B                                 12.353 ms     2.95 ns per block
+  +32832 B                                  9.919 ms     2.36 ns per block
+  +65600 B                                  9.442 ms     2.25 ns per block
+  +524352 B                                12.053 ms     2.87 ns per block
+  +4194368 B                               11.514 ms     2.75 ns per block
+  +33554496 B                              11.261 ms     2.68 ns per block
 step of 128 bytes and a second read in every iteration at +offset
-  single read                              10.816 ms     2.58 ns per block
-  second read at +8 B                      15.924 ms     3.80 ns per block
-  second read at +16 B                     15.915 ms     3.79 ns per block
-  second read at +24 B                     15.934 ms     3.80 ns per block
-  second read at +32 B                     15.910 ms     3.79 ns per block
-  second read at +40 B                     15.934 ms     3.80 ns per block
-  second read at +48 B                      8.130 ms     1.94 ns per block
-  second read at +56 B                      8.084 ms     1.93 ns per block
-  second read at +64 B                      8.037 ms     1.92 ns per block
-  second read at +72 B                      8.055 ms     1.92 ns per block
-  second read at +80 B                      8.083 ms     1.93 ns per block
-  second read at +96 B                      7.996 ms     1.91 ns per block
-  second read at +120 B                    15.624 ms     3.73 ns per block
-  second read at +128 B                    15.648 ms     3.73 ns per block
-  second read at +136 B                    15.675 ms     3.74 ns per block
-  second read at +192 B                     7.979 ms     1.90 ns per block
-  second read at +256 B                    15.549 ms     3.71 ns per block
+  single read                              10.801 ms     2.58 ns per block
+  second read at +8 B                      15.919 ms     3.80 ns per block
+  second read at +16 B                     15.911 ms     3.79 ns per block
+  second read at +24 B                     15.951 ms     3.80 ns per block
+  second read at +32 B                     15.922 ms     3.80 ns per block
+  second read at +40 B                     15.928 ms     3.80 ns per block
+  second read at +48 B                      7.975 ms     1.90 ns per block
+  second read at +56 B                      8.055 ms     1.92 ns per block
+  second read at +64 B                      8.149 ms     1.94 ns per block
+  second read at +72 B                      8.100 ms     1.93 ns per block
+  second read at +80 B                      8.068 ms     1.92 ns per block
+  second read at +96 B                      8.046 ms     1.92 ns per block
+  second read at +120 B                    15.783 ms     3.76 ns per block
+  second read at +128 B                    15.632 ms     3.73 ns per block
+  second read at +136 B                    15.620 ms     3.72 ns per block
+  second read at +192 B                     7.959 ms     1.90 ns per block
+  second read at +256 B                    15.481 ms     3.69 ns per block
 step of 128 bytes and a second read of a block of the same parity in every iteration
-  second read at -32 blocks                14.331 ms     3.42 ns per block
-  second read at -8 blocks                 14.933 ms     3.56 ns per block
-  second read at -4 blocks                 15.842 ms     3.78 ns per block
-  second read at -2 blocks                 16.163 ms     3.85 ns per block
-  second read at -1 blocks                 16.176 ms     3.86 ns per block
-  second read at +1 blocks                 16.107 ms     3.84 ns per block
-  second read at +2 blocks                 15.452 ms     3.68 ns per block
-  second read at +4 blocks                 15.077 ms     3.59 ns per block
-  second read at +8 blocks                 14.458 ms     3.45 ns per block
+  second read at -32 blocks                14.178 ms     3.38 ns per block
+  second read at -8 blocks                 14.736 ms     3.51 ns per block
+  second read at -4 blocks                 15.473 ms     3.69 ns per block
+  second read at -2 blocks                 15.954 ms     3.80 ns per block
+  second read at -1 blocks                 15.968 ms     3.81 ns per block
+  second read at +1 blocks                 15.967 ms     3.81 ns per block
+  second read at +2 blocks                 15.338 ms     3.66 ns per block
+  second read at +4 blocks                 14.874 ms     3.55 ns per block
+  second read at +8 blocks                 14.282 ms     3.41 ns per block
+step of 128 bytes and more work in every iteration
+  single read                              10.694 ms     2.55 ns per block
+  plus a read of an unrelated small array   13.570 ms     3.24 ns per block
+  plus two reads of the unrelated array    19.781 ms     4.72 ns per block
+  plus arithmetic                          17.100 ms     4.08 ns per block
 step of 128 bytes that starts at a shifted index, with a second read in every iteration
-  stream shifted by 0 B, second read at +64 B    7.974 ms     1.90 ns per block
-  stream shifted by 0 B, second read at -64 B    7.978 ms     1.90 ns per block
-  stream shifted by 0 B, second read at +128 B   15.883 ms     3.79 ns per block
-  stream shifted by 32 B, second read at +64 B    7.988 ms     1.90 ns per block
-  stream shifted by 32 B, second read at -64 B    7.981 ms     1.90 ns per block
-  stream shifted by 32 B, second read at +128 B   15.871 ms     3.78 ns per block
-  stream shifted by 64 B, second read at +64 B    8.175 ms     1.95 ns per block
-  stream shifted by 64 B, second read at -64 B    8.075 ms     1.93 ns per block
-  stream shifted by 64 B, second read at +128 B   16.034 ms     3.82 ns per block
-  stream shifted by 96 B, second read at +64 B    8.088 ms     1.93 ns per block
-  stream shifted by 96 B, second read at -64 B    8.114 ms     1.93 ns per block
-  stream shifted by 96 B, second read at +128 B   15.948 ms     3.80 ns per block
+  stream shifted by 0 B, second read at +64 B    7.967 ms     1.90 ns per block
+  stream shifted by 0 B, second read at -64 B    8.275 ms     1.97 ns per block
+  stream shifted by 0 B, second read at +128 B   15.798 ms     3.77 ns per block
+  stream shifted by 32 B, second read at +64 B    8.159 ms     1.95 ns per block
+  stream shifted by 32 B, second read at -64 B    8.031 ms     1.91 ns per block
+  stream shifted by 32 B, second read at +128 B   15.795 ms     3.77 ns per block
+  stream shifted by 64 B, second read at +64 B    7.951 ms     1.90 ns per block
+  stream shifted by 64 B, second read at -64 B    7.960 ms     1.90 ns per block
+  stream shifted by 64 B, second read at +128 B   15.724 ms     3.75 ns per block
+  stream shifted by 96 B, second read at +64 B    7.970 ms     1.90 ns per block
+  stream shifted by 96 B, second read at -64 B    7.947 ms     1.89 ns per block
+  stream shifted by 96 B, second read at +128 B   15.790 ms     3.76 ns per block
 step of 128 bytes and one read every 64 iterations from another array
-  no extra read                            10.985 ms     2.62 ns per block
-  extra read at +64 B of the other array   11.584 ms     2.76 ns per block
+  no extra read                            11.038 ms     2.63 ns per block
+  extra read at +64 B of the other array   11.542 ms     2.75 ns per block
 content of the array
-  random, 64 B                              7.966 ms     1.90 ns per block
-  random, 128 B                            10.831 ms     2.58 ns per block
-  random, 128 B and neighbour               7.930 ms     1.89 ns per block
-  zeros, 64 B                               7.964 ms     1.90 ns per block
-  zeros, 128 B                             11.009 ms     2.62 ns per block
-  zeros, 128 B and neighbour                8.091 ms     1.93 ns per block
-  small numbers, 64 B                       8.020 ms     1.91 ns per block
-  small numbers, 128 B                     10.974 ms     2.62 ns per block
-  small numbers, 128 B and neighbour        7.953 ms     1.90 ns per block
-  address-like, 64 B                        7.966 ms     1.90 ns per block
-  address-like, 128 B                      10.826 ms     2.58 ns per block
-  address-like, 128 B and neighbour         7.951 ms     1.90 ns per block
-  random again, 64 B                        7.960 ms     1.90 ns per block
-  random again, 128 B                      10.824 ms     2.58 ns per block
-  random again, 128 B and neighbour         7.922 ms     1.89 ns per block
+  random, 64 B                              8.243 ms     1.97 ns per block
+  random, 128 B                            10.907 ms     2.60 ns per block
+  random, 128 B and neighbour               8.078 ms     1.93 ns per block
+  zeros, 64 B                               8.005 ms     1.91 ns per block
+  zeros, 128 B                             10.803 ms     2.58 ns per block
+  zeros, 128 B and neighbour                7.940 ms     1.89 ns per block
+  small numbers, 64 B                       7.956 ms     1.90 ns per block
+  small numbers, 128 B                     10.805 ms     2.58 ns per block
+  small numbers, 128 B and neighbour        7.939 ms     1.89 ns per block
+  address-like, 64 B                        7.952 ms     1.90 ns per block
+  address-like, 128 B                      10.839 ms     2.58 ns per block
+  address-like, 128 B and neighbour         7.925 ms     1.89 ns per block
+  random again, 64 B                        8.095 ms     1.93 ns per block
+  random again, 128 B                      10.905 ms     2.60 ns per block
+  random again, 128 B and neighbour         8.085 ms     1.93 ns per block
 dependent chain with a step of 128 bytes and an extra read in the hops
-  plain chain                              41.265 ms     9.84 ns per block
-  extra read at +64 B every hop             9.300 ms     2.22 ns per block
-  extra read at -64 B every hop             9.300 ms     2.22 ns per block
-  extra read at +64 B every 64 hops         9.013 ms     2.15 ns per block
-  extra read at +32 B every hop            40.666 ms     9.70 ns per block
-  extra read at +128 B every hop           36.795 ms     8.77 ns per block
-  extra read at +192 B every hop            9.098 ms     2.17 ns per block
+  plain chain                              40.696 ms     9.70 ns per block
+  extra read at +64 B every hop             9.163 ms     2.18 ns per block
+  extra read at -64 B every hop             9.331 ms     2.22 ns per block
+  extra read at +64 B every 64 hops         9.050 ms     2.16 ns per block
+  extra read at +32 B every hop            40.558 ms     9.67 ns per block
+  extra read at +128 B every hop           37.117 ms     8.85 ns per block
+  extra read at +192 B every hop            9.359 ms     2.23 ns per block
