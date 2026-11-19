@@ -201,17 +201,19 @@ demo: $(JAR) ## Акт 1: вес переключается на лету каж
 demo-jit: ## Для второго окна терминала: что JIT делает с scoreDynamic во время демо
 	tail -F jit.log | grep --line-buffered scoreDynamic
 
-demo-trace: $(JAR) ## Акт 1: демо с журналами JIT в build/trace и итог по медленному окну, 12 секунд
+demo-trace: $(JAR) ## Акт 1: демо с журналами JIT в build/trace и итог по медленному окну, 15 секунд
 	@mkdir -p $(TRACE)
 	"$(JAVA)" -XX:+UnlockDiagnosticVMOptions -XX:+LogCompilation -XX:LogFile=$(TRACE)/compilation.log \
 		-XX:+PrintTieredEvents -XX:+DisplayVMOutputToStderr \
 		-Xlog:inlinecache=trace:file=$(TRACE)/inlinecache.log:uptime \
 		-cp $(JAR) meetup.jit.ToggleLiveDemo 100000 12 > $(TRACE)/demo.txt 2> $(TRACE)/tiered.log
-	@grep -E 't= +(9\.5|10\.0) ' $(TRACE)/demo.txt
-	@grep scoreDynamic $(TRACE)/inlinecache.log | grep 'set to interpreter' \
-		|| echo "Вызов scoreDynamic не привязывался к интерпретатору"
+	@grep -E 't= +(9[.,]5|10[.,]0) ' $(TRACE)/demo.txt
+	@test -s $(TRACE)/inlinecache.log
+	@if grep scoreDynamic $(TRACE)/inlinecache.log | grep 'set to interpreter'; then :; \
+		else echo "Вызов scoreDynamic не привязывался к интерпретатору"; fi
+	@test -s $(TRACE)/tiered.log
 	@echo "Событий интерпретатора для scoreDynamic:" \
-		"$$(grep -c 'loop level=0 \[meetup.jit.Scoring.scoreDynamic' $(TRACE)/tiered.log)"
+		"$$(grep -c 'loop level=0 \[meetup.jit.Scoring.scoreDynamic' $(TRACE)/tiered.log || true)"
 
 q2: $(JAR) ## Вопрос 2: long[] на 1 млн, случайный и отсортированный, с cmov и с веткой
 	@$(SHOW) BranchBench -tu ms $(BRIEF)
