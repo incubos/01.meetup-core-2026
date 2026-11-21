@@ -1,0 +1,9 @@
+java.lang.Long object internals:
+OFF  SZ   TYPE DESCRIPTION               VALUE
+  0   8        (object header: mark)     N/A
+  8   4        (object header: class)    N/A
+ 12   4        (alignment/padding gap)   
+ 16   8   long Long.value                N/A
+Instance size: 24 bytes
+Space losses: 4 bytes internal + 0 bytes external = 4 bytes total
+

@@ -8,10 +8,14 @@ repositories {
 
 val jmhVersion = "1.37"
 
+// JOL prints the layout of an object in memory for a slide of act 2
+val jolVersion = "0.17"
+
 dependencies {
     implementation("org.openjdk.jmh:jmh-core:$jmhVersion")
     // The JMH annotation processor generates the benchmark code and the list that org.openjdk.jmh.Main reads
     annotationProcessor("org.openjdk.jmh:jmh-generator-annprocess:$jmhVersion")
+    implementation("org.openjdk.jol:jol-core:$jolVersion")
 }
 
 tasks.withType<JavaCompile>().configureEach {

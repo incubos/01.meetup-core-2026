@@ -37,6 +37,20 @@ PROBE := "$(JAVA)" -Xms2g -Xmx2g -XX:+AlwaysPreTouch -cp $(JAR) meetup.cpu.Strid
 # The probe of the caches needs the same heap: two arrays of 512 MB are alive at the same time
 PROBE_CACHE := "$(JAVA)" -Xms2g -Xmx2g -XX:+AlwaysPreTouch -cp $(JAR) meetup.cpu.CacheProbe
 
+# HotSpot prints the machine code of a method as hex words: the output goes to build/asm and tools/disasm.sh reads it
+ASM := "$(JAVA)" -XX:+UnlockDiagnosticVMOptions -XX:+PrintNMethods -XX:CompileCommand=quiet
+
+SUM := meetup.memory.BranchBench::sumIfLarge
+
+# Runs a class with the machine code of one method printed and disassembles the last C2 version of the method.
+# Arguments: JVM options, the method for PrintAssembly, the class and its arguments, the method as the log names it, the
+# name of the files, and optionally the number of lines to keep after the first ret.
+define listing
+	$(ASM) $(1) "-XX:CompileCommand=PrintAssembly,$(2)" -cp $(JAR) $(3) > build/asm/$(5).txt
+	$(7) tools/disasm.sh '$(4)' $(6) < build/asm/$(5).txt > build/asm/$(5).s
+	mv build/asm/$(5).s results/extra/asm-$(5).s
+endef
+
 # JIT output goes to jit.log so it does not mix with the demo output
 DEMO := "$(JAVA)" -XX:+UnlockDiagnosticVMOptions -XX:-DisplayVMOutput -XX:+LogVMOutput -XX:LogFile=jit.log \
 	-XX:+PrintCompilation -cp $(JAR) meetup.jit.ToggleLiveDemo
@@ -50,7 +64,7 @@ TRACE := build/trace
 .DEFAULT_GOAL := help
 .PHONY: help slides pdf build bench measure check-full check-quiet measure-jmh measure-node measure-live measure-extra \
 	results/machine.txt charts q1 trust flags demo demo-jit q2 q3 q4 gc gc-default q5 q6 probe steady native native-baked \
-	demo-trace probe-cache probe-misses node-constant node-shapes node-shapes-real node-branch node-locality \
+	demo-trace asm howto probe-cache probe-misses node-constant node-shapes node-shapes-real node-branch node-locality \
 	node-stride clean
 
 help: ## Показать этот список
@@ -222,13 +236,13 @@ demo-trace: $(JAR) ## Акт 1: демо с журналами JIT в build/trac
 	@echo "Событий интерпретатора для scoreDynamic:" \
 		"$$(grep -c 'loop level=0 \[meetup.jit.Scoring.scoreDynamic' $(TRACE)/tiered.log || true)"
 
-q2: $(JAR) ## Вопрос 2: long[] на 1 млн, случайный и отсортированный, с cmov и с веткой
+q2: $(JAR) ## Вопрос 2: long[] на 1 млн, случайный и отсортированный, с cmov и с if
 	@$(SHOW) BranchBench -tu ms $(BRIEF)
 
 q3: $(JAR) ## Вопрос 3: обход ArrayList<Long> на 10 млн до сортировки и после
 	@$(SHOW) 'LocalityBench.sum$$' -p size=10000000 -p order=ALLOCATION,SORTED -tu ms $(BRIEF)
 
-q4: $(JAR) ## Вопрос 4: тот же список с условием и настоящей веткой
+q4: $(JAR) ## Вопрос 4: тот же список с условием и запретом cmov
 	@$(SHOW) LocalityBench.sumIfLargeBranchy -p size=10000000 -p order=ALLOCATION,SORTED -tu ms $(BRIEF)
 
 gc: $(JAR) ## Акт 2, поворот: отсортированный список до молодой сборки и после неё
@@ -253,6 +267,35 @@ probe-cache: $(JAR) ## Акт 3: задержки кэшей, линия L1 и �
 
 probe-misses: $(JAR) ## Акт 3: промахи L1D в быстром и медленном режиме шага 128 байт, нужны Xcode и jq, около 3 минут
 	@JAVA="$(JAVA)" tools/l1d-misses.sh $(JAR)
+
+asm: $(JAR) ## Акты 1 и 2: машинный код циклов и ловушка JIT в results/extra/asm-*, нужны Apple Silicon и llvm
+	@mkdir -p build/asm results/extra
+	$(call listing,-Dfeature.weight=0,meetup.jit.Scoring::score*,meetup.jit.AsmScoring,Scoring::scoreStatic,score-static)
+	$(call listing,-Dfeature.weight=0,meetup.jit.Scoring::score*,meetup.jit.AsmScoring,Scoring::score,score)
+	$(call listing,-Xbatch,meetup.jit.AsmGuard::score,meetup.jit.AsmGuard,AsmGuard::score,guard,8,FIRST=1)
+	@set -e -o pipefail; "$(JAVA)" -Xbatch -XX:+PrintCompilation -cp $(JAR) meetup.jit.AsmGuard > build/asm/guard-run.txt; \
+	grep -E 'AsmGuard::score|^warm|^call with' build/asm/guard-run.txt > build/asm/guard-log.txt; \
+	mv build/asm/guard-log.txt results/extra/asm-guard-log.txt
+	$(call listing,,$(SUM),meetup.memory.AsmBranch,BranchBench::sumIfLarge,sum-cmov)
+	$(call listing,,$(SUM),meetup.memory.AsmBranch sumIfLarge sorted,BranchBench::sumIfLarge,sum-cmov-sorted)
+	$(call listing,-XX:ConditionalMoveLimit=0,$(SUM),meetup.memory.AsmBranch,BranchBench::sumIfLarge,sum-if)
+	$(call listing,,$(SUM)Mixed,meetup.memory.AsmBranch sumIfLargeMixed,BranchBench::sumIfLargeMixed,sum-mixed)
+	$(call listing,,meetup.cpu.StrideBench::stride1,meetup.cpu.AsmStride,StrideBench::stride1,stride1)
+
+howto: $(JAR) ## Акты 1–3: примеры вывода флагов диагностики JVM и Node в results/extra/howto-*
+	@mkdir -p build/howto results/extra
+	@set -e -o pipefail; \
+	"$(JAVA)" -Xms64m -Xmx64m -XX:+UseSerialGC -Xlog:gc -cp $(JAR) meetup.memory.GcLogDemo > build/howto/java-gc.txt; \
+	"$(JAVA)" -cp $(JAR) meetup.memory.JolLong > build/howto/jol.txt 2> /dev/null; \
+	node --trace-gc node/howto-gc.js > build/howto/node-gc.txt; \
+	node --trace-opt --trace-deopt node/act1-shapes.js 4 > build/howto/node-trace-opt.txt; \
+	node --allow-natives-syntax node/howto-same-map.js > results/extra/howto-node-same-map.txt; \
+	grep '^\[.*\]\[info\]\[gc\]' build/howto/java-gc.txt | sed -n 1,8p > results/extra/howto-java-gc.txt; \
+	grep -v WARNING build/howto/jol.txt > results/extra/howto-jol.txt; \
+	grep Scavenge build/howto/node-gc.txt | sed -n 1,3p | sed -E 's/, pooled.*//' > results/extra/howto-node-gc.txt; \
+	grep sumX build/howto/node-trace-opt.txt | sed -n 1,3p \
+		| sed -E 's/ \(sfi = 0x[0-9a-f]+\)//; s/ 0x[0-9a-f]+//g' > results/extra/howto-node-trace-opt.txt; \
+	for file in java-gc jol node-gc node-trace-opt node-same-map; do test -s results/extra/howto-$$file.txt; done
 
 steady: $(JAR) ## Акт 1 без JMH на HotSpot: вес в static final и вес в параметре
 	"$(JAVA)" -Dfeature.weight=0 -cp $(JAR) meetup.jit.ToggleSteadyMain
