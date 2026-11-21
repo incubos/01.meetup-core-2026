@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="896" viewBox="0 0 1600 896" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
 <rect x="0" y="0" width="1600" height="896" fill="#fff"/>
-<text x="50" y="68" font-size="40" font-weight="700" fill="#1f2933" text-anchor="start">Тоггл меняется на лету: код перекомпилируется под новое значение</text>
+<text x="50" y="68" font-size="40" font-weight="700" fill="#1f2933" text-anchor="start">Вес меняется на ходу: код компилируется заново под новое значение</text>
 <text x="50" y="114" font-size="25" font-weight="400" fill="#64748b" text-anchor="start">Время одного вызова scoreDynamic на 100 тыс. элементов, окна по 0,5 с. OpenJDK 25, Apple M3</text>
 <rect x="190" y="190" width="335" height="590" rx="0" fill="#eef1f6"/>
 <text x="357.5" y="232" font-size="28" font-weight="700" fill="#1f2933" text-anchor="middle">вес = 3</text>

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="870" viewBox="0 0 1600 870" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
 <rect x="0" y="0" width="1600" height="870" fill="#fff"/>
-<text x="50" y="68" font-size="40" font-weight="700" fill="#1f2933" text-anchor="start">Одна молодая сборка мусора вернула скорость</text>
+<text x="50" y="68" font-size="40" font-weight="700" fill="#1f2933" text-anchor="start">Одна сборка молодого поколения вернула скорость</text>
 <text x="50" y="114" font-size="25" font-weight="400" fill="#64748b" text-anchor="start">ArrayList&lt;Long&gt; на 10 млн, время одного прохода. JMH, OpenJDK 25, Serial GC, Apple M3</text>
 <text x="375" y="170" font-size="36" font-weight="700" fill="#1f2933" text-anchor="middle">До сборки: объекты в eden</text>
 <text x="60" y="212" font-size="24" font-weight="400" fill="#64748b" text-anchor="start">массив ссылок в ArrayList</text>
@@ -53,7 +53,7 @@
 <line x1="655" y1="259" x2="265.1460087356079" y2="441.2567409161033" stroke="#d64545" stroke-width="4" stroke-linecap="round"/>
 <path d="M255 446 L271.0 445.4 L265.7 434.1 z" fill="#d64545"/>
 <text x="60" y="566" font-size="24" font-weight="400" fill="#64748b" text-anchor="start">объекты Long в хипе, адреса растут слева направо</text>
-<text x="375" y="628" font-size="30" font-weight="700" fill="#d64545" text-anchor="middle">Ссылки отсортированы, объекты вразброс</text>
+<text x="375" y="628" font-size="30" font-weight="700" fill="#d64545" text-anchor="middle">Ссылки ведут вразнобой</text>
 <rect x="725" y="345" width="110" height="70" rx="12" fill="#1f2933"/>
 <text x="780" y="395" font-size="38" font-weight="700" fill="#fff" text-anchor="middle">GC</text>
 <line x1="840" y1="380" x2="880.8" y2="380" stroke="#1f2933" stroke-width="5" stroke-linecap="round"/>
@@ -112,5 +112,5 @@
 <text x="1215" y="628" font-size="30" font-weight="700" fill="#1f9458" text-anchor="middle">GC разложил объекты в порядке массива</text>
 <rect x="50" y="700" width="1500" height="130" rx="12" fill="#d6efe1"/>
 <text x="80" y="748" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">Копирующая сборка обходит массив ссылок по порядку и кладёт каждый Long следом за предыдущим.</text>
-<text x="80" y="796" font-size="27" font-weight="700" fill="#1f2933" text-anchor="start">Обход: 56 мс → 4,2 мс.  С условием и веткой: 57 мс → 4,7 мс, это быстрее и порядка добавления (35 мс).</text>
+<text x="80" y="796" font-size="27" font-weight="700" fill="#1f2933" text-anchor="start">Обход: 56 мс → 4,2 мс.  С условием (cmov запрещён): 57 мс → 4,7 мс; в порядке добавления 35 мс.</text>
 </svg>

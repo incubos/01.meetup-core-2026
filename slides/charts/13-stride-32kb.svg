@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="841" viewBox="0 0 1600 841" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
 <rect x="0" y="0" width="1600" height="841" fill="#fff"/>
-<text x="50" y="68" font-size="40" font-weight="700" fill="#1f2933" text-anchor="start">32 КБ, данные в кэше L1: время идёт за работой</text>
+<text x="50" y="68" font-size="40" font-weight="700" fill="#1f2933" text-anchor="start">32 КБ, данные в кэше L1: меньше работы, меньше времени</text>
 <text x="50" y="114" font-size="25" font-weight="400" fill="#64748b" text-anchor="start">Время одного прохода по long[], мкс. JMH, OpenJDK 25, Apple M3</text>
 <line x1="830" y1="262" x2="886" y2="262" stroke="#d64545" stroke-width="6" stroke-linecap="round"/>
 <text x="906" y="270" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">прогноз: время шага 1, делённое на шаг</text>

@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="724" viewBox="0 76 1600 724" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
 <rect x="0" y="76" width="1600" height="724" fill="#fff"/>
 
-<text x="50" y="114" font-size="25" font-weight="400" fill="#64748b" text-anchor="start">Кто знает значение тоггла в момент компиляции</text>
+<text x="50" y="114" font-size="25" font-weight="400" fill="#64748b" text-anchor="start">Кто знает вес в момент компиляции</text>
 <text x="490" y="175" font-size="28" font-weight="700" fill="#1f2933" text-anchor="middle">Сборка</text>
 <text x="890" y="175" font-size="28" font-weight="700" fill="#1f2933" text-anchor="middle">Запуск с -Dfeature.weight=0</text>
 <text x="1290" y="175" font-size="28" font-weight="700" fill="#1f2933" text-anchor="middle">Работа</text>

@@ -35,6 +35,6 @@
 <rect x="820" y="666" width="730" height="64" rx="10" fill="#d6efe1"/>
 <text x="840" y="708" font-size="26" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">return 0;</text>
 <path d="M1185 660 l-10 -12 h20 z" fill="#b8c2cc"/>
-<text x="50" y="810" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">Шаги показывают логику оптимизации. Что цикл исчез, видно по времени вызова:</text>
-<text x="50" y="854" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">оно не зависит от размера массива.</text>
+<text x="50" y="810" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">Шаги показывают логику оптимизации. Что цикл исчез, видно по времени вызова</text>
+<text x="50" y="854" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">(оно не зависит от размера массива) и по машинному коду на следующих слайдах.</text>
 </svg>

@@ -97,25 +97,8 @@ section > p:has(> img:only-child) ~ p {
   text-align: center;
 }
 
-/* A quote is the scoreboard line with the score */
-section blockquote {
-  align-self: flex-end;
-  margin: 12px 0 0;
-  padding: 6px 22px;
-  border: none;
-  border-radius: 999px;
-  background: var(--ink);
-  color: #fff;
-  font-size: 24px;
-  font-weight: 700;
-}
-
-section blockquote > p {
-  margin: 0;
-}
-
 section pre {
-  margin: 14px 0;
+  margin: 30px 0 14px;
   padding: 18px 22px;
   border-radius: 12px;
   background: var(--panel);
@@ -132,6 +115,118 @@ section table {
   width: 100%;
   margin: 12px 0;
   font-size: 26px;
+}
+
+/* Bold text is the main thought of a line */
+section strong {
+  color: var(--accent);
+}
+
+/* The score of the game: <div class="score"><span>Интуиция</span><b>0 : 1</b><span>Железо</span></div> */
+section .score {
+  display: flex;
+  align-items: stretch;
+  align-self: flex-end;
+  margin: 12px 0 0;
+  overflow: hidden;
+  border-radius: 999px;
+  box-shadow: 0 0 0 3px var(--ink);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+section .score span {
+  padding: 8px 22px;
+  background: var(--accent);
+  color: #fff;
+}
+
+section .score span:last-child {
+  background: var(--ink);
+}
+
+section .score b {
+  padding: 4px 18px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 30px;
+}
+
+/* A piece of advice: <div class="tip"> with a blank line after the tag and before the closing tag */
+section .tip {
+  margin: 16px 0;
+  padding: 14px 24px;
+  border: 3px solid #c78a00;
+  border-left-width: 14px;
+  border-radius: 12px;
+  background: #fff8e1;
+}
+
+section .tip > :first-child {
+  margin-top: 0;
+}
+
+section .tip > :last-child {
+  margin-bottom: 0;
+}
+
+section .tip strong {
+  color: #8a5d00;
+}
+
+/* The language of a listing is written in the corner of the block */
+section pre {
+  position: relative;
+}
+
+section pre::after {
+  position: absolute;
+  top: -13px;
+  right: 14px;
+  padding: 2px 12px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+section pre:has(> code.language-java)::after {
+  content: 'Java';
+}
+
+section pre:has(> code.language-js)::after {
+  content: 'JavaScript';
+}
+
+section pre:has(> code.language-armasm)::after {
+  content: 'Ассемблер ARM64';
+}
+
+section pre:has(> code.language-bash)::after {
+  content: 'Команда';
+}
+
+section pre:has(> code.language-text)::after {
+  content: 'Вывод программы';
+}
+
+/* Two columns: <div class="cols"> with two <div> inside */
+section .cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+section .cols pre {
+  margin: 26px 0 8px;
+  padding: 14px 16px;
+}
+
+section .cols > div > p {
+  margin: 0;
 }
 
 /* Slide number */
