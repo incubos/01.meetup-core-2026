@@ -1536,6 +1536,24 @@ function cacheClaims() {
   const rareClaim = 'чтение реже, чем раз в 262144 итерации, не ускоряет';
   expect('probe', rare.every(ms => notFaster(ms, never)), rareClaim, never, ...rare);
 
+  const burstTitle = 'step of 128 bytes and a read at +64 B in the first `burst` iterations of a pass';
+  const burst = name => time(burstTitle, name);
+  const [noBurst, shortBurst] = [burst('no burst'), burst('burst of 1024 iterations')];
+  const burstClaim = 'разовая серия чтений в начале прохода режим не удерживает: проход стоит как без серии';
+  expect('probe', nearlyEqual(shortBurst, noBurst), burstClaim, noBurst, shortBurst);
+  const everyClaim = 'чтение в каждой итерации ускоряет тот же цикл';
+  expect('probe', burst('read in every iteration') < noBurst * 0.85, everyClaim, noBurst,
+    burst('read in every iteration'));
+
+  const foreignTitle = 'step of 128 bytes and, every 1024 iterations, reads of random blocks of the same array';
+  const foreign = name => time(foreignTitle, name);
+  const [slow32, fast32] = [foreign('slow stream, 32 random reads'), foreign('fast stream, 32 random reads')];
+  const [slow0, fast0] = [foreign('slow stream, 0 random reads'), foreign('fast stream, 0 random reads')];
+  const foreignClaim = 'чтения 32 случайных блоков раз в 1024 итерации не отменяют выигрыш быстрого потока';
+  expect('probe', fast0 < slow0 * 0.85 && fast32 < slow32 * 0.8, foreignClaim, slow0, fast0, slow32, fast32);
+  const costClaim = 'быстрый поток с 32 случайными чтениями занимает меньше 115 % времени без них';
+  expect('probe', fast32 < fast0 * 1.15, costClaim, fast0, fast32);
+
   const distanceTitle = 'step of 128 bytes and one read every 64 iterations at +distance';
   const distance = bytes => time(distanceTitle, `+${bytes} B`);
   const close = [64, 192, 2112, 4160].map(distance);

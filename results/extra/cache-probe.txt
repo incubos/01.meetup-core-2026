@@ -30,6 +30,15 @@ step of 128 bytes and one read at +64 B every `period` iterations
   period 16384                              8.367 ms     1.99 ns per block
   period 4096                               8.436 ms     2.01 ns per block
   period 64                                 8.086 ms     1.93 ns per block
+step of 128 bytes and a read at +64 B in the first `burst` iterations of a pass
+  no burst                                 11.258 ms     2.68 ns per block
+  burst of 1024 iterations                 10.892 ms     2.60 ns per block
+  read in every iteration                   8.083 ms     1.93 ns per block
+step of 128 bytes and, every 1024 iterations, reads of random blocks of the same array
+  slow stream, 0 random reads              16.818 ms     4.01 ns per block
+  fast stream, 0 random reads               8.136 ms     1.94 ns per block
+  slow stream, 32 random reads             17.250 ms     4.11 ns per block
+  fast stream, 32 random reads              8.600 ms     2.05 ns per block
 step of 128 bytes and one read every 64 iterations at +distance
   +64 B                                     8.086 ms     1.93 ns per block
   +192 B                                    8.060 ms     1.92 ns per block

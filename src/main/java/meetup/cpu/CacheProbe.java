@@ -6,11 +6,15 @@ import java.util.SplittableRandom;
  * Measures the caches of the processor and what switches on the fast mode of the step of 128 bytes.
  *
  * <p>The groups are the latency of a read by the size of the array, the line of the first level cache,
- * how long the fast mode lives after the last extra read, how far from the stream the extra read can be,
- * which second read in every iteration speeds the stream up, how a second read of a block of the same parity behind
- * or ahead of the stream slows it down, how much any other extra work in an iteration costs, whether the alignment of
- * the stream matters, an extra read from another array, the content of the array and a chain of dependent reads with
- * an extra read.
+ * how long the fast mode lives after the last extra read, whether a burst of extra reads at the start keeps the gain
+ * to the end of a pass, whether the gain stays when reads of other lines of the array are added, how far from the
+ * stream the extra read can be, which second read in every iteration speeds the stream up, how a second read of a
+ * block of the same parity behind or ahead of the stream slows it down, how much any other extra work in an
+ * iteration costs, whether the alignment of the stream matters, an extra read from another array, the content of the
+ * array and a chain of dependent reads with an extra read.
+ *
+ * <p>The groups of the burst and of the reads of other lines compare the times of whole passes.
+ * They show whether the gain in the time of a pass stays, not in which iterations the mode was on.
  *
  * <p>The time is the best of several passes. The cost of a block is the time of a pass divided by the number of
  * 128-byte blocks of the array. The cost of a read is the time of a pass divided by the number of reads.
@@ -48,6 +52,11 @@ public final class CacheProbe {
     private static final int EVERY_64 = 64;
 
     /**
+     * A burst so long that it covers every iteration of a pass.
+     */
+    private static final int WHOLE_PASS = Integer.MAX_VALUE;
+
+    /**
      * The number of longs of the large array: 512 MB.
      */
     private static final int LARGE_LONGS = 64 * 1024 * 1024;
@@ -73,6 +82,12 @@ public final class CacheProbe {
                 // The seed
                 42);
         period(
+                small,
+                large);
+        burst(
+                small,
+                large);
+        foreignReads(
                 small,
                 large);
         distance(
@@ -177,6 +192,90 @@ public final class CacheProbe {
                             a,
                             1 << power,
                             NEIGHBOUR),
+                    small,
+                    large);
+        }
+    }
+
+    private static void burst(
+            long[] small,
+            long[] large) {
+        System.out.println("step of 128 bytes and a read at +64 B in the first `burst` iterations of a pass");
+        warmUpOn(
+                // The loop
+                a -> burst(
+                        a,
+                        // The burst
+                        1024),
+                large);
+        report(
+                // The name in the report
+                "no burst",
+                // The loop
+                a -> burst(
+                        a,
+                        // No extra reads
+                        0),
+                small,
+                large);
+        report(
+                // The name in the report
+                "burst of 1024 iterations",
+                // The loop
+                a -> burst(
+                        a,
+                        // The burst
+                        1024),
+                small,
+                large);
+        report(
+                // The name in the report
+                "read in every iteration",
+                // The loop
+                a -> burst(
+                        a,
+                        WHOLE_PASS),
+                small,
+                large);
+    }
+
+    private static void foreignReads(
+            long[] small,
+            long[] large) {
+        System.out.println("step of 128 bytes and, every 1024 iterations, reads of random blocks of the same array");
+        SplittableRandom random = new SplittableRandom(7);
+        int[] spots = new int[1 << 16];
+        for (int i = 0; i < spots.length; i++) {
+            spots[i] = random.nextInt(large.length - 2 * BLOCK_LONGS) & -BLOCK_LONGS;
+        }
+        warmUpOn(
+                // The loop
+                a -> foreign(
+                        a,
+                        EVERY_64,
+                        // The number of random reads
+                        32,
+                        spots),
+                large);
+        for (int count : new int[] {0, 32}) {
+            report(
+                    "slow stream, " + count + " random reads",
+                    // The loop
+                    a -> foreign(
+                            a,
+                            NEVER,
+                            count,
+                            spots),
+                    small,
+                    large);
+            report(
+                    "fast stream, " + count + " random reads",
+                    // The loop
+                    a -> foreign(
+                            a,
+                            EVERY_64,
+                            count,
+                            spots),
                     small,
                     large);
         }
@@ -540,6 +639,51 @@ public final class CacheProbe {
     }
 
     /**
+     * Reads one long per 128-byte block and, in the first {@code burst} blocks, one more long 64 bytes further.
+     */
+    private static long burst(
+            long[] a,
+            int burst) {
+        long s = 0;
+        int limit = a.length - NEIGHBOUR - BLOCK_LONGS;
+        for (int i = BLOCK_LONGS, k = 0; i < limit; i += BLOCK_LONGS, k++) {
+            s += a[i];
+            if (k < burst) {
+                s += a[i + NEIGHBOUR];
+            }
+        }
+        return s;
+    }
+
+    /**
+     * Reads one long per 128-byte block and, every {@code period} blocks, the long 64 bytes further, as {@link #extra}
+     * does. Besides that, every 1024 blocks it reads {@code count} longs at the indexes from {@code spots}, which
+     * continue from where the previous read stopped. The period is a power of two.
+     */
+    private static long foreign(
+            long[] a,
+            int period,
+            int count,
+            int[] spots) {
+        long s = 0;
+        int mask = period - 1;
+        int next = 0;
+        int limit = a.length - NEIGHBOUR - BLOCK_LONGS;
+        for (int i = BLOCK_LONGS, k = 1; i < limit; i += BLOCK_LONGS, k++) {
+            s += a[i];
+            if ((k & mask) == 0) {
+                s += a[i + NEIGHBOUR];
+            }
+            if ((k & 1023) == 0) {
+                for (int f = 0; f < count; f++) {
+                    s += a[spots[next++ & (spots.length - 1)]];
+                }
+            }
+        }
+        return s;
+    }
+
+    /**
      * Reads one long per 128-byte block and, every 64 blocks, the long that is 64 bytes further in another array.
      */
     private static long fromOther(
@@ -688,6 +832,18 @@ public final class CacheProbe {
                 name,
                 best,
                 best * 1e6 / ((double) reads * cycles));
+    }
+
+    /**
+     * Runs a loop twice on the large array outside of the timer.
+     * A pass over the small array has 510 iterations.
+     * It ends before the end of a burst of 1024 iterations and before the first reads of other lines.
+     * Only a pass over the large array runs them.
+     */
+    private static void warmUpOn(
+            Pass pass,
+            long[] large) {
+        sink = pass.run(large) + pass.run(large);
     }
 
     private static void report(
