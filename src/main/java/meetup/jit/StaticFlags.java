@@ -18,8 +18,8 @@ public final class StaticFlags {
 
     public static final long WEIGHT = Long.getLong(
             PROPERTY,
-            // The weight when the property is not set
-            1L);
+            // The weight when the property is not set: the feature is off
+            0L);
 
     private StaticFlags() {
     }

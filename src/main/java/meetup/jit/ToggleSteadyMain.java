@@ -27,8 +27,8 @@ public final class ToggleSteadyMain {
         // The same weight passed as a parameter, like a bean field
         long beanWeight = Long.getLong(
                 StaticFlags.PROPERTY,
-                // The weight when the property is not set
-                1L);
+                // The weight when the property is not set: the feature is off
+                0L);
         System.out.printf("feature.weight: static final=%d, параметр=%d%n", StaticFlags.WEIGHT, beanWeight);
         for (int size : new int[]{1_000, 100_000, 10_000_000}) {
             long[] data = new SplittableRandom(42).longs(size).toArray();

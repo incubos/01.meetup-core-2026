@@ -11,7 +11,7 @@ import java.util.SplittableRandom;
  * stream the extra read can be, which second read in every iteration speeds the stream up, how a second read of a
  * block of the same parity behind or ahead of the stream slows it down, how much any other extra work in an
  * iteration costs, whether the alignment of the stream matters, an extra read from another array, the content of the
- * array and a chain of dependent reads with an extra read.
+ * array, a chain of dependent reads with an extra read and reads of random blocks that do not wait for each other.
  *
  * <p>The groups of the burst and of the reads of other lines compare the times of whole passes.
  * They show whether the gain in the time of a pass stays, not in which iterations the mode was on.
@@ -112,6 +112,9 @@ public final class CacheProbe {
                 small,
                 large);
         dependentChain();
+        independentReads(
+                small,
+                large);
     }
 
     // ---- The groups ----
@@ -497,6 +500,32 @@ public final class CacheProbe {
         }
     }
 
+    private static void independentReads(
+            long[] small,
+            long[] large) {
+        System.out.println("one read of every 128-byte block in random order, no read waits for another");
+        int blocks = large.length / BLOCK_LONGS;
+        int[] next = cycle(
+                blocks,
+                // The seed
+                11);
+        int[] index = new int[blocks];
+        int block = 0;
+        for (int i = 0; i < blocks; i++) {
+            index[i] = block * BLOCK_LONGS;
+            block = next[block];
+        }
+        report(
+                // The name in the report
+                "independent reads",
+                // The loop
+                a -> independent(
+                        a,
+                        index),
+                small,
+                large);
+    }
+
     private static String chainName(
             int bytes,
             int period) {
@@ -634,6 +663,22 @@ public final class CacheProbe {
             if ((k & mask) == 0) {
                 s += a[i + delta];
             }
+        }
+        return s;
+    }
+
+    /**
+     * Reads one long at each index from {@code index}, one per 128-byte block of the array. In the warm-up on the small
+     * array the mask maps the indexes of the large array into the small one. The length of both arrays is a power of
+     * two.
+     */
+    private static long independent(
+            long[] a,
+            int[] index) {
+        long s = 0;
+        int blocks = a.length / BLOCK_LONGS;
+        for (int i = 0; i < blocks; i++) {
+            s += a[index[i] & (a.length - 1)];
         }
         return s;
     }

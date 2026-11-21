@@ -17,8 +17,8 @@ public final class DynamicFlags {
 
     private static final MutableCallSite SITE = new MutableCallSite(MethodHandles.constant(
             long.class,
-            // The weight before the first switch
-            1L));
+            // The weight before the first switch: the feature is off
+            0L));
 
     /**
      * A static final MethodHandle is a constant for the JIT. C2 sees the call site target through it.

@@ -124,3 +124,5 @@ dependent chain with a step of 128 bytes and an extra read in the hops
   extra read at +32 B every hop            40.761 ms     9.72 ns per block
   extra read at +128 B every hop           36.540 ms     8.71 ns per block
   extra read at +192 B every hop            9.142 ms     2.18 ns per block
+one read of every 128-byte block in random order, no read waits for another
+  independent reads                        15.698 ms     3.74 ns per block

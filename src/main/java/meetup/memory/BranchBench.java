@@ -24,6 +24,8 @@ import java.util.concurrent.TimeUnit;
  *
  * <p>sumIfLargeBranchy is the same code with cmov forbidden, so the classic effect is expected.
  *
+ * <p>sumIfLargeMixed adds mix(v) instead of v when the value reaches the threshold. It runs with the default flags.
+ *
  * <p>Run with {@code java -jar build/libs/benchmarks.jar BranchBench}.
  */
 @BenchmarkMode(Mode.AverageTime)
@@ -61,6 +63,11 @@ public class BranchBench {
         return sumIfLarge(data);
     }
 
+    @Benchmark
+    public long sumIfLargeMixed() {
+        return sumIfLargeMixed(data);
+    }
+
     static long sumIfLarge(long[] a) {
         long s = 0;
         for (long v : a) {
@@ -69,5 +76,24 @@ public class BranchBench {
             }
         }
         return s;
+    }
+
+    static long sumIfLargeMixed(long[] a) {
+        long s = 0;
+        for (long v : a) {
+            if (v >= Data.THRESHOLD) {
+                s += halfMix(v);
+            }
+        }
+        return s;
+    }
+
+    /**
+     * A shortened MurmurHash3 64-bit finalizer: one multiplication and two shifts.
+     */
+    private static long halfMix(long v) {
+        v ^= v >>> 33;
+        v *= 0xff51afd7ed558ccdL;
+        return v ^ (v >>> 33);
     }
 }
