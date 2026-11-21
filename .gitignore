@@ -10,3 +10,10 @@
 /.idea/
 *.iml
 .DS_Store
+
+# Eclipse
+/.classpath
+/.factorypath
+/.project
+/.settings/
+/bin/
