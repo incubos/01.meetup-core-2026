@@ -174,7 +174,7 @@ measure-live: $(JAR) results/machine.txt ## Живое демо на 12 секу
 
 # Each run changes one thing against the main set: the JVM flags of a single benchmark or the compiler of the demo.
 # The command line replaces the flags that the annotations set, so the heap flags are repeated here.
-measure-extra: $(JAR) results/machine.txt demo-trace probe-gc ## Замеры с одной изменённой настройкой, в results/extra/
+measure-extra: $(JAR) results/machine.txt demo-trace probe-gc ## Дополнительные замеры, журналы и пробы в results/extra/
 	@mkdir -p results/extra
 	@set -e -o pipefail; \
 	"$(JAVA)" -jar $(JAR) -foe true 'LocalityBench.sum$$' -p size=10000000 \
@@ -242,8 +242,8 @@ demo-trace: $(JAR) ## Акт 1: демо с журналами HotSpot в build/
 		-cp $(JAR) meetup.jit.ToggleLiveDemo 100000 12 > $(TRACE)/demo.txt 2> $(TRACE)/tiered.log
 	@test -s $(TRACE)/inlinecache.log
 	@test -s $(TRACE)/tiered.log
-	@set -o pipefail; { grep -E 't= +(9[.,]5|10[.,]0) ' $(TRACE)/demo.txt; tools/demo-trace-summary.sh $(TRACE); } \
-		| tee $(TRACE)/summary.txt
+	@set -e -o pipefail; { grep -E 't= +9[.,]5 ' $(TRACE)/demo.txt; grep -E 't= +10[.,]0 ' $(TRACE)/demo.txt; \
+		tools/demo-trace-summary.sh $(TRACE); } | tee $(TRACE)/summary.txt
 
 q2: $(JAR) ## Вопрос 2: long[] на 1 млн, случайный и отсортированный, с cmov и с if
 	@$(SHOW) BranchBench -tu ms $(BRIEF)
