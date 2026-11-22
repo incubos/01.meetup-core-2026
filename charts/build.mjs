@@ -731,6 +731,167 @@ function demoRun(path) {
 
 const median = values => values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)];
 
+// Reads the summary of the demo with the logs of HotSpot that tools/demo-trace-summary.sh printed
+function demoTrace() {
+  const file = 'extra/demo-trace.txt';
+  const rows = lines(file);
+  const find = pattern => rows.map(row => row.match(pattern)).filter(match => match);
+  const one = (pattern, what) => {
+    const found = find(pattern);
+    if (found.length !== 1) {
+      throw new Error(`${file}: строк «${what}»: ${found.length}. Перемерьте: make demo-trace > results/${file}`);
+    }
+    return found[0];
+  };
+  const entered = find(new RegExp('^OSR-версия scoreDynamic от C2: компиляция (\\d+), установлена на ([\\d.]+) с,'
+    + ' сбросов: (\\d+), зависимостей call_site_target_value: (\\d+)$'));
+  const regular = one(new RegExp('^Обычные версии scoreDynamic от C2, зависимостей call_site_target_value у каждой:'
+    + '((?: \\d+)+)$'), 'обычные версии');
+  const counts = one(new RegExp('^от первого события после привязки до последнего: событий интерпретатора (\\d+),'
+    + ' строк барьера входа (\\d+)$'), 'события и строки барьера');
+  const timeline = find(/^ +([\d.]+) с {2}(.+)$/).map(match => ({ at: Number(match[1]), text: match[2] }));
+  if (!entered.length || !timeline.length) throw new Error(`${file}: итог не разобран`);
+  return {
+    // The demo prints the time of a call in the windows that end at 9.5 and at 10 seconds
+    windows: find(/^t=\s*([\d.,]+) с\s+weight=(\d+)\s+(.+?) нс\/вызов/).map(match => ({
+      end: Number(match[1].replace(',', '.')),
+      weight: Number(match[2]),
+      ns: Number(match[3].replace(/\D/g, '')) / 10,
+    })),
+    entered: entered.map(match => ({ at: Number(match[2]), dropped: Number(match[3]), targets: Number(match[4]) })),
+    regular: regular[1].trim().split(' ').map(Number),
+    timeline,
+    seconds: find(/^ +(\d+) +(\d+) +(\d+)$/).map(match => ({
+      second: Number(match[1]), events: Number(match[2]), barrier: Number(match[3]),
+    })),
+    events: Number(counts[1]),
+    barrier: Number(counts[2]),
+    eventsBefore: Number(one(/^событий интерпретатора до привязки: (\d+)$/, 'события до привязки')[1]),
+    between: Number(one(/^событий интерпретатора между первыми двумя уведомлениями main после привязки: (\d+)$/,
+      'события между уведомлениями')[1]),
+    cacheLines: Number(one(/^строк журнала inline cache о scoreDynamic после привязки: (\d+)$/,
+      'строки inline cache')[1]),
+  };
+}
+
+// The moments of the slow window from the timeline of the summary of the demo with the logs
+function slowWindowTrace() {
+  const trace = demoTrace();
+  const at = start => trace.timeline.filter(row => row.text.startsWith(start));
+  const bounds = at('scoreDynamic: вызов из ').filter(row => row.text.endsWith(', привязан к интерпретатору'));
+  if (bounds.length === 0) throw new Error('extra/demo-trace.txt: вызов не привязывался к интерпретатору');
+  // The summary starts the window at the last binding
+  const last = bounds.at(-1);
+  const bound = last.at;
+  // The compiled version that holds the call, as the summary names it
+  const holder = last.text.replace(/^scoreDynamic: вызов из (.+), привязан к интерпретатору$/, '$1');
+  const notices = at('main: уведомление счётчика цикла из кода C1')
+    .map(row => ({ at: row.at, edges: Number(row.text.match(/обратных переходов (\d+)$/)[1]) }));
+  // The first regular C2 version of scoreDynamic that HotSpot installed after the call was set to the interpreter
+  const fresh = at('scoreDynamic: установлена обычная версия от C2').find(row => row.at >= bound - 0.002)?.at;
+  const drops = at('scoreDynamic: обычная версия от C2').filter(row => row.text.includes('сброшена'));
+  return {
+    trace,
+    bound,
+    holder,
+    // When HotSpot made the version that holds the call not entrant because a higher version of the loop came
+    holderLeft: trace.timeline.find(row => row.text === `main: ${holder.replace('OSR-версии main', 'OSR-версия')}`
+      + ', сброшена: OSR invalidation of lower level')?.at,
+    notices,
+    firstEvent: at('scoreDynamic: первое событие интерпретатора после привязки')[0]?.at,
+    lastEvent: at('scoreDynamic: последнее событие интерпретатора')[0]?.at,
+    fresh,
+    // The version that the fresh one replaced was made not entrant last before it
+    dropped: drops.findLast(row => row.at <= fresh)?.at,
+    mainInstalls: at('main: установлена OSR-версия от C2').map(row => row.at),
+    mainLeft: at('main: OSR-версия от C1').filter(row => row.text.endsWith('OSR invalidation of lower level'))
+      .map(row => row.at),
+    mainInterpreted: at('main: событие счётчика цикла в интерпретаторе').map(row => row.at),
+    // The versions that HotSpot made not entrant at the moment of the switch
+    switched: trace.timeline.filter(row => Math.abs(row.at - bound) < 0.003
+      && row.text.endsWith('сброшена: marked for deoptimization')).map(row => row.text.split(':')[0]).sort(),
+  };
+}
+
+// Claims of the slides and of the README about the slow window that rest on the summary of the demo with the logs
+function slowWindowClaims() {
+  const window = slowWindowTrace();
+  const { trace, notices, bound } = window;
+  const [version] = trace.entered;
+  const slow = trace.windows.find(row => row.end === 9.5 && row.weight === 0);
+  expect('demo', slow !== undefined && slow.ns > 10000, 'в прогоне с журналами вызов в окне 9,5 с дороже 10 мкс',
+    slow?.ns ?? 0);
+  expect('demo', trace.entered.length === 1 && version.at < 1 && version.dropped === 0 && version.targets === 0,
+    'у scoreDynamic одна OSR-версия от C2: установлена в первую секунду, не сброшена, от цели call site не зависит',
+    trace.entered.length, version.at, version.dropped, version.targets);
+  expect('demo', trace.regular.length === 4 && trace.regular.every(count => count === 1),
+    'у scoreDynamic четыре обычные версии от C2, у каждой одна зависимость от цели call site', ...trace.regular);
+  expect('demo', /^OSR-версии main от C1, компиляция \d+$/.test(window.holder) && window.holderLeft < bound,
+    'вызов, привязанный к интерпретатору, лежит в OSR-версии main от C1, которую HotSpot сбросил раньше',
+    window.holderLeft ?? 0, bound);
+  expect('demo', trace.barrier === 2 * trace.events && trace.events > 8192,
+    'от первого события после привязки до последнего на каждое событие интерпретатора две строки барьера входа,'
+      + ' событий больше 8192', trace.events, trace.barrier);
+  expect('demo', trace.eventsBefore < 200, 'до привязки событий интерпретатора для scoreDynamic меньше 200',
+    trace.eventsBefore);
+  expect('demo', trace.cacheLines === 0, 'после привязки в журнале inline cache нет строк о scoreDynamic',
+    trace.cacheLines);
+  expect('demo', window.switched.join() === 'main,scoreDynamic',
+    'при переключении помечены made not entrant с причиной marked for deoptimization обычная версия scoreDynamic'
+      + ' и OSR-версия main', window.switched.length);
+  // The table by seconds must agree with the totals of the summary
+  const inWindow = trace.seconds.filter(row => row.second >= Math.floor(bound));
+  const sum = (rows, key) => rows.reduce((total, row) => total + row[key], 0);
+  expect('demo', sum(inWindow, 'events') === trace.events && sum(inWindow, 'barrier') === trace.barrier
+      && sum(trace.seconds, 'events') === trace.eventsBefore + trace.events,
+    'посекундная таблица сходится с итогами: события и строки барьера в секундах окна, события за весь прогон',
+    sum(inWindow, 'events'), trace.events, sum(inWindow, 'barrier'), trace.barrier);
+  const even = notices.slice(1).every((notice, i) => notice.edges - notices[i].edges === 8192);
+  expect('demo', notices.length >= 3 && even, 'уведомления main из кода C1 идут через 8192 обратных перехода',
+    ...notices.map(notice => notice.edges));
+  const later = notices.filter(notice => notice.at > bound);
+  expect('demo', later.length === 2 && trace.between === 8192,
+    'между двумя уведомлениями main после привязки записано 8192 события интерпретатора для scoreDynamic',
+    later.length, trace.between);
+  const installed = window.mainInstalls.findLast(time => time < bound);
+  expect('demo', installed !== undefined && window.mainLeft.some(time => Math.abs(time - installed) < 0.002),
+    'OSR-версия main от C2 установлена до привязки, и в пределах 2 мс от этого сброшена OSR-версия от C1',
+    installed ?? 0);
+  const reinstalled = window.mainInstalls.find(time => time > bound);
+  expect('demo', later.length === 2 && reinstalled > later[0].at && reinstalled < later[1].at,
+    'после привязки main дважды уведомляет из кода C1, и между уведомлениями установлена новая OSR-версия от C2',
+    ...later.map(notice => notice.at), reinstalled ?? 0);
+  const end = later.at(-1)?.at ?? 0;
+  expect('demo', Math.abs(window.firstEvent - bound) < 0.01 && Math.abs(window.lastEvent - end) < 0.01,
+    'события интерпретатора для scoreDynamic начинаются на привязке и кончаются на втором уведомлении main',
+    window.firstEvent ?? 0, bound, window.lastEvent ?? 0, end);
+  expect('demo', window.mainInterpreted.some(time => time >= end && time - end < 0.01),
+    'сразу за вторым уведомлением main записано событие счётчика цикла main в интерпретаторе', end);
+  const gap = window.fresh - window.dropped;
+  expect('demo', gap >= 0 && gap < 0.01,
+    'новая обычная версия scoreDynamic от C2 установлена меньше чем через 10 мс после сброса прежней',
+    window.dropped ?? 0, window.fresh ?? 0);
+}
+
+// The time of a call in the slow window for three values of Tier0BackedgeNotifyFreqLog.
+// The function also gives the time that the runs with the values 10 and 12 predict for the value 11 when the time is
+// a straight line of 2^N.
+// The window is the one that ends at 9.5 seconds in all three runs.
+function slowCallModel() {
+  const cost = file => {
+    const run = demoRun(file);
+    const slow = slowWindows(run.windows).find(window => window.end === 9.5);
+    if (!slow) throw new Error(`${file}: окно 9,5 с не медленное`);
+    return { ns: slow.ns, size: run.size };
+  };
+  const [ten, eleven, twelve] = ['live/toggle.txt', 'extra/demo-interp-notify11.txt', 'extra/demo-interp-notify12.txt']
+    .map(cost);
+  const sameSize = eleven.size === ten.size && twelve.size === ten.size;
+  if (!sameSize) throw new Error('Демо записаны на массивах разного размера');
+  const slope = (twelve.ns - ten.ns) / (4096 - 1024);
+  return { measured: [ten.ns, eleven.ns, twelve.ns], predicted: ten.ns + (2048 - 1024) * slope };
+}
+
 // Windows where the weight is already 0 but a call still costs more than half of a call with the loop
 function slowWindows(windows) {
   const loop = median(windows.filter(window => window.weight !== 0).map(window => window.ns));
@@ -1349,6 +1510,7 @@ function slideLines() {
     afterGc: short(gcRun('SORTED_THEN_YOUNG_GC')),
   };
   const afterGc = gcRun('SORTED_THEN_YOUNG_GC');
+  const events = traced => ru(traced.trace.events / 1000, 1);
   expect('slides', afterGc < gcRun('SORTED') && afterGc > gcRun('ALLOCATION') * 2,
     'с G1 после сборки обход быстрее, чем после сортировки, но медленнее, чем в порядке добавления',
     gcRun('ALLOCATION'), gcRun('SORTED'), gcRun('SORTED_THEN_YOUNG_GC'));
@@ -1357,6 +1519,7 @@ function slideLines() {
   const noLoop = median(demo.windows
     .filter(window => window.weight === 0 && window !== lagging)
     .map(window => window.ns));
+  const traced = slowWindowTrace();
   const slowEnd = lagging?.end ?? 0;
   expect('slides', slowEnd === 9.5, 'в демо медленное окно заканчивается на отметке 9,5 с', slowEnd);
   const cache = probeLookup('extra/cache-probe.txt');
@@ -1406,6 +1569,16 @@ function slideLines() {
     `В записанном демо с ${ru(lagging.end - 0.5, 1)} до ${ru(lagging.end, 1)} с один вызов занимал в среднем`
       + ` ${time(lagging.ns)}.`
       + ` Медиана по остальным полусекундным окнам с нулевым весом: ${short(noLoop)} нс на вызов.`,
+    '- **Новый код готов сразу:** в прогоне с журналами (`make demo-trace`) новая версия `scoreDynamic` установлена'
+      + ` через ${Math.round((traced.fresh - traced.dropped) * 1000)} мс после сброса прежней`,
+    `- На ${ru(traced.bound, 2)} с по часам JVM вызов из цикла \`main\` перепривязан к интерпретатору`,
+    `- Между двумя следующими уведомлениями \`main\` прошло ${traced.trace.between} итерации цикла, то есть`
+      + ` ${traced.trace.between} вызова \`scoreDynamic\`. Для них записано ${traced.trace.between} события`
+      + ' интерпретатора: по одному на вызов. Событие значит, что счётчик цикла в интерпретаторе дошёл до порога'
+      + ' и сообщил об этом JVM',
+    `- Всего за окно записано ${events(traced)} тыс. таких событий и вдвое больше строк журнала о входе в версию`
+      + ` цикла, которую C2 собрал на ${ru(traced.trace.entered[0].at, 1)} с, до первого переключения.`
+      + ` До привязки за прогон таких событий ${traced.trace.eventsBefore}`,
     `- Читаем случайные места массива, каждое чтение ждёт предыдущее: **${short(dependent)} нс** на чтение`,
     `- Адреса блоков берём из отдельного массива, следующий адрес не зависит от значения в предыдущем блоке:`
       + ` **${short(independent)} нс** на чтение`,
@@ -1726,6 +1899,13 @@ function extraClaims() {
   for (const variant of ['no-osr', 'single-compiler', 'notify10']) {
     expect('slides', slow(`extra/demo-${variant}.txt`) === 0, `в варианте демо ${variant} медленного окна нет`);
   }
+  slowWindowClaims();
+  const model = slowCallModel();
+  expect('demo', model.measured[0] < model.measured[1] && model.measured[1] < model.measured[2],
+    'вызов в окне дорожает с ростом Tier0BackedgeNotifyFreqLog от 10 к 11 и к 12', ...model.measured);
+  expect('demo', Math.abs(model.predicted / model.measured[1] - 1) < 0.03,
+    'время вызова в окне при Tier0BackedgeNotifyFreqLog=11 отличается от прямой по 2^N через 10 и 12 меньше чем на 3 %',
+    model.predicted, ...model.measured);
   for (const sortedData of [false, true]) {
     const params = { size: 1000000, sorted: sortedData };
     const without = jmhIn('extra/BranchNoSuperWord.json', 'BranchBench', 'sumIfLarge', params);

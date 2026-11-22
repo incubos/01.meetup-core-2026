@@ -186,10 +186,12 @@ measure-extra: $(JAR) results/machine.txt ## Замеры для слайдов 
 		echo "xctrace или jq не найден: прежние промахи L1D удалены, проверки по ним пропущены"; \
 	fi; \
 	for variant in no-osr:-XX:-UseOnStackReplacement single-compiler:-XX:-TieredCompilation \
-			notify10:-XX:Tier3BackedgeNotifyFreqLog=10; do \
+			notify10:-XX:Tier3BackedgeNotifyFreqLog=10 interp-notify11:-XX:Tier0BackedgeNotifyFreqLog=11 \
+			interp-notify12:-XX:Tier0BackedgeNotifyFreqLog=12; do \
 		name=$${variant%%:*}; flag=$${variant#*:}; \
 		"$(JAVA)" $$flag -cp $(JAR) meetup.jit.ToggleLiveDemo 100000 12 | tee results/extra/demo-$$name.txt; \
 	done; \
+	$(MAKE) --no-print-directory demo-trace | tee results/extra/demo-trace.txt; \
 	for name in GcDefault BranchNoSuperWord; do \
 		sed -E 's#("jvm" : )"[^"]*"#\1"java"#' results/extra/$$name.json > results/extra/$$name.json.tmp; \
 		mv results/extra/$$name.json.tmp results/extra/$$name.json; \
@@ -225,19 +227,17 @@ demo: $(JAR) ## Акт 1: вес переключается на лету каж
 demo-jit: ## Для второго окна терминала: что JIT делает с scoreDynamic во время демо
 	tail -F jit.log | grep --line-buffered scoreDynamic
 
-demo-trace: $(JAR) ## Акт 1: демо с журналами JIT в build/trace и итог по медленному окну, 15 секунд
+demo-trace: $(JAR) ## Акт 1: демо с журналами HotSpot в build/trace и итог по медленному окну, 15 секунд
 	@mkdir -p $(TRACE)
-	"$(JAVA)" -XX:+UnlockDiagnosticVMOptions -XX:+LogCompilation -XX:LogFile=$(TRACE)/compilation.log \
+	@"$(JAVA)" -XX:+UnlockDiagnosticVMOptions -XX:+LogCompilation -XX:LogFile=$(TRACE)/compilation.log \
 		-XX:+PrintTieredEvents -XX:+DisplayVMOutputToStderr \
 		-Xlog:inlinecache=trace:file=$(TRACE)/inlinecache.log:uptime \
+		-Xlog:nmethod+barrier=trace:file=$(TRACE)/osr.log:uptime \
 		-cp $(JAR) meetup.jit.ToggleLiveDemo 100000 12 > $(TRACE)/demo.txt 2> $(TRACE)/tiered.log
 	@grep -E 't= +(9[.,]5|10[.,]0) ' $(TRACE)/demo.txt
 	@test -s $(TRACE)/inlinecache.log
-	@if grep scoreDynamic $(TRACE)/inlinecache.log | grep 'set to interpreter'; then :; \
-		else echo "Вызов scoreDynamic не привязывался к интерпретатору"; fi
 	@test -s $(TRACE)/tiered.log
-	@echo "Событий интерпретатора для scoreDynamic:" \
-		"$$(grep -c 'loop level=0 \[meetup.jit.Scoring.scoreDynamic' $(TRACE)/tiered.log || true)"
+	@tools/demo-trace-summary.sh $(TRACE)
 
 q2: $(JAR) ## Вопрос 2: long[] на 1 млн, случайный и отсортированный, с cmov и с if
 	@$(SHOW) BranchBench -tu ms $(BRIEF)
