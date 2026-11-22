@@ -789,8 +789,12 @@ function gcLayoutRuns() {
   }
   for (const [flags, found] of runs) {
     const whole = found.rows.length === stages.length && found.objects > 0 && found.rows[2].moved !== null
+      && found.rows[0].moved === null && found.rows[1].moved === null
       && found.jvmShift !== null && found.jolShift !== undefined;
     if (!whole) throw fail(`запуск «${flags}» записан не целиком`);
+    const possible = found.rows.every(row => row.after + row.ahead <= found.objects - 1
+      && (row.moved ?? 0) <= found.objects);
+    if (!possible) throw fail(`в запуске «${flags}» число объектов не сходится с долями`);
   }
   return runs;
 }
@@ -847,6 +851,13 @@ function gcLayoutClaims() {
       + ' объектов, меньше чем на 3 % времени после сортировки',
     ...all.flatMap(run => [weighted(run), run.collected.pass]));
   const collected = { size: 10000000, order: 'SORTED_THEN_YOUNG_GC' };
+  // The exact numbers that RESEARCH.md quotes come from the record
+  const doc = readFileSync('RESEARCH.md', 'utf8').replace(/\s+/g, ' ');
+  const grouped = number => String(number).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  const quoted = [runs.g1.collected.moved, runs.serialSmall.collected.moved, g1Large.collected.ahead,
+    serialLarge.collected.after, g1Large.objects];
+  expect('gc', quoted.every(number => doc.includes(grouped(number))),
+    'RESEARCH.md приводит точные числа записи пробы GC', ...quoted);
   const jmhAfter = jmhIn('extra/GcDefault.json', 'LocalityBench', 'sum', collected) / 1e6;
   expect('gc', Math.abs(runs.g1.collected.pass / jmhAfter - 1) < 0.15,
     'время обхода после сборки с G1 по умолчанию в пробе и в JMH различается меньше чем на 15 %',
@@ -915,7 +926,12 @@ function slowWindowTrace() {
     .map(row => ({ at: row.at, edges: Number(row.text.match(/обратных переходов (\d+)$/)[1]) }));
   // The first regular C2 version of scoreDynamic that HotSpot installed after the call was set to the interpreter
   const fresh = at('scoreDynamic: установлена обычная версия от C2').find(row => row.at >= bound - 0.002)?.at;
-  const drops = at('scoreDynamic: обычная версия от C2').filter(row => row.text.includes('сброшена'));
+  const resets = trace.timeline.flatMap(row => {
+    const pattern = new RegExp('^(main|scoreDynamic): (?:OSR-версия|обычная версия) от C2, компиляция (\\d+),'
+      + ' сброшена: marked for deoptimization$');
+    const match = row.text.match(pattern);
+    return match && Math.abs(row.at - bound) < 0.003 ? [{ method: match[1], id: match[2], at: row.at }] : [];
+  });
   return {
     trace,
     bound,
@@ -924,18 +940,23 @@ function slowWindowTrace() {
     holderLeft: trace.timeline.find(row => row.text === `main: ${holder.replace('OSR-версии main', 'OSR-версия')}`
       + ', сброшена: OSR invalidation of lower level')?.at,
     notices,
-    firstEvent: at('scoreDynamic: первое событие интерпретатора после привязки')[0]?.at,
+    firstEvent: at('scoreDynamic: первое событие интерпретатора')[0]?.at,
     lastEvent: at('scoreDynamic: последнее событие интерпретатора')[0]?.at,
     fresh,
-    // The version that the fresh one replaced was made not entrant last before it
-    dropped: drops.findLast(row => row.at <= fresh)?.at,
+    // The version that the fresh one replaced was made not entrant at the switch
+    dropped: resets.find(reset => reset.method === 'scoreDynamic')?.at,
     mainInstalls: at('main: установлена OSR-версия от C2').map(row => row.at),
     mainLeft: at('main: OSR-версия от C1').filter(row => row.text.endsWith('OSR invalidation of lower level'))
       .map(row => row.at),
     mainInterpreted: at('main: событие счётчика цикла в интерпретаторе').map(row => row.at),
-    // The versions that HotSpot made not entrant at the moment of the switch
-    switched: trace.timeline.filter(row => Math.abs(row.at - bound) < 0.003
-      && row.text.endsWith('сброшена: marked for deoptimization')).map(row => row.text.split(':')[0]).sort(),
+    // The versions that HotSpot made not entrant at the moment of the switch, and whether each one was installed before
+    switched: resets.map(reset => reset.method).sort(),
+    resetsLinked: resets.every(reset => trace.timeline.some(row => row.at < reset.at
+      && new RegExp(`^${reset.method}: установлена .* от C2, компиляция ${reset.id}$`).test(row.text))),
+    // The iterations of the loop of main between the two notices after the binding
+    iterations: notices.filter(notice => notice.at > bound).length === 2
+      ? notices.filter(notice => notice.at > bound)[1].edges - notices.filter(notice => notice.at > bound)[0].edges
+      : undefined,
   };
 }
 
@@ -962,23 +983,26 @@ function slowWindowClaims() {
     trace.eventsBefore);
   expect('demo', trace.cacheLines === 0, 'после привязки в журнале inline cache нет строк о scoreDynamic',
     trace.cacheLines);
-  expect('demo', window.switched.join() === 'main,scoreDynamic',
+  expect('demo', window.switched.join() === 'main,scoreDynamic' && window.resetsLinked,
     'при переключении помечены made not entrant с причиной marked for deoptimization обычная версия scoreDynamic'
-      + ' и OSR-версия main', window.switched.length);
+      + ' от C2 и OSR-версия main от C2, обе установлены раньше', window.switched.length);
   // The table by seconds must agree with the totals of the summary
   const inWindow = trace.seconds.filter(row => row.second >= Math.floor(bound));
   const sum = (rows, key) => rows.reduce((total, row) => total + row[key], 0);
   expect('demo', sum(inWindow, 'events') === trace.events && sum(inWindow, 'barrier') === trace.barrier
-      && sum(trace.seconds, 'events') === trace.eventsBefore + trace.events,
-    'посекундная таблица сходится с итогами: события и строки барьера в секундах окна, события за весь прогон',
+      && sum(trace.seconds, 'events') === trace.eventsBefore + trace.events
+      && new Set(trace.seconds.map(row => row.second)).size === trace.seconds.length
+      && trace.seconds.at(-1).second === Math.floor(window.lastEvent),
+    'посекундная таблица сходится с итогами: события и строки барьера в секундах окна, события за весь прогон,'
+      + ' секунды не повторяются и последняя совпадает с секундой последнего события',
     sum(inWindow, 'events'), trace.events, sum(inWindow, 'barrier'), trace.barrier);
   const even = notices.slice(1).every((notice, i) => notice.edges - notices[i].edges === 8192);
   expect('demo', notices.length >= 3 && even, 'уведомления main из кода C1 идут через 8192 обратных перехода',
     ...notices.map(notice => notice.edges));
   const later = notices.filter(notice => notice.at > bound);
-  expect('demo', later.length === 2 && trace.between === 8192,
-    'между двумя уведомлениями main после привязки записано 8192 события интерпретатора для scoreDynamic',
-    later.length, trace.between);
+  expect('demo', later.length === 2 && trace.between === 8192 && window.iterations === trace.between,
+    'между двумя уведомлениями main после привязки 8192 итерации цикла и столько же событий интерпретатора'
+      + ' для scoreDynamic', later.length, trace.between, window.iterations ?? 0);
   const installed = window.mainInstalls.findLast(time => time < bound);
   expect('demo', installed !== undefined && window.mainLeft.some(time => Math.abs(time - installed) < 0.002),
     'OSR-версия main от C2 установлена до привязки, и в пределах 2 мс от этого сброшена OSR-версия от C1',
@@ -1008,12 +1032,17 @@ function slowCallModel() {
     const run = demoRun(file);
     const slow = slowWindows(run.windows).find(window => window.end === 9.5);
     if (!slow) throw new Error(`${file}: окно 9,5 с не медленное`);
-    return { ns: slow.ns, size: run.size };
+    // The window must follow the second switch to 0: the weight goes 3, 0, 3, 0
+    if (run.switches.map(change => change.weight).slice(0, 3).join() !== '0,3,0') {
+      throw new Error(`${file}: переключения веса не те, что в основном демо`);
+    }
+    return { ns: slow.ns, size: run.size, jdk: run.rows.find(row => row.startsWith('JDK:')) };
   };
   const [ten, eleven, twelve] = ['live/toggle.txt', 'extra/demo-interp-notify11.txt', 'extra/demo-interp-notify12.txt']
     .map(cost);
   const sameSize = eleven.size === ten.size && twelve.size === ten.size;
   if (!sameSize) throw new Error('Демо записаны на массивах разного размера');
+  if (eleven.jdk !== ten.jdk || twelve.jdk !== ten.jdk) throw new Error('Демо записаны на разных версиях JDK');
   const slope = (twelve.ns - ten.ns) / (4096 - 1024);
   return { measured: [ten.ns, eleven.ns, twelve.ns], predicted: ten.ns + (2048 - 1024) * slope };
 }
@@ -1359,17 +1388,17 @@ charts['15-cache-lines'] = () => {
         text(
           330,
           top(row) + 88,
-          `читаем ${reads} ${plural(reads, 'число', 'числа', 'чисел')}, из памяти `
-            + `${plural(lines.size, 'едет', 'едут', 'едут')} ${lines.size} ${lineWord}${same}`,
+          `читаем ${reads} ${plural(reads, 'число', 'числа', 'чисел')}, затронуто `
+            + `${lines.size} ${lineWord}${same}`,
           { size: 26 },
         ),
       ];
     }),
     line(50, top(4) - 40, 1550, top(4) - 40, C.grid, { width: 3 }),
     legend(50, top(4) + 10, [
-      [C.blue, 'прочитано программой'],
-      [C.blueBg, 'приехало вместе с линией'],
-      [C.grid, 'осталось в памяти'],
+      [C.blue, 'прочитанный long'],
+      [C.blueBg, 'другие long той же 128-байтной линии'],
+      [C.grid, 'линия без чтений'],
     ], { step: 450 }),
   );
 };
@@ -1532,7 +1561,7 @@ charts['16-what-limits-the-step'] = () => {
     sumLine, memory[2], memory[3]);
   const gbPerSecond = [memory[2], memory[3]].map(ns => 128 / ns);
   return frame(
-    'Шаг 1 стоит одинаково на 32 КБ и на 512 МБ, шаги 4 и 8 на 512 МБ дороже',
+    `Шаг 1: ${ru(cache[0], 2)} и ${ru(memory[0], 2)} нс на 128 байт, у шагов 4 и 8 на 512 МБ больше`,
     `Время на 128 байт массива, нс. JMH, ${jdk('StrideBench')}, ${machine()}`,
     legend(100, 230, [[C.blue, 'массив 32 КБ'], [C.dark, 'массив 512 МБ']]),
     groupedBars({
@@ -1549,9 +1578,10 @@ charts['16-what-limits-the-step'] = () => {
     notes(
       800,
       [`Проба, одна сумма: ${ru(sum.small.pair, 2)} нс на элемент на 64 КБ и ${ru(sum.large.pair, 2)} на 512 МБ.`
-        + ` С лишней операцией между значениями суммы: ${ru(sum.small.xorInside, 2)} и ${ru(sum.large.xorInside, 2)}.`],
+        + ` С лишней операцией в цепочке: ${ru(sum.small.xorInside, 2)} и ${ru(sum.large.xorInside, 2)}.`],
       [`Две независимые суммы при тех же чтениях: ${ru(sum.small.two, 2)} и ${ru(sum.large.two, 2)} нс.`
-        + ' Время шага 1 задаёт цепочка сложений.', { weight: 700, fill: C.blue }],
+        + ' Время шага 1 задаёт цепочка сложений: каждое сложение ждёт результат предыдущего.',
+        { weight: 700, fill: C.blue }],
       [`Шаги 4 и 8 на 512 МБ: объём массива, делённый на время прохода, ${gbPerSecond.map(short).join(' и ')} ГБ/с.`],
     ),
   );
@@ -1843,7 +1873,7 @@ function slideLines() {
       + ` против ${ru(otherArray[1], 1)} мс без него`,
     `Условия лабораторные: Serial GC и молодое поколение 2 ГБ. С G1 и молодым поколением по умолчанию (куча 3 ГБ)`
       + ` обход после сборки занял ${g.afterGc} мс при ${g.sorted} мс после сортировки и ${g.allocation} мс в порядке`
-      + ` добавления. В пробе такая сборка перенесла ${movedShare} % объектов: ещё одна сборка прошла раньше, при`
+      + ` добавления. В пробе такая сборка перенесла ${movedShare} % объектов. Ещё одна сборка прошла раньше, при`
       + ` заполнении списка. С молодым поколением 2 ГБ G1 перенёс все объекты, и обход занял`
       + ` ${short(layout[1].collected.pass)} мс.`,
     `В записанном демо с ${ru(lagging.end - 0.5, 1)} до ${ru(lagging.end, 1)} с один вызов занимал в среднем`
@@ -1852,20 +1882,20 @@ function slideLines() {
     '- **Новый код готов сразу:** в прогоне с журналами (`make demo-trace`) новая версия `scoreDynamic` установлена'
       + ` через ${Math.round((traced.fresh - traced.dropped) * 1000)} мс после сброса прежней`,
     `- На ${ru(traced.bound, 2)} с по часам JVM вызов из цикла \`main\` перепривязан к интерпретатору`,
-    `- Между двумя следующими уведомлениями \`main\` прошло ${traced.trace.between} итерации цикла, то есть`
-      + ` ${traced.trace.between} вызова \`scoreDynamic\`. Для них записано ${traced.trace.between} события`
-      + ' интерпретатора: по одному на вызов. Событие значит, что счётчик цикла в интерпретаторе дошёл до порога'
-      + ' и сообщил об этом JVM',
-    `- Всего за окно записано ${events(traced)} тыс. таких событий и вдвое больше строк журнала о входе в версию`
-      + ` цикла, которую C2 собрал на ${ru(traced.trace.entered[0].at, 1)} с, до первого переключения.`
+    `- Между двумя уведомлениями \`main\` прошло ${traced.iterations} итерации цикла, в каждой один вызов`
+      + ` \`scoreDynamic\`. За это время записано ${traced.trace.between} события интерпретатора, в среднем одно на`
+      + ' вызов. Событие значит, что счётчик цикла в интерпретаторе дошёл до порога и сообщил об этом JVM',
+    `- В прогоне с журналами между первым и последним событием (${ru(traced.bound, 3)}–${ru(traced.lastEvent, 3)} с`
+      + ` по часам JVM) записано ${events(traced)} тыс. таких событий и вдвое больше строк журнала о входе в`
+      + ` версию цикла, которую C2 собрал на ${ru(traced.trace.entered[0].at, 1)} с, до первого переключения.`
       + ` До привязки за прогон таких событий ${traced.trace.eventsBefore}`,
     'В каждом прочитанном элементе лежит индекс следующего, поэтому цепочка ждёт каждое чтение.'
       + ` Одна цепочка: одно чтение за ${short(chains[0])} нс. 16 цепочек в одном цикле, у каждой свой индекс:`
       + ` итерация, где каждая делает по чтению, занимает ${short(chains[3] * 16)} нс, а не`
       + ` 16 × ${short(chains[0])} нс. В среднем одно чтение каждые ${short(chains[3])} нс.`,
-    `- **Время шага 1 задаёт цепочка сложений:** одна сумма стоит ${perLong('pair')} нс на элемент на 64 КБ и на`
-      + ` 512 МБ, с лишней операцией между значениями суммы ${perLong('xorInside')}, с двумя независимыми суммами`
-      + ` ${perLong('two')}`,
+    `- **Время шага 1 задаёт цепочка сложений, где каждое ждёт результат предыдущего:** одна сумма стоит`
+      + ` ${perLong('pair')} нс на элемент на 64 КБ и на 512 МБ, с лишней операцией в цепочке`
+      + ` ${perLong('xorInside')}, с двумя независимыми суммами ${perLong('two')}`,
     `- **На шагах 4 и 8 время на 128 байт массива на 512 МБ больше, чем на 32 КБ:** в ${ru(stepCost[0], 1)} и`
       + ` ${ru(stepCost[1], 1)} раза`,
     `Линия на схеме такого размера, как показывает \`sysctl hw.cachelinesize\` на этом ноутбуке: ${lineBytes} байт.`
@@ -2007,7 +2037,10 @@ function cacheClaims() {
     .map(name => result(lineTitle, name));
   expect('probe', lineRows.every(row => row.unit === 'read'), 'в группе второго чтения время дано на чтение',
     ...lineRows.map(row => row.unit));
-  const [alone, far, near] = lineRows.map(row => row.ns);
+  // A pass makes 30 million reads in whole cycles of 32768 blocks, one or two reads per block
+  const totalReads = reads => reads * Math.floor(30e6 / reads);
+  const [alone, far, near] = lineRows.map((row, i) => perRead(row, totalReads(i === 0 ? 32768 : 65536),
+    ['one read per block', 'then a read at +64 B', 'then a read at +32 B'][i]));
   expect('probe', far > near * 1.5,
     'цепочка со вторым чтением через 64 байта медленнее цепочки со вторым чтением через 32 байта в 1,5 раза и больше',
     near, far);
@@ -2286,9 +2319,10 @@ function sumLoop(name) {
   const jump = /^(b|b\.\w+|cbz|cbnz|tbz|tbnz)$/;
   const load = /^(ldr|ldur|ldp)$/;
   // A load of a pair takes two longs
-  const longs = body => body.reduce((total, row) => total + (row.op === 'ldp' ? 2 : load.test(row.op) ? 1 : 0), 0);
+  // Any load counts, also one that the reader does not know, so a vector loop is not taken for a short tail
+  const longs = body => body.reduce((total, row) => total + (row.op === 'ldp' ? 2 : /^ld/.test(row.op) ? 1 : 0), 0);
   // The loop is closed by a conditional jump that reads the flags of the comparison just before it
-  const back = rows.filter(row => /^b\.\w+$/.test(row.op) && row.target !== null && row.target < row.at);
+  const back = rows.filter(row => row.op === 'b.lt' && row.target !== null && row.target < row.at);
   const body = back
     .filter(row => !back.some(other => other !== row && other.at > row.target && other.at < row.at))
     .map(row => rows.filter(inside => inside.at >= row.target && inside.at <= row.at))
@@ -2296,6 +2330,8 @@ function sumLoop(name) {
   if (!body) throw fail('нет перехода назад');
   // An iteration must be a straight line, so the only jump is the one that closes the loop
   if (body.slice(0, -1).some(row => jump.test(row.op))) throw fail('переход внутри цикла');
+  // Every instruction of the loop is in the listing and takes 4 bytes
+  if (body.some((row, i) => i > 0 && row.at - body[i - 1].at !== 4)) throw fail('в листинге пропущена инструкция');
 
   // The registers x11 and w11 are one register
   const id = operand => operand.match(/^[xw](\d+)$/)?.[1] ?? null;
@@ -2335,10 +2371,11 @@ function sumLoop(name) {
   const counters = [...state].filter(([register, v]) => v.kind === 'step' && own(v.of, register));
   if (counters.length !== 1) throw fail(`счётчиков цикла: ${counters.length}`);
   const [counter, { by: step }] = counters[0];
-  const condition = body.at(-2);
-  if (condition?.op !== 'cmp' || id(condition.args.split(', ')[0]) !== counter) {
-    throw fail('условие цикла сравнивает не счётчик');
-  }
+  // The comparison that the closing jump reads is the last instruction before it that is not a nop
+  const condition = body.slice(0, -1).findLast(row => row.op !== 'nop');
+  const [compared, bound] = condition?.op === 'cmp' ? condition.args.split(', ') : [];
+  if (id(compared ?? '') !== counter || id(bound ?? '') === counter) throw fail('условие цикла сравнивает не счётчик');
+  if (new Set(loaded.map(long => long.base)).size > 1) throw fail('загрузки идут от разных адресов');
   if (loaded.some(long => !(long.base.kind === 'address' && fixed(long.base.array) && own(long.base.index, counter)))) {
     throw fail('загрузка не из массива по счётчику цикла');
   }

@@ -67,7 +67,7 @@
 <rect x="1470" y="190" width="17" height="46" rx="0" fill="#2563d9"/>
 <rect x="1488" y="190" width="17" height="46" rx="0" fill="#2563d9"/>
 <rect x="1506" y="190" width="17" height="46" rx="0" fill="#2563d9"/>
-<text x="330" y="278" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">читаем 64 числа, из памяти едут 4 линии</text>
+<text x="330" y="278" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">читаем 64 числа, затронуто 4 линии</text>
 <text x="50" y="374" font-size="34" font-weight="700" fill="#1f2933" text-anchor="start">шаг 8</text>
 <rect x="330" y="340" width="17" height="46" rx="0" fill="#2563d9"/>
 <rect x="348" y="340" width="17" height="46" rx="0" fill="#d6e4fb"/>
@@ -133,7 +133,7 @@
 <rect x="1470" y="340" width="17" height="46" rx="0" fill="#d6e4fb"/>
 <rect x="1488" y="340" width="17" height="46" rx="0" fill="#d6e4fb"/>
 <rect x="1506" y="340" width="17" height="46" rx="0" fill="#d6e4fb"/>
-<text x="330" y="428" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">читаем 8 чисел, из памяти едут 4 линии</text>
+<text x="330" y="428" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">читаем 8 чисел, затронуто 4 линии</text>
 <text x="50" y="524" font-size="34" font-weight="700" fill="#1f2933" text-anchor="start">шаг 16</text>
 <rect x="330" y="490" width="17" height="46" rx="0" fill="#2563d9"/>
 <rect x="348" y="490" width="17" height="46" rx="0" fill="#d6e4fb"/>
@@ -199,7 +199,7 @@
 <rect x="1470" y="490" width="17" height="46" rx="0" fill="#d6e4fb"/>
 <rect x="1488" y="490" width="17" height="46" rx="0" fill="#d6e4fb"/>
 <rect x="1506" y="490" width="17" height="46" rx="0" fill="#d6e4fb"/>
-<text x="330" y="578" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">читаем 4 числа, из памяти едут 4 линии, те же линии, что при шаге 8</text>
+<text x="330" y="578" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">читаем 4 числа, затронуто 4 линии, те же линии, что при шаге 8</text>
 <text x="50" y="674" font-size="34" font-weight="700" fill="#1f2933" text-anchor="start">шаг 32</text>
 <rect x="330" y="640" width="17" height="46" rx="0" fill="#2563d9"/>
 <rect x="348" y="640" width="17" height="46" rx="0" fill="#d6e4fb"/>
@@ -265,12 +265,12 @@
 <rect x="1470" y="640" width="17" height="46" rx="0" fill="#d8dde3"/>
 <rect x="1488" y="640" width="17" height="46" rx="0" fill="#d8dde3"/>
 <rect x="1506" y="640" width="17" height="46" rx="0" fill="#d8dde3"/>
-<text x="330" y="728" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">читаем 2 числа, из памяти едут 2 линии</text>
+<text x="330" y="728" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">читаем 2 числа, затронуто 2 линии</text>
 <line x1="50" y1="750" x2="1550" y2="750" stroke="#d8dde3" stroke-width="3" stroke-linecap="round"/>
 <rect x="50" y="782" width="28" height="18" rx="0" fill="#2563d9"/>
-<text x="90" y="800" font-size="24" font-weight="400" fill="#1f2933" text-anchor="start">прочитано программой</text>
+<text x="90" y="800" font-size="24" font-weight="400" fill="#1f2933" text-anchor="start">прочитанный long</text>
 <rect x="500" y="782" width="28" height="18" rx="0" fill="#d6e4fb"/>
-<text x="540" y="800" font-size="24" font-weight="400" fill="#1f2933" text-anchor="start">приехало вместе с линией</text>
+<text x="540" y="800" font-size="24" font-weight="400" fill="#1f2933" text-anchor="start">другие long той же 128-байтной линии</text>
 <rect x="950" y="782" width="28" height="18" rx="0" fill="#d8dde3"/>
-<text x="990" y="800" font-size="24" font-weight="400" fill="#1f2933" text-anchor="start">осталось в памяти</text>
+<text x="990" y="800" font-size="24" font-weight="400" fill="#1f2933" text-anchor="start">линия без чтений</text>
 </svg>

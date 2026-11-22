@@ -133,7 +133,7 @@ public final class GcLayout {
         }
 
         double best = Double.MAX_VALUE;
-        // The collection count after the passes shows whether a collection moved the objects under them
+        // Reject the timings if a collection ran during the passes
         for (int pass = 0; pass < PASSES; pass++) {
             long start = System.nanoTime();
             sink += sum(list);

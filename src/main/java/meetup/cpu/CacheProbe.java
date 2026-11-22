@@ -949,8 +949,8 @@ public final class CacheProbe {
 
     /**
      * One sum of all longs, two longs per iteration.
-     * The sum is xored with the mask after every addition, so an addition and a xor stand between two values of the
-     * sum.
+     * The sum is xored with the mask after every addition.
+     * So an addition and a xor stand between two values of the sum.
      * The length of the array is a multiple of 2.
      */
     private static long sumXorInside(long[] a) {

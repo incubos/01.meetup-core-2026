@@ -1,6 +1,6 @@
 #!/bin/bash
-# Prints the machine code of a method that HotSpot printed with PrintAssembly and the library hsdis, from the standard
-# input.
+# Prints the machine code of a method from the standard input.
+# HotSpot printed it with PrintAssembly and the library hsdis.
 # The listing is the last C2 version of the method. With FIRST=1 in the environment it is the first one.
 # With ONLY=1 the script fails when the output has more than one C2 version of the method.
 # Versions that the JIT compiled for an entry in the middle of a loop do not count: the script skips them.

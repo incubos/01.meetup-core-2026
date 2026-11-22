@@ -37,6 +37,12 @@ if [ $# -ne 1 ]; then
     exit 2
 fi
 dir=$1
+for log in compilation.log tiered.log osr.log inlinecache.log; do
+    if [ ! -s "$dir/$log" ]; then
+        echo "Журнал $log пуст или не читается" >&2
+        exit 1
+    fi
+done
 method="method='meetup.jit.Scoring scoreDynamic ([J)J'"
 attribute() {
     sed -E "s/.* $1='([^']*)'.*/\1/"
@@ -199,7 +205,7 @@ awk -v bounds="$bounds" -v bound="$bound" -v window="$dir/window.txt" '
       row(call[1], "scoreDynamic: вызов из " holder ", привязан к интерпретатору")
     }
     if (first) {
-      row(first, "scoreDynamic: первое событие интерпретатора после привязки")
+      row(first, "scoreDynamic: первое событие интерпретатора, не раньше чем за 2 мс до привязки")
       row(last, "scoreDynamic: последнее событие интерпретатора")
     }
     printf "%.6f %.6f %d %d\n", first, last, before, between > window
