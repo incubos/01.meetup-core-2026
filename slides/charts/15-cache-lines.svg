@@ -270,7 +270,7 @@
 <rect x="50" y="782" width="28" height="18" rx="0" fill="#2563d9"/>
 <text x="90" y="800" font-size="24" font-weight="400" fill="#1f2933" text-anchor="start">прочитанный long</text>
 <rect x="500" y="782" width="28" height="18" rx="0" fill="#d6e4fb"/>
-<text x="540" y="800" font-size="24" font-weight="400" fill="#1f2933" text-anchor="start">другие long той же 128-байтной линии</text>
+<text x="540" y="800" font-size="24" font-weight="400" fill="#1f2933" text-anchor="start">другие long той же линии</text>
 <rect x="950" y="782" width="28" height="18" rx="0" fill="#d8dde3"/>
 <text x="990" y="800" font-size="24" font-weight="400" fill="#1f2933" text-anchor="start">линия без чтений</text>
 </svg>

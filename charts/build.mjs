@@ -851,13 +851,27 @@ function gcLayoutClaims() {
       + ' объектов, меньше чем на 3 % времени после сортировки',
     ...all.flatMap(run => [weighted(run), run.collected.pass]));
   const collected = { size: 10000000, order: 'SORTED_THEN_YOUNG_GC' };
-  // The exact numbers that RESEARCH.md quotes come from the record
-  const doc = readFileSync('RESEARCH.md', 'utf8').replace(/\s+/g, ' ');
+  // The table of RESEARCH.md repeats the record of every configuration, and the text quotes two exact counts
   const grouped = number => String(number).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-  const quoted = [runs.g1.collected.moved, runs.serialSmall.collected.moved, g1Large.collected.ahead,
-    serialLarge.collected.after, g1Large.objects];
+  const docRows = readFileSync('RESEARCH.md', 'utf8').split('\n');
+  const configurations = [
+    ['| G1 | по умолчанию |', runs.g1],
+    ['| G1 | 2 ГБ |', runs.g1Large],
+    ['| Serial | 2 ГБ |', runs.serialLarge],
+    ['| Serial | 256 МБ |', runs.serialSmall],
+  ];
+  const repeated = configurations.map(([prefix, run]) => {
+    const row = docRows.find(line => line.startsWith(prefix)) ?? '';
+    const moved = run.collected.moved === run.objects ? `все ${grouped(run.objects)}` : grouped(run.collected.moved);
+    return row.includes(moved) && [run.collected.pass, run.sort.pass, run.fill.pass]
+      .every(pass => row.includes(`${ru(pass, 2)} мс`));
+  });
+  expect('gc', repeated.every(Boolean), 'строки таблицы RESEARCH.md повторяют запись пробы GC по каждой конфигурации',
+    ...repeated.map(Number));
+  const doc = docRows.join(' ').replace(/\s+/g, ' ');
+  const quoted = [g1Large.collected.ahead, serialLarge.collected.after];
   expect('gc', quoted.every(number => doc.includes(grouped(number))),
-    'RESEARCH.md приводит точные числа записи пробы GC', ...quoted);
+    'RESEARCH.md приводит точные числа соседства из записи пробы GC', ...quoted);
   const jmhAfter = jmhIn('extra/GcDefault.json', 'LocalityBench', 'sum', collected) / 1e6;
   expect('gc', Math.abs(runs.g1.collected.pass / jmhAfter - 1) < 0.15,
     'время обхода после сборки с G1 по умолчанию в пробе и в JMH различается меньше чем на 15 %',
@@ -952,7 +966,9 @@ function slowWindowTrace() {
     // The versions that HotSpot made not entrant at the moment of the switch, and whether each one was installed before
     switched: resets.map(reset => reset.method).sort(),
     resetsLinked: resets.every(reset => trace.timeline.some(row => row.at < reset.at
-      && new RegExp(`^${reset.method}: установлена .* от C2, компиляция ${reset.id}$`).test(row.text))),
+      && new RegExp(`^${reset.method}: установлена .* от C2, компиляция ${reset.id}$`).test(row.text))
+      && !trace.timeline.some(row => row.at < reset.at
+        && new RegExp(`^${reset.method}: .* от C2, компиляция ${reset.id}, сброшена`).test(row.text))),
     // The iterations of the loop of main between the two notices after the binding
     iterations: notices.filter(notice => notice.at > bound).length === 2
       ? notices.filter(notice => notice.at > bound)[1].edges - notices.filter(notice => notice.at > bound)[0].edges
@@ -1012,10 +1028,10 @@ function slowWindowClaims() {
     'после привязки main дважды уведомляет из кода C1, и между уведомлениями установлена новая OSR-версия от C2',
     ...later.map(notice => notice.at), reinstalled ?? 0);
   const end = later.at(-1)?.at ?? 0;
-  expect('demo', Math.abs(window.firstEvent - bound) < 0.01 && Math.abs(window.lastEvent - end) < 0.01,
+  expect('demo', Math.abs(window.firstEvent - bound) < 0.0025 && Math.abs(window.lastEvent - end) < 0.0005,
     'события интерпретатора для scoreDynamic начинаются на привязке и кончаются на втором уведомлении main',
     window.firstEvent ?? 0, bound, window.lastEvent ?? 0, end);
-  expect('demo', window.mainInterpreted.some(time => time >= end && time - end < 0.01),
+  expect('demo', window.mainInterpreted.some(time => Math.abs(time - end) < 0.0005),
     'сразу за вторым уведомлением main записано событие счётчика цикла main в интерпретаторе', end);
   const gap = window.fresh - window.dropped;
   expect('demo', gap >= 0 && gap < 0.01,
@@ -1033,7 +1049,7 @@ function slowCallModel() {
     const slow = slowWindows(run.windows).find(window => window.end === 9.5);
     if (!slow) throw new Error(`${file}: окно 9,5 с не медленное`);
     // The window must follow the second switch to 0: the weight goes 3, 0, 3, 0
-    if (run.switches.map(change => change.weight).slice(0, 3).join() !== '0,3,0') {
+    if (run.switches.slice(0, 3).map(change => `${change.at}:${change.weight}`).join() !== '3:0,6:3,9:0') {
       throw new Error(`${file}: переключения веса не те, что в основном демо`);
     }
     return { ns: slow.ns, size: run.size, jdk: run.rows.find(row => row.startsWith('JDK:')) };
@@ -1313,7 +1329,7 @@ charts['13-stride-32kb'] = () => {
   const faster = us.every((value, i) => i === 0 || value < us[i - 1]);
   expect('13', faster, 'с каждым шагом проход быстрее', ...us);
   return frame(
-    '32 КБ, массив меньше кэша L1: меньше работы, меньше времени',
+    '32 КБ: меньше работы, меньше времени',
     `Время одного прохода по long[], мкс. JMH, ${jdk('StrideBench')}, ${machine()}`,
     forecastLegend(830, 270),
     vbars({
@@ -1397,7 +1413,7 @@ charts['15-cache-lines'] = () => {
     line(50, top(4) - 40, 1550, top(4) - 40, C.grid, { width: 3 }),
     legend(50, top(4) + 10, [
       [C.blue, 'прочитанный long'],
-      [C.blueBg, 'другие long той же 128-байтной линии'],
+      [C.blueBg, 'другие long той же линии'],
       [C.grid, 'линия без чтений'],
     ], { step: 450 }),
   );
@@ -1577,10 +1593,10 @@ charts['16-what-limits-the-step'] = () => {
     }),
     notes(
       800,
-      [`Проба, одна сумма: ${ru(sum.small.pair, 2)} нс на элемент на 64 КБ и ${ru(sum.large.pair, 2)} на 512 МБ.`
-        + ` С лишней операцией в цепочке: ${ru(sum.small.xorInside, 2)} и ${ru(sum.large.xorInside, 2)}.`],
-      [`Две независимые суммы при тех же чтениях: ${ru(sum.small.two, 2)} и ${ru(sum.large.two, 2)} нс.`
-        + ' Время шага 1 задаёт цепочка сложений: каждое сложение ждёт результат предыдущего.',
+      [`Одна сумма, нс на элемент: ${ru(sum.small.pair, 2)} на 64 КБ и ${ru(sum.large.pair, 2)} на 512 МБ.`],
+      [`С лишней операцией в цепочке: ${ru(sum.small.xorInside, 2)} и ${ru(sum.large.xorInside, 2)}.`
+        + ` С двумя независимыми суммами: ${ru(sum.small.two, 2)} и ${ru(sum.large.two, 2)}.`],
+      ['Время шага 1 задаёт цепочка сложений: каждое ждёт результат предыдущего.',
         { weight: 700, fill: C.blue }],
       [`Шаги 4 и 8 на 512 МБ: объём массива, делённый на время прохода, ${gbPerSecond.map(short).join(' и ')} ГБ/с.`],
     ),
@@ -1882,12 +1898,15 @@ function slideLines() {
     '- **Новый код готов сразу:** в прогоне с журналами (`make demo-trace`) новая версия `scoreDynamic` установлена'
       + ` через ${Math.round((traced.fresh - traced.dropped) * 1000)} мс после сброса прежней`,
     `- На ${ru(traced.bound, 2)} с по часам JVM вызов из цикла \`main\` перепривязан к интерпретатору`,
-    `- Между двумя уведомлениями \`main\` прошло ${traced.iterations} итерации цикла, в каждой один вызов`
-      + ` \`scoreDynamic\`. За это время записано ${traced.trace.between} события интерпретатора, в среднем одно на`
-      + ' вызов. Событие значит, что счётчик цикла в интерпретаторе дошёл до порога и сообщил об этом JVM',
-    `- В прогоне с журналами между первым и последним событием (${ru(traced.bound, 3)}–${ru(traced.lastEvent, 3)} с`
+    `- Между двумя уведомлениями цикла \`main\` прошло ${traced.iterations} итерации, в каждой один вызов`
+      + ` \`scoreDynamic\`. За это время для \`scoreDynamic\` записано ${traced.trace.between} события`
+      + ' интерпретатора, в среднем одно на вызов. Событие значит, что счётчик цикла в интерпретаторе дошёл до'
+      + ' порога и сообщил об этом JVM',
+    `- В прогоне с журналами между первым и последним событием`
+      + ` (${ru(traced.firstEvent, 3)}–${ru(traced.lastEvent, 3)} с`
       + ` по часам JVM) записано ${events(traced)} тыс. таких событий и вдвое больше строк журнала о входе в`
-      + ` версию цикла, которую C2 собрал на ${ru(traced.trace.entered[0].at, 1)} с, до первого переключения.`
+      + ` версию цикла \`scoreDynamic\`, которую C2 собрал на ${ru(traced.trace.entered[0].at, 1)} с, до первого`
+      + ' переключения.'
       + ` До привязки за прогон таких событий ${traced.trace.eventsBefore}`,
     'В каждом прочитанном элементе лежит индекс следующего, поэтому цепочка ждёт каждое чтение.'
       + ` Одна цепочка: одно чтение за ${short(chains[0])} нс. 16 цепочек в одном цикле, у каждой свой индекс:`
@@ -2180,7 +2199,12 @@ function cacheClaims() {
 // Claims that rest on the counts of the loads that missed the first level data cache. The file is optional: it needs
 // Xcode, so a machine without it has no such file and the claims are skipped.
 function missClaims() {
-  if (!existsSync('results/extra/l1d-misses.txt')) return;
+  if (!existsSync('results/extra/l1d-misses.txt')) {
+    const quoting = ['slides/slides.md', 'OPEN-QUESTIONS.md', 'RESEARCH.md', 'README.md']
+      .filter(file => readFileSync(file, 'utf8').includes('l1d-misses.txt'));
+    expect('probe', quoting.length === 0, 'записи промахов L1D нет, а на неё ссылаются документы', quoting.length);
+    return;
+  }
   const rows = new Map();
   for (const row of lines('extra/l1d-misses.txt').filter(line => line.trim())) {
     const match = row.match(/^ {2}(\S+)\s+(\d+) iterations\s+(\d+) cycles\s+(\d+) load misses$/);
@@ -2232,6 +2256,17 @@ function extraClaims() {
   expect('demo', Math.abs(model.predicted / model.measured[1] - 1) < 0.03,
     'время вызова в окне при Tier0BackedgeNotifyFreqLog=11 отличается от прямой по 2^N через 10 и 12 меньше чем на 3 %',
     model.predicted, ...model.measured);
+  // The table of README repeats the three windows and the prediction
+  const readmeText = readFileSync('README.md', 'utf8').replace(/\s+/g, ' ');
+  const micro = ns => ru(ns / 1000, 1);
+  const cells = [
+    `| 10 (по умолчанию) | \`results/live/toggle.txt\` | ${micro(model.measured[0])} |`,
+    `| 11 | \`results/extra/demo-interp-notify11.txt\` | ${micro(model.measured[1])} |`,
+    `| 12 | \`results/extra/demo-interp-notify12.txt\` | ${micro(model.measured[2])} |`,
+    `даёт для строки 11 ${micro(model.predicted)} мкс при измеренных ${micro(model.measured[1])}`,
+  ];
+  expect('demo', cells.every(cell => readmeText.includes(cell)),
+    'таблица README про Tier0BackedgeNotifyFreqLog повторяет три окна и прогноз', ...model.measured, model.predicted);
   for (const sortedData of [false, true]) {
     const params = { size: 1000000, sorted: sortedData };
     const without = jmhIn('extra/BranchNoSuperWord.json', 'BranchBench', 'sumIfLarge', params);
@@ -2322,12 +2357,14 @@ function sumLoop(name) {
   // Any load counts, also one that the reader does not know, so a vector loop is not taken for a short tail
   const longs = body => body.reduce((total, row) => total + (row.op === 'ldp' ? 2 : /^ld/.test(row.op) ? 1 : 0), 0);
   // The loop is closed by a conditional jump that reads the flags of the comparison just before it
-  const back = rows.filter(row => row.op === 'b.lt' && row.target !== null && row.target < row.at);
+  const back = rows.filter(row => /^b\.\w+$/.test(row.op) && row.target !== null && row.target < row.at);
   const body = back
     .filter(row => !back.some(other => other !== row && other.at > row.target && other.at < row.at))
     .map(row => rows.filter(inside => inside.at >= row.target && inside.at <= row.at))
     .sort((a, c) => longs(c) - longs(a))[0];
   if (!body) throw fail('нет перехода назад');
+  if (body.at(-1).op !== 'b.lt') throw fail(`цикл закрывает переход ${body.at(-1).op}, разбирается только b.lt`);
+  if (body[0].at !== body.at(-1).target) throw fail('в листинге нет первой инструкции цикла');
   // An iteration must be a straight line, so the only jump is the one that closes the loop
   if (body.slice(0, -1).some(row => jump.test(row.op))) throw fail('переход внутри цикла');
   // Every instruction of the loop is in the listing and takes 4 bytes
@@ -2371,11 +2408,15 @@ function sumLoop(name) {
   const counters = [...state].filter(([register, v]) => v.kind === 'step' && own(v.of, register));
   if (counters.length !== 1) throw fail(`счётчиков цикла: ${counters.length}`);
   const [counter, { by: step }] = counters[0];
-  // The comparison that the closing jump reads is the last instruction before it that is not a nop
-  const condition = body.slice(0, -1).findLast(row => row.op !== 'nop');
+  // The comparison that the closing jump reads is the last instruction before it that sets the flags.
+  // The counter is compared with a register that the loop does not change or with a constant.
+  const condition = body.slice(0, -1).findLast(row => /^(cmp|cmn|tst|adds|subs|ands|ccmp)$/.test(row.op));
   const [compared, bound] = condition?.op === 'cmp' ? condition.args.split(', ') : [];
-  if (id(compared ?? '') !== counter || id(bound ?? '') === counter) throw fail('условие цикла сравнивает не счётчик');
-  if (new Set(loaded.map(long => long.base)).size > 1) throw fail('загрузки идут от разных адресов');
+  const boundFixed = bound !== undefined && (/^#/.test(bound) || (id(bound) !== null && !state.has(id(bound))));
+  if (id(compared ?? '') !== counter || !boundFixed) throw fail('условие цикла сравнивает не счётчик с границей');
+  // The loads must come from one address of the array, the same by its registers
+  const addressKey = long => `${long.base.array?.register}:${long.base.index?.register}`;
+  if (new Set(loaded.map(addressKey)).size > 1) throw fail('загрузки идут от разных адресов');
   if (loaded.some(long => !(long.base.kind === 'address' && fixed(long.base.array) && own(long.base.index, counter)))) {
     throw fail('загрузка не из массива по счётчику цикла');
   }

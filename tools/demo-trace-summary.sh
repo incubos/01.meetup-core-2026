@@ -9,7 +9,7 @@
 # HotSpot logs a dependency when the compiler declares it and once more in the list of the compilation, so the
 # script counts the different lines.
 #
-# The table has a row for every second of the JVM in which the interpreter ran the loop of scoreDynamic.
+# The table has a row for every second of the JVM with an event of the counter or a line of the barrier.
 # The first number is the count of the events of the back branch counter of the interpreter.
 # The second number is the count of the lines of the entry barrier of the versions from the first lines.
 # HotSpot writes such a line when it hands the version to the interpreter.

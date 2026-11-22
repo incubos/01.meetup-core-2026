@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="928" viewBox="0 0 1600 928" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
-<rect x="0" y="0" width="1600" height="928" fill="#fff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="972" viewBox="0 0 1600 972" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="0" width="1600" height="972" fill="#fff"/>
 <text x="50" y="68" font-size="40" font-weight="700" fill="#1f2933" text-anchor="start">Шаг 1: 4,19 и 4,26 нс на 128 байт, у шагов 4 и 8 на 512 МБ больше</text>
 <text x="50" y="114" font-size="25" font-weight="400" fill="#64748b" text-anchor="start">Время на 128 байт массива, нс. JMH, OpenJDK 25, Apple M3</text>
 <rect x="100" y="212" width="28" height="18" rx="0" fill="#2563d9"/>
@@ -31,7 +31,8 @@
 <text x="1395" y="512.0122093947871" font-size="30" font-weight="700" fill="#64707d" text-anchor="middle">1,94</text>
 <text x="1325" y="728" font-size="26" font-weight="400" fill="#1f2933" text-anchor="middle">шаг 8</text>
 <text x="1325" y="764" font-size="22" font-weight="400" fill="#64748b" text-anchor="middle"></text>
-<text x="50" y="800" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">Проба, одна сумма: 0,25 нс на элемент на 64 КБ и 0,25 на 512 МБ. С лишней операцией в цепочке: 0,49 и 0,49.</text>
-<text x="50" y="844" font-size="26" font-weight="700" fill="#2563d9" text-anchor="start">Две независимые суммы при тех же чтениях: 0,13 и 0,14 нс. Время шага 1 задаёт цепочка сложений: каждое сложение ждёт результат предыдущего.</text>
-<text x="50" y="888" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">Шаги 4 и 8 на 512 МБ: объём массива, делённый на время прохода, 63 и 66 ГБ/с.</text>
+<text x="50" y="800" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">Одна сумма, нс на элемент: 0,25 на 64 КБ и 0,25 на 512 МБ.</text>
+<text x="50" y="844" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">С лишней операцией в цепочке: 0,49 и 0,49. С двумя независимыми суммами: 0,13 и 0,14.</text>
+<text x="50" y="888" font-size="26" font-weight="700" fill="#2563d9" text-anchor="start">Время шага 1 задаёт цепочка сложений: каждое ждёт результат предыдущего.</text>
+<text x="50" y="932" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">Шаги 4 и 8 на 512 МБ: объём массива, делённый на время прохода, 63 и 66 ГБ/с.</text>
 </svg>
