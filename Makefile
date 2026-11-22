@@ -34,8 +34,13 @@ NATIVE_IMAGE ?= $(shell brew --prefix graalvm)/bin/native-image
 
 # The probe of the strides runs in a JVM with a heap like the one of StrideBench
 PROBE := "$(JAVA)" -Xms2g -Xmx2g -XX:+AlwaysPreTouch -cp $(JAR) meetup.cpu.StrideProbe
-# The probe of the caches needs the same heap: two arrays of 512 MB are alive at the same time
-PROBE_CACHE := "$(JAVA)" -Xms2g -Xmx2g -XX:+AlwaysPreTouch -cp $(JAR) meetup.cpu.CacheProbe
+# The probe of the caches needs the same heap: two arrays of 512 MB are alive at the same time.
+# The JIT must not inline the loops of the sums into their callers.
+# Then the machine code that make asm prints for such a loop is the code that a pass runs.
+SUM_LOOPS := meetup.cpu.CacheProbe::sum*
+PROBE_CACHE_JVM := -Xms2g -Xmx2g -XX:+AlwaysPreTouch -XX:CompileCommand=quiet \
+	"-XX:CompileCommand=dontinline,$(SUM_LOOPS)"
+PROBE_CACHE := "$(JAVA)" $(PROBE_CACHE_JVM) -cp $(JAR) meetup.cpu.CacheProbe
 
 # HotSpot prints the machine code of a method with the library hsdis: the output goes to build/asm and
 # tools/hsdis-listing.sh cuts the listing out of it
@@ -266,7 +271,7 @@ q6: $(JAR) ## Вопрос 6: шаги 1, 8 и 16 на массиве в 512 М�
 probe: $(JAR) ## Акт 3: почему шаг 16 медленнее шага 8, проба на массиве в 512 МБ, около 6 секунд
 	@$(PROBE)
 
-probe-cache: $(JAR) ## Акт 3: задержки кэшей, линия L1 и что включает быстрый режим шага 128 байт
+probe-cache: $(JAR) ## Акт 3: время чтения по размеру массива, быстрый режим шага 128 байт, суммы и цепочки чтений
 	@$(PROBE_CACHE)
 
 probe-gc: $(JAR) ## Акт 2: какие объекты списка переносит молодая сборка у G1 и Serial, около минуты
@@ -280,13 +285,15 @@ probe-gc: $(JAR) ## Акт 2: какие объекты списка перен�
 probe-misses: $(JAR) ## Акт 3: промахи L1D в быстром и медленном режиме шага 128 байт, нужны Xcode и jq, около 3 минут
 	@JAVA="$(JAVA)" tools/l1d-misses.sh $(JAR)
 
-asm: $(JAR) ## Акты 1 и 2: машинный код циклов и ловушка JIT в results/extra/asm-*, нужна hsdis
-	@test "$$(uname -m)" = arm64 || { echo "Листинги записаны для ARM64, на $$(uname -m) они были бы другими" >&2; exit 1; }
+asm: $(JAR) ## Акты 1–3: машинный код циклов и ловушка JIT в results/extra/asm-*, нужна hsdis
+	@test "$$(uname -m)" = arm64 || \
+		{ echo "Листинги записаны для ARM64, на $$(uname -m) они были бы другими" >&2; exit 1; }
 	@mkdir -p build/asm results/extra
 	$(call listing,-Dfeature.weight=0,meetup.jit.Scoring::score*,meetup.jit.AsmScoring,Scoring::scoreStatic,score-static)
 	$(call listing,-Dfeature.weight=0,meetup.jit.Scoring::score*,meetup.jit.AsmScoring,Scoring::score,score)
 	$(call listing,-Xbatch,meetup.jit.AsmGuard::score,meetup.jit.AsmGuard,AsmGuard::score,guard,FIRST=1)
-	@set -e -o pipefail; "$(JAVA)" -Xbatch -XX:+PrintCompilation -cp $(JAR) meetup.jit.AsmGuard > build/asm/guard-run.txt; \
+	@set -e -o pipefail; \
+	"$(JAVA)" -Xbatch -XX:+PrintCompilation -cp $(JAR) meetup.jit.AsmGuard > build/asm/guard-run.txt; \
 	grep -E 'AsmGuard::score|^warm|^call with' build/asm/guard-run.txt > build/asm/asm-guard-log.txt; \
 	grep -q 'made not entrant: uncommon trap' build/asm/asm-guard-log.txt
 	$(call listing,,$(SUM),meetup.memory.AsmBranch,BranchBench::sumIfLarge,sum-cmov)
@@ -294,7 +301,15 @@ asm: $(JAR) ## Акты 1 и 2: машинный код циклов и лову
 	$(call listing,-XX:ConditionalMoveLimit=0,$(SUM),meetup.memory.AsmBranch,BranchBench::sumIfLarge,sum-if)
 	$(call listing,,$(SUM)Mixed,meetup.memory.AsmBranch sumIfLargeMixed,BranchBench::sumIfLargeMixed,sum-mixed)
 	$(call listing,,meetup.cpu.StrideBench::stride1,meetup.cpu.AsmStride,StrideBench::stride1,stride1)
-	cp build/asm/asm-*.s build/asm/asm-guard-log.txt results/extra/
+	$(ASM) $(PROBE_CACHE_JVM) "-XX:CompileCommand=PrintAssembly,$(SUM_LOOPS)" -cp $(JAR) meetup.cpu.CacheProbe sums \
+		> build/asm/sums.txt
+	@set -e -o pipefail; \
+	for loop in sumPair:pair sum2:two sumXorOutside:xor-outside sumXorInside:xor-inside; do \
+		ONLY=1 tools/hsdis-listing.sh "CacheProbe::$${loop%%:*}" < build/asm/sums.txt > build/asm/asm-sum-$${loop#*:}.s; \
+	done; \
+	grep -E '^(sums of all longs|  .* ms +[0-9.,]+ ns per read$$)' build/asm/sums.txt > build/asm/asm-sums-log.txt; \
+	test "$$(grep -c 'ns per read' build/asm/asm-sums-log.txt)" -eq 14
+	cp build/asm/asm-*.s build/asm/asm-guard-log.txt build/asm/asm-sums-log.txt results/extra/
 
 howto: $(JAR) ## Акты 1–3: примеры вывода флагов диагностики JVM и Node в results/extra/howto-*
 	@mkdir -p build/howto results/extra

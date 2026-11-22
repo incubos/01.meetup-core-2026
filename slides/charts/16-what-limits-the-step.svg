@@ -1,11 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="894" viewBox="0 0 1600 894" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
-<rect x="0" y="0" width="1600" height="894" fill="#fff"/>
-<text x="50" y="68" font-size="40" font-weight="700" fill="#1f2933" text-anchor="start">Шаги 1 и 2: время то же. Шаги 4 и 8: память дороже</text>
-<text x="50" y="114" font-size="25" font-weight="400" fill="#64748b" text-anchor="start">Время на одну линию в 128 байт, нс. JMH, OpenJDK 25, Apple M3</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="928" viewBox="0 0 1600 928" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="0" width="1600" height="928" fill="#fff"/>
+<text x="50" y="68" font-size="40" font-weight="700" fill="#1f2933" text-anchor="start">Шаг 1 стоит одинаково на 32 КБ и на 512 МБ, шаги 4 и 8 на 512 МБ дороже</text>
+<text x="50" y="114" font-size="25" font-weight="400" fill="#64748b" text-anchor="start">Время на 128 байт массива, нс. JMH, OpenJDK 25, Apple M3</text>
 <rect x="100" y="212" width="28" height="18" rx="0" fill="#2563d9"/>
-<text x="140" y="230" font-size="24" font-weight="400" fill="#1f2933" text-anchor="start">массив 32 КБ, данные в кэше</text>
+<text x="140" y="230" font-size="24" font-weight="400" fill="#1f2933" text-anchor="start">массив 32 КБ</text>
 <rect x="100" y="248" width="28" height="18" rx="0" fill="#64707d"/>
-<text x="140" y="266" font-size="24" font-weight="400" fill="#1f2933" text-anchor="start">массив 512 МБ, данные в памяти</text>
+<text x="140" y="266" font-size="24" font-weight="400" fill="#1f2933" text-anchor="start">массив 512 МБ</text>
 <line x1="96" y1="690" x2="1504" y2="690" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
 <rect x="140" y="335.48350878061177" width="130" height="354.51649121938823" rx="0" fill="#2563d9"/>
 <text x="205" y="321.48350878061177" font-size="30" font-weight="700" fill="#2563d9" text-anchor="middle">4,19</text>
@@ -31,6 +31,7 @@
 <text x="1395" y="512.0122093947871" font-size="30" font-weight="700" fill="#64707d" text-anchor="middle">1,94</text>
 <text x="1325" y="728" font-size="26" font-weight="400" fill="#1f2933" text-anchor="middle">шаг 8</text>
 <text x="1325" y="764" font-size="22" font-weight="400" fill="#64748b" text-anchor="middle"></text>
-<text x="50" y="810" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">Шаг 1: 0,26 нс на чтение в кэше и 0,27 нс в памяти. В машинном коде сложения идут цепочкой.</text>
-<text x="50" y="854" font-size="26" font-weight="700" fill="#2563d9" text-anchor="start">Шаги 4 и 8 на большом массиве: 63 и 66 ГБ/с по объёму прочитанных линий.</text>
+<text x="50" y="800" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">Проба, одна сумма: 0,25 нс на элемент на 64 КБ и 0,25 на 512 МБ. С лишней операцией между значениями суммы: 0,49 и 0,49.</text>
+<text x="50" y="844" font-size="26" font-weight="700" fill="#2563d9" text-anchor="start">Две независимые суммы при тех же чтениях: 0,13 и 0,14 нс. Время шага 1 задаёт цепочка сложений.</text>
+<text x="50" y="888" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">Шаги 4 и 8 на 512 МБ: объём массива, делённый на время прохода, 63 и 66 ГБ/с.</text>
 </svg>

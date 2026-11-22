@@ -13,6 +13,10 @@ import java.util.SplittableRandom;
  * iteration costs, whether the alignment of the stream matters, an extra read from another array, the content of the
  * array, a chain of dependent reads with an extra read and reads of random blocks that do not wait for each other.
  *
+ * <p>The last two groups sum all elements of an array of 64 KB and of an array of 512 MB and walk from 1 to 48 chains
+ * of dependent reads at once.
+ * The loops of the sums differ in the number of independent sums and in the operations between two values of a sum.
+ *
  * <p>The groups of the burst and of the reads of other lines compare the times of whole passes.
  * They show whether the gain in the time of a pass stays, not in which iterations the mode was on.
  *
@@ -20,6 +24,8 @@ import java.util.SplittableRandom;
  * 128-byte blocks of the array. The cost of a read is the time of a pass divided by the number of reads.
  *
  * <p>Run with {@code make probe-cache}.
+ * With the argument {@code sums} only the group of the sums runs: {@code make asm} prints the machine code of its loops
+ * in such a run.
  */
 public final class CacheProbe {
 
@@ -63,6 +69,16 @@ public final class CacheProbe {
 
     private static final int SMALL_LONGS = 8 * 1024;
 
+    /**
+     * The value that two loops of the sums xor with. It is not final, so the compiler reads it as a variable.
+     */
+    private static long mask = 0x5555_5555_5555_5555L;
+
+    /**
+     * Total reads per timed pass of the group of parallel chains, shared across all chains.
+     */
+    private static final int PARALLEL_READS = 6_000_000;
+
     static volatile long sink;
 
     interface Pass {
@@ -71,6 +87,18 @@ public final class CacheProbe {
 
     public static void main(String[] args) {
         System.out.println("Best of " + PASSES + " passes");
+        if (args.length > 0 && args[0].equals("sums")) {
+            sums(
+                    fill(
+                            SMALL_LONGS,
+                            // The seed
+                            1),
+                    fill(
+                            LARGE_LONGS,
+                            // The seed
+                            42));
+            return;
+        }
         latency();
         firstReadOfBlock();
         long[] small = fill(
@@ -115,6 +143,10 @@ public final class CacheProbe {
         independentReads(
                 small,
                 large);
+        sums(
+                small,
+                large);
+        parallelChains();
     }
 
     // ---- The groups ----
@@ -526,6 +558,85 @@ public final class CacheProbe {
                 large);
     }
 
+    private static void sums(
+            long[] small,
+            long[] large) {
+        System.out.println("sums of all longs of an array of 64 KB and of an array of 512 MB");
+        Pass[] loops = {
+                CacheProbe::sum1, CacheProbe::sumPair, CacheProbe::sumXorOutside, CacheProbe::sumXorInside,
+                CacheProbe::sum2, CacheProbe::sum4, CacheProbe::sum8};
+        // The loops from the second to the fifth take two longs per iteration.
+        // They differ in what stands between two values of a sum.
+        // It is one addition, an addition with a xor or one addition per two longs.
+        String[] names = {
+                "1 sum", "1 sum, two longs per iteration", "1 sum, xor outside the sum", "1 sum, xor inside the sum",
+                "2 sums", "4 sums", "8 sums"};
+        for (int i = 0; i < loops.length; i++) {
+            reportEachRead(
+                    "64 KB, " + names[i],
+                    loops[i],
+                    small,
+                    // A pass over the small array is repeated to be long enough for the clock
+                    1024);
+        }
+        for (int i = 0; i < loops.length; i++) {
+            reportEachRead(
+                    "512 MB, " + names[i],
+                    loops[i],
+                    large,
+                    // One pass over the large array is long enough
+                    1);
+        }
+    }
+
+    private static void parallelChains() {
+        System.out.println("chains of dependent reads at once over a random cycle of 128-byte blocks of 512 MB");
+        int blocks = LARGE_LONGS / BLOCK_LONGS;
+        int[] next = cycle(
+                blocks,
+                // The seed
+                13);
+        long[] a = new long[LARGE_LONGS];
+        int[] order = new int[blocks];
+        int block = 0;
+        for (int i = 0; i < blocks; i++) {
+            a[block * BLOCK_LONGS] = (long) next[block] * BLOCK_LONGS;
+            order[i] = block;
+            block = next[block];
+        }
+        for (int count : ParallelChains.COUNTS) {
+            // The starts are spaced as evenly as possible around the cycle
+            int[] start = new int[count];
+            for (int chain = 0; chain < count; chain++) {
+                start[chain] = order[(int) ((long) chain * blocks / count)] * BLOCK_LONGS;
+            }
+            int steps = PARALLEL_READS / count;
+            long total = ParallelChains.walk(
+                    a,
+                    start,
+                    // A quarter of a pass before the timer
+                    steps / 4);
+            double best = Double.MAX_VALUE;
+            for (int i = 0; i < PASSES; i++) {
+                long begin = System.nanoTime();
+                total += ParallelChains.walk(
+                        a,
+                        start,
+                        steps);
+                best = Math.min(
+                        best,
+                        (System.nanoTime() - begin) / 1e6);
+            }
+            sink = total;
+            System.out.printf(
+                    // The time of a pass and the time per read of any chain
+                    "  %-38s %8.3f ms   %6.2f ns per read%n",
+                    count + " chains",
+                    best,
+                    best * 1e6 / ((double) steps * count));
+        }
+    }
+
     private static String chainName(
             int bytes,
             int period) {
@@ -799,6 +910,115 @@ public final class CacheProbe {
     }
 
     /**
+     * One sum of all longs, one long per iteration.
+     */
+    private static long sum1(long[] a) {
+        long s = 0;
+        for (int i = 0; i < a.length; i++) {
+            s += a[i];
+        }
+        return s;
+    }
+
+    /**
+     * One sum of all longs, two longs per iteration. The length of the array is a multiple of 2.
+     */
+    private static long sumPair(long[] a) {
+        long s = 0;
+        for (int i = 0; i < a.length; i += 2) {
+            s += a[i];
+            s += a[i + 1];
+        }
+        return s;
+    }
+
+    /**
+     * One sum of all longs, two longs per iteration.
+     * Every long is xored with the mask before the addition, so one addition stands between two values of the sum.
+     * The length of the array is a multiple of 2.
+     */
+    private static long sumXorOutside(long[] a) {
+        long m = mask;
+        long s = 0;
+        for (int i = 0; i < a.length; i += 2) {
+            s += a[i] ^ m;
+            s += a[i + 1] ^ m;
+        }
+        return s;
+    }
+
+    /**
+     * One sum of all longs, two longs per iteration.
+     * The sum is xored with the mask after every addition, so an addition and a xor stand between two values of the
+     * sum.
+     * The length of the array is a multiple of 2.
+     */
+    private static long sumXorInside(long[] a) {
+        long m = mask;
+        long s = 0;
+        for (int i = 0; i < a.length; i += 2) {
+            s = (s + a[i]) ^ m;
+            s = (s + a[i + 1]) ^ m;
+        }
+        return s;
+    }
+
+    /**
+     * Two independent sums, two longs per iteration. The length of the array is a multiple of 2.
+     */
+    private static long sum2(long[] a) {
+        long s0 = 0;
+        long s1 = 0;
+        for (int i = 0; i < a.length; i += 2) {
+            s0 += a[i];
+            s1 += a[i + 1];
+        }
+        return s0 + s1;
+    }
+
+    /**
+     * Four independent sums, four longs per iteration. The length of the array is a multiple of 4.
+     */
+    private static long sum4(long[] a) {
+        long s0 = 0;
+        long s1 = 0;
+        long s2 = 0;
+        long s3 = 0;
+        for (int i = 0; i < a.length; i += 4) {
+            s0 += a[i];
+            s1 += a[i + 1];
+            s2 += a[i + 2];
+            s3 += a[i + 3];
+        }
+        return s0 + s1 + s2 + s3;
+    }
+
+    /**
+     * Eight independent sums, eight longs per iteration. The length of the array is a multiple of 8.
+     */
+    private static long sum8(long[] a) {
+        long s0 = 0;
+        long s1 = 0;
+        long s2 = 0;
+        long s3 = 0;
+        long s4 = 0;
+        long s5 = 0;
+        long s6 = 0;
+        long s7 = 0;
+        for (int i = 0; i < a.length; i += 8) {
+            s0 += a[i];
+            s1 += a[i + 1];
+            s2 += a[i + 2];
+            s3 += a[i + 3];
+            s4 += a[i + 4];
+            s5 += a[i + 5];
+            s6 += a[i + 6];
+            s7 += a[i + 7];
+        }
+        return s0 + s1 + s2 + s3 + s4 + s5 + s6 + s7;
+    }
+
+    /**
      * A chain that steps by one 128-byte block: the element at the start of every block holds the index of the next
      * block.
      */
@@ -889,6 +1109,43 @@ public final class CacheProbe {
             Pass pass,
             long[] large) {
         sink = pass.run(large) + pass.run(large);
+    }
+
+    /**
+     * Times {@code repeats} passes of a loop over one array.
+     * It prints the time of all repeats and the time per long that the loop reads.
+     */
+    private static void reportEachRead(
+            String name,
+            Pass pass,
+            long[] a,
+            int repeats) {
+        long total = 0;
+        // About 100 million reads before the timer on the small array
+        int warmUp = Math.max(
+                // At least three passes, which is more reads on the large array
+                3,
+                (int) (100_000_000L / a.length));
+        for (int i = 0; i < warmUp; i++) {
+            total += pass.run(a);
+        }
+        double best = Double.MAX_VALUE;
+        for (int i = 0; i < PASSES; i++) {
+            long start = System.nanoTime();
+            for (int r = 0; r < repeats; r++) {
+                total += pass.run(a);
+            }
+            best = Math.min(
+                    best,
+                    (System.nanoTime() - start) / 1e6);
+        }
+        sink = total;
+        System.out.printf(
+                // The time of all repeats of the pass and the time per long
+                "  %-38s %8.3f ms   %6.3f ns per read%n",
+                name,
+                best,
+                best * 1e6 / ((double) a.length * repeats));
     }
 
     private static void report(

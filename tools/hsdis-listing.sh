@@ -1,9 +1,14 @@
 #!/bin/bash
 # Prints the machine code of a method that HotSpot printed with PrintAssembly and the library hsdis, from the standard
-# input. The listing is the last C2 version of the method, or the first one with FIRST=1 in the environment. It starts
-# at the verified entry point and ends before the exception handler. An address inside the code of the method becomes an
-# offset from the entry point and an address of a jump outside it becomes <outside>. The offsets of the code do not
-# change between runs, but a constant that the method builds from pieces of an address of a runtime stub does.
+# input.
+# The listing is the last C2 version of the method. With FIRST=1 in the environment it is the first one.
+# With ONLY=1 the script fails when the output has more than one C2 version of the method.
+# Versions that the JIT compiled for an entry in the middle of a loop do not count: the script skips them.
+# The listing starts at the verified entry point and ends before the exception handler.
+# An address inside the code of the method becomes an offset from the entry point and an address of a jump outside it
+# becomes <outside>.
+# The offsets of the code do not change between runs, but a constant that the method builds from pieces of an address
+# of a runtime stub does.
 #
 # Usage: tools/hsdis-listing.sh <method as the log names it> < output.txt
 # For example: tools/hsdis-listing.sh Scoring::scoreStatic < build/asm/score-static.txt
@@ -14,7 +19,7 @@ if [ -z "$1" ]; then
     echo "Usage: $0 <method as the log names it> < output.txt" >&2
     exit 2
 fi
-awk -v name="$1" -v first="${FIRST:-0}" '
+awk -v name="$1" -v first="${FIRST:-0}" -v only="${ONLY:-0}" '
   function hex(text,    value, i, digit) {
     value = 0
     for (i = 1; i <= length(text); i++) {
@@ -42,6 +47,7 @@ awk -v name="$1" -v first="${FIRST:-0}" '
     return out line
   }
   /^Compiled method \(c2\)/ {
+    if (named($0)) versions++
     inside = named($0) && !(first && taken)
     if (inside) { delete rows; delete kinds; n = 0; taken = 1; code = 0; ended = 0; instructions = 0; base = -1 }
     next
@@ -78,7 +84,14 @@ awk -v name="$1" -v first="${FIRST:-0}" '
     rows[++n] = offsets(line, "")
   }
   END {
-    if (instructions == 0) { print "Нет декодированных инструкций C2 для " name ": проверьте, что hsdis установлена" > "/dev/stderr"; exit 1 }
+    if (instructions == 0) {
+      print "Нет декодированных инструкций C2 для " name ": проверьте, что hsdis установлена" > "/dev/stderr"
+      exit 1
+    }
     if (!ended) { print "Секция метода " name " не закончилась: вывод оборван" > "/dev/stderr"; exit 1 }
+    if (only && versions > 1) {
+      print "У метода " name " версий C2 в выводе: " versions ", нужна одна" > "/dev/stderr"
+      exit 1
+    }
     for (i = 1; i <= n; i++) print rows[i]
   }'

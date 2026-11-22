@@ -126,3 +126,25 @@ dependent chain with a step of 128 bytes and an extra read in the hops
   extra read at +192 B every hop            9.142 ms     2.18 ns per block
 one read of every 128-byte block in random order, no read waits for another
   independent reads                        15.698 ms     3.74 ns per block
+sums of all longs of an array of 64 KB and of an array of 512 MB
+  64 KB, 1 sum                              2.069 ms    0.247 ns per read
+  64 KB, 1 sum, two longs per iteration     2.066 ms    0.246 ns per read
+  64 KB, 1 sum, xor outside the sum         2.083 ms    0.248 ns per read
+  64 KB, 1 sum, xor inside the sum          4.127 ms    0.492 ns per read
+  64 KB, 2 sums                             1.051 ms    0.125 ns per read
+  64 KB, 4 sums                             0.711 ms    0.085 ns per read
+  64 KB, 8 sums                             0.664 ms    0.079 ns per read
+  512 MB, 1 sum                            16.678 ms    0.249 ns per read
+  512 MB, 1 sum, two longs per iteration   16.724 ms    0.249 ns per read
+  512 MB, 1 sum, xor outside the sum       17.360 ms    0.259 ns per read
+  512 MB, 1 sum, xor inside the sum        33.212 ms    0.495 ns per read
+  512 MB, 2 sums                            9.236 ms    0.138 ns per read
+  512 MB, 4 sums                            8.332 ms    0.124 ns per read
+  512 MB, 8 sums                            8.412 ms    0.125 ns per read
+chains of dependent reads at once over a random cycle of 128-byte blocks of 512 MB
+  1 chains                                627.723 ms   104.62 ns per read
+  4 chains                                158.013 ms    26.34 ns per read
+  8 chains                                 82.828 ms    13.80 ns per read
+  16 chains                                45.558 ms     7.59 ns per read
+  32 chains                                28.330 ms     4.72 ns per read
+  48 chains                                28.104 ms     4.68 ns per read

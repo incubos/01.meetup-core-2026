@@ -284,11 +284,13 @@ function forecastLegend(x, y) {
 
 // Vertical bars with a number above each one. A bar label is a string or a list of lines.
 // The mark field draws the red forecast bar.
-function vbars({ bars, digits, x0 = 100, x1 = 1540, base = 765, top = 300, share = 0.55 }) {
+function vbars({ bars, digits, x0 = 100, x1 = 1540, base = 765, top = 300, share = 0.55, valueAtBar = false }) {
   const max = Math.max(...bars.flatMap(bar => [bar.value, bar.mark ?? 0]));
   const slot = (x1 - x0) / bars.length;
   const width = slot * share;
   const height = value => (base - top) * value / max;
+  // The number stands above the bar and the mark. With valueAtBar it stays at the bar when the mark is far above it.
+  const valueTop = (barTop, markY) => (valueAtBar && barTop - markY > 50 ? barTop : Math.min(barTop, markY));
   return [
     line(x0 - 4, base, x1 + 4, base, C.grid),
     bars.map((bar, i) => {
@@ -299,7 +301,7 @@ function vbars({ bars, digits, x0 = 100, x1 = 1540, base = 765, top = 300, share
       return [
         rect(center - width / 2, barTop, width, height(bar.value), bar.color ?? C.bar),
         bar.mark === undefined ? [] : line(center - reach, markY, center + reach, markY, C.red, { width: 6 }),
-        text(center, Math.min(barTop, markY) - 16, ru(bar.value, digits), { size: 32, weight: 700, anchor: 'middle' }),
+        text(center, valueTop(barTop, markY) - 16, ru(bar.value, digits), { size: 32, weight: 700, anchor: 'middle' }),
         [bar.label].flat().map((part, n) => text(center, base + 36 + n * 34, part, { size: 28, anchor: 'middle' })),
       ];
     }),
@@ -1282,7 +1284,7 @@ charts['13-stride-32kb'] = () => {
   const faster = us.every((value, i) => i === 0 || value < us[i - 1]);
   expect('13', faster, 'с каждым шагом проход быстрее', ...us);
   return frame(
-    '32 КБ, данные в кэше L1: меньше работы, меньше времени',
+    '32 КБ, массив меньше кэша L1: меньше работы, меньше времени',
     `Время одного прохода по long[], мкс. JMH, ${jdk('StrideBench')}, ${machine()}`,
     forecastLegend(830, 270),
     vbars({
@@ -1372,6 +1374,137 @@ charts['15-cache-lines'] = () => {
   );
 };
 
+// The time per read or per block of a probe row, computed from the time of the pass.
+// The row must be given in the expected unit and its two columns must agree: the time of the pass divided by the number
+// of reads of the pass is the printed time per read, up to the rounding of both columns.
+function perRead(row, reads, name, unit = 'read') {
+  if (row.unit !== unit) throw new Error(`${name}: время дано не на ${unit === 'read' ? 'чтение' : 'блок'}`);
+  const fromPass = row.ms * 1e6 / reads;
+  const rounding = row.nsStep / 2 + row.msStep / 2 * 1e6 / reads;
+  if (!(row.ms > 0 && row.ns > 0) || Math.abs(fromPass - row.ns) > rounding + 1e-9) {
+    throw new Error(`${name}: время прохода ${row.ms} мс и время чтения ${row.ns} нс не сходятся`);
+  }
+  return fromPass;
+}
+
+const SUM_LOOPS = {
+  one: '1 sum',
+  pair: '1 sum, two longs per iteration',
+  xorOutside: '1 sum, xor outside the sum',
+  xorInside: '1 sum, xor inside the sum',
+  two: '2 sums',
+  four: '4 sums',
+  eight: '8 sums',
+};
+
+// The time per long of every loop of the sums on the small and on the large array.
+// The file is the recorded output of the probe or the output of the run that printed the machine code of the loops.
+// The small array has 8192 longs and a pass over it is repeated 1024 times. The large array has 67,108,864 longs.
+function sums(path = 'extra/cache-probe.txt') {
+  const row = probeLookup(path);
+  const title = 'sums of all longs of an array of 64 KB and of an array of 512 MB';
+  const read = (size, reads) => Object.fromEntries(Object.entries(SUM_LOOPS).map(([key, loop]) => {
+    const name = `${size}, ${loop}`;
+    return [key, perRead(row(title, name), reads, name)];
+  }));
+  return { small: read('64 KB', 8192 * 1024), large: read('512 MB', 67108864) };
+}
+
+// The relations between the loops of the sums that the slides and RESEARCH.md state.
+// They must hold in the recorded output of the probe and in the run that printed the machine code of the loops.
+function sumClaims() {
+  const runs = [['extra/cache-probe.txt', 'в записи пробы'], ['extra/asm-sums-log.txt', 'в запуске с листингами']];
+  const within = (a, b, share) => Math.abs(a / b - 1) < share;
+  for (const [path, run] of runs) {
+    const sum = sums(path);
+    const places = [sum.small, sum.large];
+    expect('sums', places.every(place => within(place.pair, place.one, 0.1)),
+      `${run} одна сумма с одним и с двумя элементами за итерацию различается меньше чем на 10 %`,
+      ...places.flatMap(place => [place.one, place.pair]));
+    expect('sums', places.every(place => within(place.xorOutside, place.pair, 0.1)),
+      `${run} xor вне суммы меняет время на элемент меньше чем на 10 %`,
+      ...places.flatMap(place => [place.pair, place.xorOutside]));
+    const longer = places.map(place => place.xorInside / place.pair);
+    expect('sums', longer.every(value => value > 1.8 && value < 2.2),
+      `${run} с xor внутри суммы проход в 1,8–2,2 раза дольше`, ...longer);
+    const gain = places.map(place => place.pair / place.two);
+    expect('sums', gain.every(value => value > 1.7 && value < 2.2),
+      `${run} две независимые суммы при тех же чтениях идут в 1,7–2,2 раза быстрее одной`, ...gain);
+    const { two, four, eight } = sum.large;
+    expect('sums', four <= two && eight <= two, `${run} на 512 МБ четыре и восемь сумм не медленнее двух`,
+      two, four, eight);
+    expect('sums', within(eight, four, 0.05),
+      `${run} на 512 МБ времена четырёх и восьми сумм различаются меньше чем на 5 %`, four, eight);
+    expect('sums', sum.small.four < sum.small.two && sum.small.eight < sum.small.two,
+      `${run} на 64 КБ четыре и восемь сумм быстрее двух`, sum.small.two, sum.small.four, sum.small.eight);
+    expect('sums', sum.small.four < four && sum.small.eight < eight,
+      `${run} четыре и восемь сумм на 64 КБ быстрее, чем на 512 МБ`, sum.small.four, four, sum.small.eight, eight);
+    const single = ['one', 'pair', 'xorOutside', 'xorInside'];
+    expect('sums', single.every(loop => within(sum.large[loop], sum.small[loop], 0.1)),
+      `${run} у циклов с одной суммой время на 64 КБ и на 512 МБ различается меньше чем на 10 %`,
+      ...single.flatMap(loop => [sum.small[loop], sum.large[loop]]));
+  }
+}
+
+const CHAIN_COUNTS = [1, 4, 8, 16, 32, 48];
+
+// The time per read when several chains of dependent reads go at once, by the number of chains.
+// All the chains together make 6 million reads per pass.
+function parallelChains() {
+  const row = probeLookup('extra/cache-probe.txt');
+  const title = 'chains of dependent reads at once over a random cycle of 128-byte blocks of 512 MB';
+  return CHAIN_COUNTS.map(count => {
+    const name = `${count} chains`;
+    return perRead(row(title, name), Math.floor(6e6 / count) * count, name);
+  });
+}
+
+charts['17-parallel-chains'] = () => {
+  const ns = parallelChains();
+  const [one, four, , sixteen, thirtyTwo, fortyEight] = ns;
+  expect('17', Math.abs(four * 4 / one - 1) < 0.05, 'четыре цепочки читают вчетверо быстрее одной, в пределах 5 %',
+    one, four);
+  const faster = ns.slice(1, 5).every((value, i) => value < ns[i]);
+  expect('17', faster, 'до 32 цепочек каждая следующая точка быстрее предыдущей', ...ns.slice(0, 5));
+  const level = Math.abs(fortyEight / thirtyTwo - 1) < 0.01;
+  expect('17', level, 'лучшие времена 32 и 48 цепочек различаются меньше чем на 1 %', thirtyTwo, fortyEight);
+  const independentName = 'independent reads';
+  const independent = perRead(
+    probeLookup('extra/cache-probe.txt')(
+      'one read of every 128-byte block in random order, no read waits for another', independentName),
+    // One read of every 128-byte block of 512 MB
+    4194304,
+    independentName,
+    'block',
+  );
+  // Reads per microsecond
+  const rate = ns.map(value => 1000 / value);
+  return frame(
+    `32 цепочки читают ${times(one / thirtyTwo)} быстрее одной, 48 цепочек — как 32 (±1 %)`,
+    `Чтений в микросекунду в цикле с несколькими цепочками зависимых чтений. Массив 512 МБ, ${machine()}`,
+    line(830, 262, 886, 262, C.red, { width: 6 }),
+    text(906, 270, 'прогноз: темп одной цепочки, умноженный на их число', { size: 26 }),
+    vbars({
+      digits: 0,
+      top: 330,
+      base: 700,
+      valueAtBar: true,
+      bars: CHAIN_COUNTS.map((count, i) => ({
+        label: `${count} ${plural(count, 'цепочка', 'цепочки', 'цепочек')}`,
+        value: rate[i],
+        mark: rate[0] * count,
+        color: count === 32 ? C.blue : C.bar,
+      })),
+    }),
+    notes(
+      790,
+      [`Одна цепочка: ${short(one)} нс на чтение. 16 цепочек: ${short(sixteen)} нс.`
+        + ` 32 и 48 цепочек: ${short(thirtyTwo)} и ${short(fortyEight)} нс.`],
+      [`Обход, где адрес блока берётся из таблицы, а не из прочитанного блока: ${short(independent)} нс на блок.`],
+    ),
+  );
+};
+
 charts['16-what-limits-the-step'] = () => {
   const cacheLongs = 4096;
   const memoryLongs = 67108864;
@@ -1381,15 +1514,27 @@ charts['16-what-limits-the-step'] = () => {
   const cache = steps.map(step => perLine(cacheLongs, step));
   const memory = steps.map(step => perLine(memoryLongs, step));
   const ratio = steps.map((_, i) => memory[i] / cache[i]);
-  const close = value => value > 0.9 && value < 1.2;
-  expect('16', close(ratio[0]) && close(ratio[1]), 'на шагах 1 и 2 память и кэш стоят почти одинаково', ...ratio);
-  expect('16', ratio[2] > 1.5 && ratio[3] > 3, 'на шагах 4 и 8 память дороже кэша', ...ratio);
-  const perRead = [cacheLongs, memoryLongs].map(size => jmh('StrideBench', 'stride1', { size }) / size);
+  const close = value => value > 0.8 && value < 1.2;
+  expect('16', close(ratio[0]) && close(ratio[1]),
+    'на шагах 1 и 2 время на 128 байт на 512 МБ и на 32 КБ различается меньше чем на 20 %', ...ratio);
+  expect('16', ratio[2] > 1 && ratio[3] > 1, 'на шагах 4 и 8 время на 128 байт на 512 МБ больше, чем на 32 КБ',
+    ...ratio);
+  sumClaims();
+  const sum = sums();
+  // A line of 128 bytes is 16 longs
+  const stepOne = [cache[0] / 16, memory[0] / 16];
+  const probeOne = [sum.small.one, sum.large.one];
+  expect('16', stepOne.every((value, i) => Math.abs(value / probeOne[i] - 1) < 0.1),
+    'время на элемент у шага 1 в JMH и у одной суммы в пробе различается меньше чем на 10 %', ...stepOne, ...probeOne);
+  const lineClaim = 'на 512 МБ четыре суммы и шаги 4 и 8 различаются по времени на 128 байт меньше чем на 10 %';
+  const sumLine = sum.large.four * 16;
+  expect('16', [memory[2], memory[3]].every(step => Math.abs(sumLine / step - 1) < 0.1), lineClaim,
+    sumLine, memory[2], memory[3]);
   const gbPerSecond = [memory[2], memory[3]].map(ns => 128 / ns);
   return frame(
-    'Шаги 1 и 2: время то же. Шаги 4 и 8: память дороже',
-    `Время на одну линию в 128 байт, нс. JMH, ${jdk('StrideBench')}, ${machine()}`,
-    legend(100, 230, [[C.blue, 'массив 32 КБ, данные в кэше'], [C.dark, 'массив 512 МБ, данные в памяти']]),
+    'Шаг 1 стоит одинаково на 32 КБ и на 512 МБ, шаги 4 и 8 на 512 МБ дороже',
+    `Время на 128 байт массива, нс. JMH, ${jdk('StrideBench')}, ${machine()}`,
+    legend(100, 230, [[C.blue, 'массив 32 КБ'], [C.dark, 'массив 512 МБ']]),
     groupedBars({
       digits: 2,
       top: 330,
@@ -1402,11 +1547,12 @@ charts['16-what-limits-the-step'] = () => {
       })),
     }),
     notes(
-      810,
-      [`Шаг 1: ${ru(perRead[0], 2)} нс на чтение в кэше и ${ru(perRead[1], 2)} нс в памяти. В машинном коде сложения`
-        + ` идут цепочкой.`],
-      [`Шаги 4 и 8 на большом массиве: ${gbPerSecond.map(short).join(' и ')} ГБ/с по объёму прочитанных линий.`,
-        { weight: 700, fill: C.blue }],
+      800,
+      [`Проба, одна сумма: ${ru(sum.small.pair, 2)} нс на элемент на 64 КБ и ${ru(sum.large.pair, 2)} на 512 МБ.`
+        + ` С лишней операцией между значениями суммы: ${ru(sum.small.xorInside, 2)} и ${ru(sum.large.xorInside, 2)}.`],
+      [`Две независимые суммы при тех же чтениях: ${ru(sum.small.two, 2)} и ${ru(sum.large.two, 2)} нс.`
+        + ' Время шага 1 задаёт цепочка сложений.', { weight: 700, fill: C.blue }],
+      [`Шаги 4 и 8 на 512 МБ: объём массива, делённый на время прохода, ${gbPerSecond.map(short).join(' и ')} ГБ/с.`],
     ),
   );
 };
@@ -1626,6 +1772,11 @@ function slideLines() {
   const periodRow = probeLookup('extra/cache-probe.txt');
   const periodTitle = 'step of 128 bytes and one read at +64 B every `period` iterations';
   const probe = ['never', 'period 16384', 'period 64'].map(name => periodRow(periodTitle, name).ms);
+  // The fifth row uses fresh random values
+  const fills = ['random', 'zeros', 'small numbers', 'address-like', 'random again']
+    .map(kind => periodRow('content of the array', `${kind}, 128 B`).ms);
+  const otherArray = ['extra read at +64 B of the other array', 'no extra read']
+    .map(name => periodRow('step of 128 bytes and one read every 64 iterations from another array', name).ms);
   const mixedGain = times(branchBench('sumIfLargeMixed', false) / branchBench('sumIfLargeMixed', true));
   const gcRun = order => jmhIn('extra/GcDefault.json', 'LocalityBench', 'sum', { size: big, order }) / 1e6;
   const g = {
@@ -1648,13 +1799,11 @@ function slideLines() {
   const traced = slowWindowTrace();
   const slowEnd = lagging?.end ?? 0;
   expect('slides', slowEnd === 9.5, 'в демо медленное окно заканчивается на отметке 9,5 с', slowEnd);
-  const cache = probeLookup('extra/cache-probe.txt');
-  const dependent = cache('dependent reads over a random cycle of 128-byte blocks, by the size of the array',
-    '512 MB').ns;
-  const independent = cache('one read of every 128-byte block in random order, no read waits for another',
-    'independent reads').ns;
-  const parallel = Math.round(dependent / independent);
-  expect('slides', parallel > 15 && parallel < 45, 'независимые чтения идут в 15–45 раз чаще зависимых', parallel);
+  const chains = parallelChains();
+  const sumRows = [sums().small, sums().large];
+  const perLong = loop => sumRows.map(place => ru(place[loop], 2)).join(' и ');
+  const stepCost = [4, 8].map(step => jmh('StrideBench', `stride${step}`, { size: 67108864 }) * 4096
+    / (jmh('StrideBench', `stride${step}`, { size: 4096 }) * 67108864));
   const lineBytes = Number(cacheLineBytes());
   expect('slides', lineBytes >= 128, 'шаг 16 не пропускает линии, которые читает шаг 8', lineBytes);
   expect('slides', share > 0.35 && share < 0.65, half, share);
@@ -1689,6 +1838,9 @@ function slideLines() {
     `- Если изредка читать ещё и пропущенный соседний блок, проход ускоряется: с ${ru(probe[0], 1)} до`
       + ` ${ru(probe[1], 1)} мс`
       + ` при одном таком чтении на 16 тысяч итераций и до ${ru(probe[2], 1)} мс при чтении раз в 64 итерации`,
+    `- На четырёх проверенных заполнениях массива проход с шагом 128 байт занял ${ru(Math.min(...fills), 1)}–`
+      + `${ru(Math.max(...fills), 1)} мс. Чтение из другого массива проход не ускорило: ${ru(otherArray[0], 1)} мс`
+      + ` против ${ru(otherArray[1], 1)} мс без него`,
     `Условия лабораторные: Serial GC и молодое поколение 2 ГБ. С G1 и молодым поколением по умолчанию (куча 3 ГБ)`
       + ` обход после сборки занял ${g.afterGc} мс при ${g.sorted} мс после сортировки и ${g.allocation} мс в порядке`
       + ` добавления. В пробе такая сборка перенесла ${movedShare} % объектов: ещё одна сборка прошла раньше, при`
@@ -1707,19 +1859,18 @@ function slideLines() {
     `- Всего за окно записано ${events(traced)} тыс. таких событий и вдвое больше строк журнала о входе в версию`
       + ` цикла, которую C2 собрал на ${ru(traced.trace.entered[0].at, 1)} с, до первого переключения.`
       + ` До привязки за прогон таких событий ${traced.trace.eventsBefore}`,
-    `- Читаем случайные места массива, каждое чтение ждёт предыдущее: **${short(dependent)} нс** на чтение`,
-    `- Адреса блоков берём из отдельного массива, следующий адрес не зависит от значения в предыдущем блоке:`
-      + ` **${short(independent)} нс** на чтение`,
-    '- **Закон Литтла:** запросов в работе = время ответа / интервал между ответами.'
-      + ` Отношение ${short(dependent)} нс к ${short(independent)} нс по точным значениям примерно **${parallel}**`,
-    `**Как в магазине.** Покупатель проводит в нём ${Math.round(dependent)}`
-      + ` ${plural(Math.round(dependent), 'секунду', 'секунды', 'секунд')}, и каждые ${short(independent)} секунды`
-        + ` кто-то выходит.`
-      + ` Значит, внутри около ${parallel} человек. По такой оценке у ядра около ${parallel} запросов к памяти ждут`
-        + ` ответа`
-      + ' одновременно, если задержка не меняется.',
+    'В каждом прочитанном элементе лежит индекс следующего, поэтому цепочка ждёт каждое чтение.'
+      + ` Одна цепочка: одно чтение за ${short(chains[0])} нс. 16 цепочек в одном цикле, у каждой свой индекс:`
+      + ` итерация, где каждая делает по чтению, занимает ${short(chains[3] * 16)} нс, а не`
+      + ` 16 × ${short(chains[0])} нс. В среднем одно чтение каждые ${short(chains[3])} нс.`,
+    `- **Время шага 1 задаёт цепочка сложений:** одна сумма стоит ${perLong('pair')} нс на элемент на 64 КБ и на`
+      + ` 512 МБ, с лишней операцией между значениями суммы ${perLong('xorInside')}, с двумя независимыми суммами`
+      + ` ${perLong('two')}`,
+    `- **На шагах 4 и 8 время на 128 байт массива на 512 МБ больше, чем на 32 КБ:** в ${ru(stepCost[0], 1)} и`
+      + ` ${ru(stepCost[1], 1)} раза`,
     `Линия на схеме такого размера, как показывает \`sysctl hw.cachelinesize\` на этом ноутбуке: ${lineBytes} байт.`
-      + ` Это линия кэша L2, в L1 она вдвое короче. Шаг 16 берёт из памяти те же линии, что шаг 8: он ${sixteen}.`,
+      + ` В XNU, ядре macOS, это размер линии кэша L2. На каждые 128 байт массива шаг 8 берёт два \`long\`,`
+      + ` шаг 16 — один: он ${sixteen}.`,
     `- На 10 тыс. объектов сортировка замедлила обход ${times(small[1] / small[0])}`
       + ` (${short(small[0] / 1e3)} и ${short(small[1] / 1e3)} мкс), на 10 млн ${times(q3)}`,
   ];
@@ -1731,10 +1882,15 @@ function probeGroups(path) {
   const groups = new Map();
   let group = null;
   for (const row of lines(path)) {
-    const match = row.match(/^ {2}(.+?)\s+([\d.,]+) ms\s+([\d.,]+) ns per (?:block|read)$/);
+    const match = row.match(/^ {2}(.+?)\s+(\d+(?:[.,]\d+)?) ms\s+(\d+(?:[.,]\d+)?) ns per (block|read)$/);
     if (match && group) {
       if (group.has(match[1])) throw new Error(`${path}: строка «${match[1]}» повторяется в группе`);
-      group.set(match[1], { ms: Number(match[2].replace(',', '.')), ns: Number(match[3].replace(',', '.')) });
+      const [ms, ns] = [match[2], match[3]].map(number => Number(number.replace(',', '.')));
+      // The step of the last printed digit of each column
+      const [msStep, nsStep] = [match[2], match[3]].map(number => 10 ** -(number.split(/[.,]/)[1]?.length ?? 0));
+      group.set(match[1], { ms, ns, unit: match[4], msStep, nsStep });
+    } else if (/ ns per (block|read)$/.test(row)) {
+      throw new Error(`${path}: строка «${row.trim()}» не разобрана`);
     } else if (row.trim() && !row.startsWith(' ') && !/^(Array of|Best of) /.test(row)) {
       if (groups.has(row)) throw new Error(`${path}: группа «${row}» повторяется`);
       group = new Map();
@@ -1754,7 +1910,7 @@ function probeLookup(path) {
   };
 }
 
-// Claims of the README section about the step of 16 that rest on the output of StrideProbe
+// Claims of RESEARCH.md about the step of 16 that rest on the output of StrideProbe
 function probeClaims() {
   const result = probeLookup('extra/stride-probe.txt');
   const time = (title, name) => result(title, name).ms;
@@ -1824,7 +1980,7 @@ function probeClaims() {
   }
 }
 
-// Claims of the README section about the step of 16 that rest on the output of CacheProbe
+// Claims of RESEARCH.md about the step of 16 that rest on the output of CacheProbe
 function cacheClaims() {
   const result = probeLookup('extra/cache-probe.txt');
   const time = (title, name) => result(title, name).ms;
@@ -1833,24 +1989,32 @@ function cacheClaims() {
   const latencyTitle = 'dependent reads over a random cycle of 128-byte blocks, by the size of the array';
   const latency = size => result(latencyTitle, size).ns;
   const first = ['16 KB', '32 KB', '64 KB', '128 KB'].map(latency);
-  expect('probe', first.every(ns => ns < 2.5), 'зависимое чтение из L1 (до 128 КБ) стоит меньше 2,5 нс', ...first);
+  expect('probe', first.every(ns => ns < 2.5), 'на массивах до 128 КБ зависимое чтение стоит меньше 2,5 нс', ...first);
   const second = ['256 KB', '512 KB', '1 MB', '2 MB', '4 MB', '8 MB'].map(latency);
-  const secondClaim = 'зависимое чтение из L2 (от 256 КБ до 8 МБ) стоит от 4 до 9 нс';
+  const secondClaim = 'на массивах от 256 КБ до 8 МБ зависимое чтение стоит от 4 до 9 нс';
   expect('probe', second.every(ns => ns > 4 && ns < 9), secondClaim, ...second);
   const memory = ['128 MB', '512 MB'].map(latency);
-  const memoryClaim = 'чтение из памяти (от 128 МБ) стоит около 100 нс';
+  const memoryClaim = 'на массивах от 128 МБ зависимое чтение стоит от 90 до 115 нс';
   expect('probe', memory.every(ns => ns > 90 && ns < 115), memoryClaim, ...memory);
   const edge = [latency('8 MB'), latency('16 MB'), latency('24 MB'), latency('32 MB')];
-  expect('probe', edge[1] < edge[0] * 2.5, 'на 16 МБ чтение ещё близко к L2', edge[0], edge[1]);
-  expect('probe', edge[2] > edge[0] * 3 && edge[3] > edge[1] * 3, 'за 16 МБ чтение в разы дороже', ...edge);
+  expect('probe', edge[1] > edge[0] && edge[1] < edge[0] * 2.5,
+    'на 16 МБ зависимое чтение дороже, чем на 8 МБ, меньше чем в 2,5 раза', edge[0], edge[1]);
+  expect('probe', edge[2] > edge[0] * 3 && edge[3] > edge[1] * 3,
+    'на 24 и 32 МБ зависимое чтение дороже, чем на 8 и 16 МБ, больше чем втрое', ...edge);
 
   const lineTitle = 'random cycle over 4 MB, what follows the first read of a block';
-  const alone = result(lineTitle, 'one read per block').ns;
-  // Two reads of a block cost twice the average. The second one costs that minus the first one.
-  const secondRead = name => 2 * result(lineTitle, name).ns - alone;
-  const [far, near] = [secondRead('then a read at +64 B'), secondRead('then a read at +32 B')];
-  expect('probe', far > 4, 'второе чтение на 64 байта дальше стоит как чтение из L2: больше 4 нс', far);
-  expect('probe', near < 3, 'второе чтение на 32 байта дальше стоит как чтение из L1: меньше 3 нс', near);
+  const lineRows = ['one read per block', 'then a read at +64 B', 'then a read at +32 B']
+    .map(name => result(lineTitle, name));
+  expect('probe', lineRows.every(row => row.unit === 'read'), 'в группе второго чтения время дано на чтение',
+    ...lineRows.map(row => row.unit));
+  const [alone, far, near] = lineRows.map(row => row.ns);
+  expect('probe', far > near * 1.5,
+    'цепочка со вторым чтением через 64 байта медленнее цепочки со вторым чтением через 32 байта в 1,5 раза и больше',
+    near, far);
+  expect('probe', Math.abs(far / alone - 1) < 0.1,
+    'среднее время на чтение у цепочки со вторым чтением через 64 байта и у цепочки с одним чтением на блок'
+      + ' различается меньше чем на 10 %',
+    alone, far);
 
   // An extra read that does not speed the stream up may still slow it down a little
   const notFaster = (ms, reference) => ms > reference * 0.95 && ms < reference * 1.2;
@@ -1912,7 +2076,7 @@ function cacheClaims() {
   const parityTitle = 'step of 128 bytes and a second read of a block of the same parity in every iteration';
   const parity = blocks => time(parityTitle, `second read at ${blocks} blocks`);
   const slowed = ['-32', '-8', '-4', '-2', '-1', '+1', '+2', '+4', '+8'].map(parity);
-  const slowedClaim = 'второе чтение блока той же чётности замедляет шаг 128 байт, хотя блок уже в L1';
+  const slowedClaim = 'второе чтение блока той же чётности замедляет шаг 128 байт';
   expect('probe', slowed.every(ms => ms > single * 1.2), slowedClaim, single, ...slowed);
   const decayClaim = 'чем ближе второе чтение к потоку, тем медленнее цикл';
   const behind = ['-1', '-8', '-32'].map(parity);
@@ -1958,11 +2122,11 @@ function cacheClaims() {
   const chainTitle = 'dependent chain with a step of 128 bytes and an extra read in the hops';
   const chain = name => result(chainTitle, name).ns;
   const plainChain = chain('plain chain');
-  const plainClaim = 'зависимая цепочка с шагом 128 байт стоит между L2 и памятью: от 6 до 12 нс на шаг';
+  const plainClaim = 'зависимая цепочка с шагом 128 байт стоит от 6 до 12 нс на шаг';
   expect('probe', plainChain > 6 && plainChain < 12, plainClaim, plainChain);
   const triggers = ['+64 B every hop', '-64 B every hop', '+64 B every 64 hops', '+192 B every hop']
     .map(name => chain(`extra read at ${name}`));
-  const l1Claim = 'шаг цепочки с чтением соседнего блока стоит как чтение из L1: меньше 3 нс';
+  const l1Claim = 'шаг цепочки с чтением соседнего блока стоит меньше 3 нс';
   expect('probe', triggers.every(ns => ns < 3), l1Claim, ...triggers);
   const silent = ['+32 B every hop', '+128 B every hop'].map(name => chain(`extra read at ${name}`));
   const silentClaim = 'чтение в том же блоке или в блоке той же чётности цепочку почти не ускоряет';
@@ -2092,6 +2256,134 @@ function instructions(name) {
   });
 }
 
+// The number of an immediate operand like #0x10, #16 or #-0x8
+function immediate(operand) {
+  const match = operand.match(/^#(-?)(0x[0-9a-f]+|\d+)$/);
+  if (!match) throw new Error(`Не число: ${operand}`);
+  return (match[1] ? -1 : 1) * Number(match[2]);
+}
+
+// The sums of the main loop of a listing: what stands between the value of a sum at the start of an iteration and
+// its value at the end.
+//
+// The function runs the instructions of one iteration on symbolic values.
+// A register holds its value at the start of the iteration, a long loaded from the array, an address in the array,
+// the counter moved by a constant or the result of an addition or of a xor.
+// A sum is a register whose value at the end is built from its own value at the start.
+//
+// The main loop is the innermost loop that loads the most longs.
+// The function throws when it cannot read the loop.
+// That is the case for an instruction that it does not know and for a jump inside the loop.
+// It is also the case for a load that is not a long of the array at the counter
+// and for a condition of the loop that does not compare the counter.
+// That differs from a loop that it reads and that has other sums than expected.
+//
+// The function does not follow the base register of the array and the registers that the loop does not change
+// back to their origin, so a mask is any register that the loop leaves as it is.
+function sumLoop(name) {
+  const rows = instructions(name);
+  const fail = reason => new Error(`asm-${name}.s: цикл не разобран: ${reason}`);
+  const jump = /^(b|b\.\w+|cbz|cbnz|tbz|tbnz)$/;
+  const load = /^(ldr|ldur|ldp)$/;
+  // A load of a pair takes two longs
+  const longs = body => body.reduce((total, row) => total + (row.op === 'ldp' ? 2 : load.test(row.op) ? 1 : 0), 0);
+  // The loop is closed by a conditional jump that reads the flags of the comparison just before it
+  const back = rows.filter(row => /^b\.\w+$/.test(row.op) && row.target !== null && row.target < row.at);
+  const body = back
+    .filter(row => !back.some(other => other !== row && other.at > row.target && other.at < row.at))
+    .map(row => rows.filter(inside => inside.at >= row.target && inside.at <= row.at))
+    .sort((a, c) => longs(c) - longs(a))[0];
+  if (!body) throw fail('нет перехода назад');
+  // An iteration must be a straight line, so the only jump is the one that closes the loop
+  if (body.slice(0, -1).some(row => jump.test(row.op))) throw fail('переход внутри цикла');
+
+  // The registers x11 and w11 are one register
+  const id = operand => operand.match(/^[xw](\d+)$/)?.[1] ?? null;
+  const state = new Map();
+  const loaded = [];
+  const value = register => state.get(register) ?? { kind: 'start', register };
+  for (const row of body.slice(0, -1)) {
+    const address = row.args.match(/\[(x\d+)(?:, (#-?(?:0x[0-9a-f]+|\d+)))?\]$/);
+    const parts = row.args.replace(/,? ?\[.*$/, '').split(', ').filter(part => part);
+    const wide = parts.every(part => /^x\d+$/.test(part));
+    if (load.test(row.op)) {
+      if (!address || !wide) throw fail(`загрузка ${row.op} ${row.args}`);
+      const base = value(id(address[1]));
+      const offset = address[2] ? immediate(address[2]) : 0;
+      // A load of a pair takes two longs in a row
+      parts.forEach((part, i) => {
+        const long = { kind: 'load', base, offset: offset + 8 * i };
+        loaded.push(long);
+        state.set(id(part), long);
+      });
+    } else if (/^(add|eor)$/.test(row.op) && parts.length === 3 && wide) {
+      state.set(id(parts[0]), { kind: row.op, of: [value(id(parts[1])), value(id(parts[2]))] });
+    } else if (row.op === 'add' && /^x\d+, x\d+, w\d+, sxtw #3$/.test(row.args)) {
+      state.set(id(parts[0]), { kind: 'address', array: value(id(parts[1])), index: value(id(parts[2])) });
+    } else if (row.op === 'add' && /^w\d+, w\d+, #(0x[0-9a-f]+|\d+)$/.test(row.args)) {
+      state.set(id(parts[0]), { kind: 'step', of: value(id(parts[1])), by: immediate(parts[2]) });
+    } else if (row.op === 'mov' && parts.length === 2 && wide) {
+      state.set(id(parts[0]), value(id(parts[1])));
+    } else if (!/^(cmp|nop)$/.test(row.op)) {
+      throw fail(`инструкция ${row.op} ${row.args}`);
+    }
+  }
+
+  const own = (v, register) => v.kind === 'start' && v.register === register;
+  // A register that the loop does not change
+  const fixed = v => v.kind === 'start' && !state.has(v.register);
+  const counters = [...state].filter(([register, v]) => v.kind === 'step' && own(v.of, register));
+  if (counters.length !== 1) throw fail(`счётчиков цикла: ${counters.length}`);
+  const [counter, { by: step }] = counters[0];
+  const condition = body.at(-2);
+  if (condition?.op !== 'cmp' || id(condition.args.split(', ')[0]) !== counter) {
+    throw fail('условие цикла сравнивает не счётчик');
+  }
+  if (loaded.some(long => !(long.base.kind === 'address' && fixed(long.base.array) && own(long.base.index, counter)))) {
+    throw fail('загрузка не из массива по счётчику цикла');
+  }
+  // The operations from the value of the register at the start down to the given value with their other operands
+  const chain = (v, register) => {
+    if (own(v, register)) return { ops: [], others: [] };
+    if (v.kind !== 'add' && v.kind !== 'eor') return null;
+    const found = v.of.map(operand => chain(operand, register));
+    if (found[0] && found[1]) throw fail('сумма входит в одну операцию дважды');
+    const at = found.findIndex(side => side);
+    return at < 0 ? null : { ops: [...found[at].ops, v.kind], others: [...found[at].others, v.of[1 - at]] };
+  };
+  // An operand outside the chain in words.
+  // It is a long of the array, a register that the loop does not change or an operation on such operands.
+  // Any other value of the loop makes the sum depend on that value.
+  const term = (v, longsOf, masks) => {
+    if (v.kind === 'load') {
+      longsOf.push(v);
+      return 'long';
+    }
+    if (fixed(v)) {
+      masks.add(v.register);
+      return 'mask';
+    }
+    if (v.kind !== 'add' && v.kind !== 'eor') return 'other';
+    return `${v.kind}(${v.of.map(side => term(side, longsOf, masks)).sort().join(',')})`;
+  };
+  const sums = [...state].flatMap(([register, v]) => {
+    const path = v.kind === 'add' || v.kind === 'eor' ? chain(v, register) : null;
+    if (!path) return [];
+    const longsOf = [];
+    const masks = new Set();
+    // Every operation of the chain with its other operand, from the start of the iteration to its end
+    const shape = path.ops.map((op, i) => `${op} ${term(path.others[i], longsOf, masks)}`);
+    return [{ shape, longs: longsOf, masks: masks.size }];
+  });
+  const taken = sums.flatMap(sum => sum.longs);
+  const offsets = taken.map(long => long.offset).sort((a, c) => a - c);
+  // The loop takes every long once when every load ends in a sum, the offsets go in steps of 8 bytes and their number
+  // is the step of the counter
+  const everyLong = taken.length === loaded.length && new Set(taken).size === loaded.length
+    && offsets.length === step && offsets.every((offset, i) => offset === offsets[0] + 8 * i);
+  return { step, first: offsets[0], everyLong, sums: sums.map(sum => ({ shape: sum.shape, masks: sum.masks })) };
+}
+
 // Claims about the machine code that the slides explain in words
 function asmClaims() {
   const jump = /^(b|b\.\w+|cbz|cbnz|tbz|tbnz)$/;
@@ -2130,19 +2422,28 @@ function asmClaims() {
   expect('asm', !kept.some(select), 'при запрете cmov csel с условием нет');
   expect('asm', kept.some(row => row.op === 'b.lt' && row.target === row.at + 8),
     'при запрете cmov стоит переход через одну инструкцию');
-  // Every addition takes the sum of the previous one: the first source is the destination of the last addition
-  let last = null;
-  let chain = 0;
-  let longest = 0;
-  for (const row of instructions('stride1')) {
-    if (/^(ldr|ldp|mov)$/.test(row.op) && row.args.startsWith(`${last},`)) last = null;
-    const add = row.op === 'add' ? row.args.match(/^(x\d+), (x\d+), x\d+$/) : null;
-    if (!add) continue;
-    chain = add[2] === last ? chain + 1 : 1;
-    longest = Math.max(longest, chain);
-    last = add[1];
-  }
-  expect('asm', longest >= 8, 'в цикле шага 1 сложения идут цепочкой: каждое берёт сумму предыдущего', longest);
+  // The same steps of a chain, a given number of times
+  const repeated = (count, ...steps) => Array.from({ length: count }, () => steps).flat().join('; ');
+  // The loop has exactly the sums with these chains and uses this number of unchanged registers in them
+  const built = (loop, masks, ...chains) => loop.sums.length === chains.length
+    && loop.sums.every((sum, i) => sum.shape.join('; ') === chains[i] && sum.masks === masks);
+  const stride = sumLoop('stride1');
+  expect('asm', stride.everyLong && built(stride, 0, repeated(stride.step, 'add long')),
+    'в цикле шага 1 одна сумма: между её значениями столько сложений, сколько элементов читает итерация',
+    stride.step, ...stride.sums.map(sum => sum.shape.length));
+  const [pair, two, xorOutside, xorInside] = ['pair', 'two', 'xor-outside', 'xor-inside']
+    .map(loop => sumLoop(`sum-${loop}`));
+  const sameReads = [pair, two, xorOutside, xorInside].every(loop => loop.everyLong && loop.step === 8);
+  expect('asm', sameReads, 'четыре цикла сумм читают за итерацию 8 элементов подряд и сдвигаются на 8',
+    ...[pair, two, xorOutside, xorInside].map(loop => loop.step));
+  expect('asm', built(pair, 0, repeated(8, 'add long')),
+    'в цикле с одной суммой между значениями суммы 8 сложений, каждое прибавляет элемент массива');
+  expect('asm', built(xorOutside, 1, repeated(8, 'add eor(long,mask)')),
+    'в цикле с xor вне суммы между значениями суммы 8 сложений, каждое прибавляет xor элемента с маской');
+  expect('asm', built(xorInside, 1, repeated(8, 'add long', 'eor mask')),
+    'в цикле с xor внутри суммы за каждым из 8 сложений элемента стоит xor суммы с маской');
+  expect('asm', built(two, 0, repeated(4, 'add long'), repeated(4, 'add long')),
+    'в цикле с двумя суммами две независимые суммы, у каждой 4 сложения элемента');
   // A forward jump of the heavy loop skips the code with the multiplication
   const mixed = instructions('sum-mixed');
   const skips = mixed.some(row => row.op === 'b.lt' && row.target > row.at
