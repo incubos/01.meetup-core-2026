@@ -1,113 +1,142 @@
-	nop
-	sub	x9, sp, #20, lsl #12            // =81920
-	str	xzr, [x9]
-	sub	sp, sp, #48
-	stp	x29, x30, [sp, #32]
-	ldr	w8, #512
-	ldr	w9, [x28, #32]
-	cmp	x8, x9
-	b.ne	#480
-	mov	x14, x1
-	ldr	w10, [x1, #12]
-	sub	w11, w10, #1
-	mov	x0, xzr
-	cbz	w10, #376
-	cmp	w11, w10
-	b.hs	#392
-	ldr	x12, [x1, #16]
-	sub	w11, w10, #7
-	orr	w13, wzr, #0x1
-	mov	x8, #1000                       // =0x3e8
-	movk	x8, #8, lsl #16
-	cmp	x12, x8
-	b.lt	#8
-	mov	x0, x12
-	cmp	w11, #1
-	b.le	#280
-	mov	w12, #8000                      // =0x1f40
-	b	#236
-	add	x0, x0, x3
-	nop
-	nop
-	nop
-	mov	x8, #1000                       // =0x3e8
-	movk	x8, #8, lsl #16
-	cmp	x1, x8
-	b.lt	#8
-	add	x0, x0, x1
-	add	w13, w13, #8
-	cmp	w13, w15
-	b.ge	#172
-	add	x16, x14, w13, sxtw #3
-	ldr	x17, [x16, #16]
-	ldr	x1, [x16, #72]
-	ldr	x2, [x16, #24]
-	ldp	x4, x3, [x16, #56]
-	ldp	x6, x5, [x16, #40]
-	ldr	x16, [x16, #32]
-	mov	x8, #1000                       // =0x3e8
-	movk	x8, #8, lsl #16
-	cmp	x17, x8
-	b.lt	#8
-	add	x0, x0, x17
-	mov	x8, #1000                       // =0x3e8
-	movk	x8, #8, lsl #16
-	cmp	x2, x8
-	b.lt	#8
-	add	x0, x0, x2
-	mov	x8, #1000                       // =0x3e8
-	movk	x8, #8, lsl #16
-	cmp	x16, x8
-	b.lt	#8
-	add	x0, x0, x16
-	mov	x8, #1000                       // =0x3e8
-	movk	x8, #8, lsl #16
-	cmp	x6, x8
-	b.lt	#8
-	add	x0, x0, x6
-	mov	x8, #1000                       // =0x3e8
-	movk	x8, #8, lsl #16
-	cmp	x5, x8
-	b.lt	#8
-	add	x0, x0, x5
-	mov	x8, #1000                       // =0x3e8
-	movk	x8, #8, lsl #16
-	cmp	x4, x8
-	b.lt	#8
-	add	x0, x0, x4
-	mov	x8, #1000                       // =0x3e8
-	movk	x8, #8, lsl #16
-	cmp	x3, x8
-	b.ge	#-208
-	b	#-196
-	ldr	x15, [x28, #48]
-	ldr	wzr, [x15]
-	cmp	w13, w11
-	b.ge	#40
-	sub	w15, w10, w13
-	cmp	w11, w13
-	sub	w16, w15, #7
-	csel	w16, wzr, w16, lt
-	mov	w8, #8000                       // =0x1f40
-	cmp	w16, w8
-	csel	w16, w12, w16, hi
-	add	w15, w16, w13
-	b	#-216
-	cmp	w13, w10
-	b.ge	#44
-	add	x11, x14, w13, sxtw #3
-	ldr	x11, [x11, #16]
-	mov	x8, #1000                       // =0x3e8
-	movk	x8, #8, lsl #16
-	cmp	x11, x8
-	b.lt	#8
-	add	x0, x0, x11
-	add	w13, w13, #1
-	cmp	w13, w10
-	b.lt	#-36
-	ldp	x29, x30, [sp, #32]
-	add	sp, sp, #48
-	ldr	x8, [x28, #40]
-	cmp	sp, x8
-	b.hi	#56
-	ret
++0x0: nop 
++0x4: sub x9, sp, #0x14, lsl #12
++0x8: str xzr, [x9]
++0xc: sub sp, sp, #0x30
++0x10: stp x29, x30, [sp, #0x20]
++0x14: ldr w8, #+0x214
++0x18: ldr w9, [x28, #0x20]
++0x1c: cmp x8, x9
++0x20: b.ne #+0x200
++0x24: mov x14, x1
++0x28: ldr w10, [x1, #0xc]  ; implicit exception: dispatches to +0x1e0
++0x2c: sub w11, w10, #1
++0x30: mov x0, xzr
++0x34: cbz w10, #+0x1ac
++0x38: cmp w11, w10
++0x3c: b.hs #+0x1c4
++0x40: ldr x12, [x1, #0x10]
++0x44: sub w11, w10, #7
++0x48: mov w13, #1
++0x4c: mov x8, #0x3e8
++0x50: movk x8, #8, lsl #16
++0x54: cmp x12, x8
++0x58: b.lt #+0x60
++0x5c: mov x0, x12
++0x60: cmp w11, #1
++0x64: b.le #+0x17c
++0x68: mov w12, #0x1f40
++0x6c: b #+0x158
++0x70: add x0, x0, x3
++0x74: nop 
++0x78: nop 
++0x7c: nop 
++0x80: mov x8, #0x3e8
++0x84: movk x8, #8, lsl #16
++0x88: cmp x1, x8
++0x8c: b.lt #+0x94
++0x90: add x0, x0, x1
++0x94: add w13, w13, #8
++0x98: cmp w13, w15
++0x9c: b.ge #+0x148
++0xa0: add x16, x14, w13, sxtw #3
++0xa4: ldr x17, [x16, #0x10]
++0xa8: ldr x1, [x16, #0x48]
++0xac: ldr x2, [x16, #0x18]
++0xb0: ldp x4, x3, [x16, #0x38]
++0xb4: ldp x6, x5, [x16, #0x28]
++0xb8: ldr x16, [x16, #0x20]
++0xbc: mov x8, #0x3e8
++0xc0: movk x8, #8, lsl #16
++0xc4: cmp x17, x8
++0xc8: b.lt #+0xd0
++0xcc: add x0, x0, x17
++0xd0: mov x8, #0x3e8
++0xd4: movk x8, #8, lsl #16
++0xd8: cmp x2, x8
++0xdc: b.lt #+0xe4
++0xe0: add x0, x0, x2
++0xe4: mov x8, #0x3e8
++0xe8: movk x8, #8, lsl #16
++0xec: cmp x16, x8
++0xf0: b.lt #+0xf8
++0xf4: add x0, x0, x16
++0xf8: mov x8, #0x3e8
++0xfc: movk x8, #8, lsl #16
++0x100: cmp x6, x8
++0x104: b.lt #+0x10c
++0x108: add x0, x0, x6
++0x10c: mov x8, #0x3e8
++0x110: movk x8, #8, lsl #16
++0x114: cmp x5, x8
++0x118: b.lt #+0x120
++0x11c: add x0, x0, x5
++0x120: mov x8, #0x3e8
++0x124: movk x8, #8, lsl #16
++0x128: cmp x4, x8
++0x12c: b.lt #+0x134
++0x130: add x0, x0, x4
++0x134: mov x8, #0x3e8
++0x138: movk x8, #8, lsl #16
++0x13c: cmp x3, x8
++0x140: b.ge #+0x70
++0x144: b #+0x80
++0x148: ldr x15, [x28, #0x30]  ; ImmutableOopMap {r14=Oop }
+    ;*goto {reexecute=1 rethrow=0 return_oop=0}
+    ; - (reexecute) meetup.memory.BranchBench::sumIfLarge@41 (line 73)
++0x14c: ldr wzr, [x15]  ;   {poll}
++0x150: cmp w13, w11
++0x154: b.ge #+0x17c
++0x158: sub w15, w10, w13
++0x15c: cmp w11, w13
++0x160: sub w16, w15, #7
++0x164: csel w16, wzr, w16, lt
++0x168: mov w8, #0x1f40
++0x16c: cmp w16, w8
++0x170: csel w16, w12, w16, hi
++0x174: add w15, w16, w13
++0x178: b #+0xa0
++0x17c: cmp w13, w10
++0x180: b.ge #+0x1ac
++0x184: add x11, x14, w13, sxtw #3
++0x188: ldr x11, [x11, #0x10]
++0x18c: mov x8, #0x3e8
++0x190: movk x8, #8, lsl #16
++0x194: cmp x11, x8
++0x198: b.lt #+0x1a0
++0x19c: add x0, x0, x11
++0x1a0: add w13, w13, #1
++0x1a4: cmp w13, w10
++0x1a8: b.lt #+0x184
++0x1ac: ldp x29, x30, [sp, #0x20]
++0x1b0: add sp, sp, #0x30
++0x1b4: ldr x8, [x28, #0x28]  ;   {poll_return}
++0x1b8: cmp sp, x8
++0x1bc: b.hi #+0x1f4
++0x1c0: ret 
++0x1c4: mov w1, #-0x92
++0x1c8: mov x29, x14
++0x1cc: str w10, [sp, #4]
++0x1d0: bl #<outside>  ; ImmutableOopMap {rfp=Oop }
+    ;*if_icmpge {reexecute=1 rethrow=0 return_oop=0}
+    ; - (reexecute) meetup.memory.BranchBench::sumIfLarge@15 (line 73)
+    ;   {runtime_call UncommonTrapBlob}
++0x1d4: nop  ;   {post_call_nop}
++0x1d8: movk xzr, #0x2cc
++0x1dc: movk xzr, #0x100
++0x1e0: mov w1, #-0xa
++0x1e4: bl #<outside>  ; ImmutableOopMap {}
+    ;*arraylength {reexecute=0 rethrow=0 return_oop=0}
+    ; - meetup.memory.BranchBench::sumIfLarge@5 (line 73)
+    ;   {runtime_call UncommonTrapBlob}
++0x1e8: nop  ;   {post_call_nop}
++0x1ec: movk xzr, #0x2e0
++0x1f0: movk xzr, #0x200
++0x1f4: adr x8, #+0x1b4  ;   {internal_word}
++0x1f8: str x8, [x28, #0x4c0]
++0x1fc: b #<outside>  ;   {runtime_call SafepointBlob}
++0x200: mov x8, #0x180  ;   {runtime_call Stub::method_entry_barrier}
++0x204: movk x8, #0x2538, lsl #16
++0x208: movk x8, #1, lsl #32
++0x20c: blr x8
++0x210: b #+0x24
++0x214: udf #1  ;   {entry_guard}

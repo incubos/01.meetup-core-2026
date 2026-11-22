@@ -36,7 +36,8 @@ title: Зачем понимать устройство стека
 ## Один вес, два способа его хранить
 
 <style scoped>
-pre { font-size: 20px; }
+pre { font-size: 19px; }
+section { font-size: 26px; }
 </style>
 
 ```java
@@ -89,62 +90,64 @@ long score(long[] data, long weight) {     // вес из поля бина, п�
 
 ## Вес — параметр: цикл в машинном коде
 
-Так выглядит метод `score` после компиляции C2. Основной цикл обрабатывает по два элемента за итерацию, ниже его хвост: по одному элементу.
+Метод `score` после компиляции C2. Основной цикл берёт по два элемента за итерацию, ниже его хвост: по одному.
 
 <style scoped>
-pre { font-size: 19px; }
+pre { font-size: 17px; }
+section { font-size: 26px; }
 </style>
 
 <!-- listing: results/extra/asm-score.s -->
 ```armasm
 add   x10, x13, w12, sxtw #3   ; адрес для чтения data[i]
-ldr   x10, [x10, #16]          ; v = data[i]
-lsr   x11, x10, #33            ; v ^= v >>> 33
-eor   x10, x11, x10
+ldr   x10, [x10, #0x10]        ; v = data[i]
+lsr   x11, x10, #0x21          ; x11 = v >>> 33
+eor   x10, x11, x10            ; v ^= x11
 mul   x10, x10, x3             ; v *= первая константа
-lsr   x11, x10, #33            ; v ^= v >>> 33
-eor   x10, x11, x10
+lsr   x11, x10, #0x21          ; x11 = v >>> 33
+eor   x10, x11, x10            ; v ^= x11
 mul   x10, x10, x1             ; v *= вторая константа
-lsr   x11, x10, #33            ; v ^= v >>> 33
-eor   x10, x11, x10
+lsr   x11, x10, #0x21          ; x11 = v >>> 33
+eor   x10, x11, x10            ; v ^= x11
 add   w12, w12, #1             ; i++
 madd  x0, x10, x2, x0          ; s += v * weight
 cmp   w12, w15                 ; i < data.length ?
 b.lt  начало_цикла             ; да: следующий элемент
 ```
 
-<!-- Получено командой `make asm`, файл results/extra/asm-score.s. Работа идёт на каждом элементе: 10 млн раз. -->
+<!-- Получено командой `make asm`, файл results/extra/asm-score.s. Цикл обрабатывает каждый элемент массива. -->
 
 ---
 
 ## Вес 0 в static final: цикла в машинном коде нет
 
-Основной путь `scoreStatic` после компиляции C2: от загрузки длины массива до возврата.
+Основной путь `scoreStatic` после C2: от загрузки длины массива до возврата. Листинг сделан `hsdis`.
 
 <style scoped>
-pre { font-size: 21px; }
+pre { font-size: 16px; }
+section { font-size: 24px; }
 </style>
 
 <!-- listing: results/extra/asm-score-static.s -->
 ```armasm
-ldr   w10, [x1, #12]           ; длина массива data
+ldr   w10, [x1, #0xc]          ; длина массива data
 cbz   w10, …                   ; пустой массив: сразу результат
-cbz   w10, …
-sub   w12, w10, #1             ; индекс последнего элемента
+cbz   w10, …                   ; нижняя граница той же проверки: в ловушку
+sub   w12, w10, #1             ; последний индекс
 cmp   w12, w10
-b.hs  …                        ; он вне массива: выход из кода
+b.hs  …                        ; вне границ: в ловушку
 mov   x0, xzr                  ; результат 0: сумма не считается
-ldp   x29, x30, [sp, #32]      ; выход из метода
-add   sp, sp, #48
-ldr   x8, [x28, #40]
+ldp   x29, x30, [sp, #0x20]    ; восстановить регистры из кадра
+add   sp, sp, #0x30
+ldr   x8, [x28, #0x28]
 cmp   sp, x8
 b.hi  …
 ret
 ```
 
-В этом листинге нет умножений и перехода назад: цикла не осталось.
+До `ret` нет умножений и переходов назад: цикла не осталось. `b.hs` ведёт в ловушку: это проверка границ массива, вынесенная из цикла раньше, чем C2 выбросил сам цикл.
 
-<!-- Файл results/extra/asm-score-static.s. Проверка в build.mjs: в нём нет mul и нет переходов назад. -->
+<!-- Файл results/extra/asm-score-static.s. Проверка в build.mjs: в нём нет mul, а до ret нет переходов назад. -->
 
 ---
 
@@ -241,6 +244,10 @@ pre { font-size: 17px; }
 
 ## Вес уже 0, а вызов ещё дорогой
 
+<style scoped>
+section { font-size: 25px; }
+</style>
+
 В записанном демо с 9,0 до 9,5 с один вызов занимал в среднем 66 мкс. Медиана по остальным полусекундным окнам с нулевым весом: 9,6 нс на вызов.
 
 - **Перекомпиляция ни при чём:** по журналу `LogCompilation` (отдельный прогон) новый код `scoreDynamic` готов за 2 мс
@@ -262,15 +269,16 @@ pre { font-size: 17px; }
 
 ## Страховка JIT: как она выглядит
 
-C2 компилирует под то, что видел. Если предположение не сбылось, код отбрасывается. Пример: метод с редким `if (x == 42)`. Пока 42 не встречалось, C2 компилирует метод без тела этого `if`, а вместо него ставит проверку с переходом в JVM: это страховка, а переход называется ловушкой (uncommon trap).
-
 <style scoped>
-pre { font-size: 20px; }
+section { font-size: 24px; }
+pre { font-size: 17px; }
 </style>
+
+C2 компилирует под то, что видел, и страхуется. Метод с редким `if (x == 42)`: пока 42 не встречалось, тела этого `if` в коде нет, а вместо него проверка с переходом в JVM, ловушка (uncommon trap).
 
 <!-- listing: results/extra/asm-guard.s -->
 ```armasm
-cmp   w1, #42                  ; x == 42 ?
+cmp   w1, #0x2a                ; x == 42 ?
 b.eq  ловушка                  ; да: такого пути в коде нет
 add   w10, w1, w1, lsl #1      ; x * 3
 add   w0, w10, #1              ; + 1
@@ -278,13 +286,13 @@ add   w0, w10, #1              ; + 1
 ret
 ловушка:
 mov   w29, w1
-mov   w1, #-187                ; параметр для JVM
-bl    …                        ; вызов в JVM: деоптимизация
+mov   w1, #-0xbb               ; параметр для JVM
+bl    …                        ; вызов в JVM: UncommonTrapBlob
 ```
 
 <!-- listing: results/extra/asm-guard-log.txt -->
 ```text
-38   45       4       meetup.jit.AsmGuard::score (24 bytes)   made not entrant: uncommon trap
+41   45       4       meetup.jit.AsmGuard::score (24 bytes)   made not entrant: uncommon trap
 call with 42: -1
 ```
 
@@ -371,20 +379,25 @@ pre { font-size: 17px; }
 
 ## Как увидеть: машинный код цикла (Java)
 
-Команда `make asm` сохраняет машинный код метода и дизассемблирует его. Так получены листинги на слайдах этого акта.
+<style scoped>
+section { font-size: 25px; }
+</style>
+
+Флаг `PrintAssembly` печатает машинный код метода вместе с номерами строк Java. Так получены листинги на слайдах этого акта.
 
 <style scoped>
 pre { font-size: 20px; }
 </style>
 
 ```bash
-make asm                                  # сохраняет код в build/asm и дизассемблирует его
-tools/disasm.sh Scoring::scoreStatic < build/asm/score-static.txt
+java -XX:+UnlockDiagnosticVMOptions "-XX:CompileCommand=PrintAssembly,meetup.jit.Scoring::scoreStatic" \
+     -Dfeature.weight=0 -cp build/libs/benchmarks.jar meetup.jit.AsmScoring
+make asm        # то же для всех листингов этого акта: results/extra/asm-*.s
 ```
 
 <div class="tip">
 
-**Совет.** Без библиотеки `hsdis` JVM печатает код числами, их разбирает `llvm-mc` (скрипт `tools/disasm.sh`, нужен Apple Silicon). На Linux JMH с `-prof perfasm` тоже показывает машинный код горячего цикла, но ему нужна `hsdis`.
+**Совет.** Чтобы `PrintAssembly` печатал мнемоники, нужна библиотека `hsdis`: на macOS её собирают из исходников JDK (`make build-hsdis`, README). В `results/extra` адреса заменены смещениями от входа в метод. Эта же библиотека нужна JMH с `-prof perfasm` на Linux.
 
 </div>
 
@@ -428,6 +441,10 @@ a и c: false
 ---
 
 ## Вывод акта 1
+
+<style scoped>
+section { font-size: 25px; }
+</style>
 
 - **Java:** C2 подставил вес из `static final long` и из поля `record`, доступного через `static final`, но не из обычного поля бина
 - **Java:** цель `MutableCallSite` можно сменить на ходу: C2 вшивает возвращаемое ею число в код, а после смены код компилируется заново
@@ -493,12 +510,12 @@ pre { font-size: 17px; }
 
 <!-- listing: results/extra/asm-sum-if.s -->
 ```armasm
-ldr   x11, [x11, #16]  ; v = data[i]
-mov   x8, #1000        ; порог 525288
-movk  x8, #8, lsl #16  ; собирается из двух кусков
-cmp   x11, x8          ; v >= порог ?
-b.lt  дальше           ; нет: пропустить
-add   x0, x0, x11      ; s += v
+ldr   x11, [x11, #0x10]       ; v = data[i]
+mov   x8, #0x3e8               ; 1000: младшая часть порога
+movk  x8, #8, lsl #16          ; плюс 8 << 16: порог 525288
+cmp   x11, x8                  ; v >= порог ?
+b.lt  дальше                   ; нет: пропустить
+add   x0, x0, x11              ; s += v
 дальше:
 ```
 
@@ -510,13 +527,13 @@ add   x0, x0, x11      ; s += v
 
 <!-- listing: results/extra/asm-sum-cmov.s -->
 ```armasm
-ldr   x12, [x12, #16]  ; v = data[i]
-add   x13, x0, x12     ; s + v считается всегда
-mov   x8, #1000
+ldr   x12, [x12, #0x10]       ; v = data[i]
+add   x13, x0, x12             ; s + v считается всегда
+mov   x8, #0x3e8
 movk  x8, #8, lsl #16
-cmp   x12, x8          ; v >= порог ?
+cmp   x12, x8                  ; v >= порог ?
 add   w11, w11, #1
-csel  x0, x0, x13, lt  ; выбрать s или s + v
+csel  x0, x0, x13, lt          ; выбрать s или s + v
 ```
 
 </div>
@@ -528,6 +545,10 @@ csel  x0, x0, x13, lt  ; выбрать s или s + v
 ---
 
 ## Зачем мы запрещали cmov
+
+<style scoped>
+section { font-size: 25px; }
+</style>
 
 - По умолчанию C2 сам выбирает между `if` и `cmov`. В этом цикле он взял `cmov`, поэтому порядок данных не важен
 - Чтобы увидеть классический эффект, мы запретили `cmov` флагом `-XX:ConditionalMoveLimit=0`: условный переход остаётся, сортировка ускоряет цикл
@@ -650,11 +671,12 @@ Instance size: 24 bytes
 
 ## Как увидеть: сборки мусора (Java и Node)
 
-`-Xlog:gc` в Java:
-
 <style scoped>
-pre { font-size: 20px; }
+section { font-size: 24px; }
+pre { font-size: 16px; margin: 26px 0 6px; padding: 10px 16px; }
 </style>
+
+`-Xlog:gc` в Java:
 
 <!-- listing: results/extra/howto-java-gc.txt -->
 ```text
@@ -682,6 +704,10 @@ pre { font-size: 20px; }
 ---
 
 ## Вывод акта 2
+
+<style scoped>
+section { font-size: 25px; }
+</style>
 
 - **Java:** в этом запуске JVM число в `long[]` занимает 8 байт, объект `Long` 24 байта, и ещё ссылка на него в `ArrayList`
 - **Node:** после сортировки массива объектов обход замедляется. Для сравнения, обход `Float64Array` быстрый
@@ -785,6 +811,10 @@ for (int i = 0; i < a.length; i += 8) s += a[i];   // каждый восьмо�
 ---
 
 ## Как увидеть: размер кэш-линии
+
+<style scoped>
+section { font-size: 25px; }
+</style>
 
 На этом M3 `sysctl hw.cachelinesize` вернул 128 байт, это не размер линии L1D. На Linux размер линии L1D показывает `getconf LEVEL1_DCACHE_LINESIZE`. Результат на этом ноутбуке (процессор и размер линии):
 

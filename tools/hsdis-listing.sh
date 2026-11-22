@@ -1,0 +1,84 @@
+#!/bin/bash
+# Prints the machine code of a method that HotSpot printed with PrintAssembly and the library hsdis, from the standard
+# input. The listing is the last C2 version of the method, or the first one with FIRST=1 in the environment. It starts
+# at the verified entry point and ends before the exception handler. An address inside the code of the method becomes an
+# offset from the entry point and an address of a jump outside it becomes <outside>. The offsets of the code do not
+# change between runs, but a constant that the method builds from pieces of an address of a runtime stub does.
+#
+# Usage: tools/hsdis-listing.sh <method as the log names it> < output.txt
+# For example: tools/hsdis-listing.sh Scoring::scoreStatic < build/asm/score-static.txt
+# The script fails when it finds no decoded instructions, which means that hsdis is missing, and when the section of
+# the method does not end.
+set -o pipefail
+if [ -z "$1" ]; then
+    echo "Usage: $0 <method as the log names it> < output.txt" >&2
+    exit 2
+fi
+awk -v name="$1" -v first="${FIRST:-0}" '
+  function hex(text,    value, i, digit) {
+    value = 0
+    for (i = 1; i <= length(text); i++) {
+      digit = index("0123456789abcdef", substr(text, i, 1)) - 1
+      value = value * 16 + digit
+    }
+    return value
+  }
+  function named(line,    position, before) {
+    position = index(line, name " (")
+    if (position == 0) return 0
+    before = substr(line, position - 1, 1)
+    return before == " " || before == "." || before == ":"
+  }
+  function offsets(line, mnemonic,    out, digits, value) {
+    out = ""
+    while (match(line, /0x[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]+/)) {
+      digits = substr(line, RSTART + 2, RLENGTH - 2)
+      value = hex(digits)
+      if (value >= low && value < high) out = out substr(line, 1, RSTART - 1) sprintf("+0x%x", value - base)
+      else if (mnemonic ~ /^(b|b\.[a-z]+|bl|cbz|cbnz|tbz|tbnz|adr)$/) out = out substr(line, 1, RSTART - 1) "<outside>"
+      else out = out substr(line, 1, RSTART + RLENGTH - 1)
+      line = substr(line, RSTART + RLENGTH)
+    }
+    return out line
+  }
+  /^Compiled method \(c2\)/ {
+    inside = named($0) && !(first && taken)
+    if (inside) { delete rows; delete kinds; n = 0; taken = 1; code = 0; ended = 0; instructions = 0; base = -1 }
+    next
+  }
+  /^Compiled method/ { inside = 0 }
+  inside && /^ main code +\[0x[0-9a-f]+,0x[0-9a-f]+\]/ {
+    range = $0
+    sub(/^ main code +\[0x/, "", range)
+    low = hex(substr(range, 1, index(range, ",") - 1))
+    sub(/^[0-9a-f]+,0x/, "", range)
+    high = hex(substr(range, 1, index(range, "]") - 1))
+  }
+  inside && /^\[Verified Entry Point\]/ { code = 1; next }
+  inside && /^\[(Exception Handler|Stub Code|Deopt Handler Code|\/Disassembly)\]/ { if (code) ended = 1; code = 0 }
+  inside && code && /^  0x[0-9a-f]+:[ \t]+[a-z][a-z0-9.]*\t/ {
+    address = $1
+    sub(/:$/, "", address)
+    value = hex(substr(address, 3))
+    if (base < 0) base = value
+    line = $0
+    sub(/^  0x[0-9a-f]+:[ \t]+/, "", line)
+    mnemonic = line
+    sub(/[ \t].*$/, "", mnemonic)
+    gsub(/\t+/, " ", line)
+    gsub(/ +;/, "  ;", line)
+    rows[++n] = sprintf("+0x%x: ", value - base) offsets(line, mnemonic)
+    instructions++
+    next
+  }
+  inside && code && /^ +;[ *]/ {
+    line = $0
+    gsub(/^ +/, "    ", line)
+    gsub(/\t+/, " ", line)
+    rows[++n] = offsets(line, "")
+  }
+  END {
+    if (instructions == 0) { print "Нет декодированных инструкций C2 для " name ": проверьте, что hsdis установлена" > "/dev/stderr"; exit 1 }
+    if (!ended) { print "Секция метода " name " не закончилась: вывод оборван" > "/dev/stderr"; exit 1 }
+    for (i = 1; i <= n; i++) print rows[i]
+  }'

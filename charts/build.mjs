@@ -1740,7 +1740,7 @@ function extraClaims() {
 // the last operand: the slide names the target or has dots, and the file has an offset.
 function listingLine(row, assembly) {
   if (!assembly) return row.trim().replace(/\s+/g, ' ');
-  const code = row.replace(/\s*(\/\/|;).*$/, '').trim().replace(/\s+/g, ' ');
+  const code = row.replace(/^\s*\+0x[0-9a-f]+:/, '').replace(/\s*(\/\/|;).*$/, '').trim().replace(/\s+/g, ' ');
   const mnemonic = code.split(' ')[0];
   if (/^(b|b\.\w+|bl)$/.test(mnemonic)) return mnemonic;
   return /^(cbz|cbnz|tbz|tbnz)$/.test(mnemonic) ? code.replace(/, [^,]+$/, '') : code;
@@ -1772,40 +1772,62 @@ function listingClaims() {
   }
 }
 
+// The instructions of a listing of hsdis: the offset, the mnemonic, the operands and the offset of the jump target
+function instructions(name) {
+  return readFileSync(`results/extra/asm-${name}.s`, 'utf8').split('\n').flatMap((row, line) => {
+    const match = row.match(/^\+0x([0-9a-f]+): (\S+) ?([^;]*?) *(?:;.*)?$/);
+    if (!match) return [];
+    const target = match[3].match(/#\+0x([0-9a-f]+)$/);
+    const at = parseInt(match[1], 16);
+    return [{ at, op: match[2], args: match[3], line, target: target ? parseInt(target[1], 16) : null }];
+  });
+}
+
 // Claims about the machine code that the slides explain in words
 function asmClaims() {
-  const code = name => readFileSync(`results/extra/asm-${name}.s`, 'utf8').split('\n');
-  const has = (rows, pattern) => rows.some(row => pattern.test(row));
-  const folded = code('score-static');
-  expect('asm', !has(folded, /^\s*(mul|madd)\s/), 'в scoreStatic с весом 0 нет умножений');
-  expect('asm', !has(folded, /^\s*(b|b\.\w+|cbz|cbnz|tbz|tbnz)\s.*#-/), 'в scoreStatic с весом 0 нет переходов назад');
-  const looped = code('score');
-  expect('asm', has(looped, /^\s*mul\s/) && has(looped, /^\s*b\.lt\s+#-/), 'в score цикл с умножением остался');
-  const guard = code('guard');
-  expect('asm', has(guard, /^\s*cmp\s+w1, #42/) && has(guard, /^\s*b\.eq\s/), 'в ловушке JIT есть проверка x == 42');
-  // The jump of the check leads past the return, to the call into the JVM
-  const jumpAt = guard.findIndex(row => /^\s*b\.eq\s+#\d+$/.test(row));
-  const target = jumpAt + Number(guard[jumpAt].match(/#(\d+)/)[1]) / 4;
-  const returns = guard.findIndex(row => /^\s*ret$/.test(row));
-  const leadsToTrap = returns < target && /^\s*mov\s+w29/.test(guard[target] ?? '');
-  expect('asm', leadsToTrap, 'переход проверки ведёт за ret, в ловушку', target);
+  const jump = /^(b|b\.\w+|cbz|cbnz|tbz|tbnz)$/;
+  const backward = row => jump.test(row.op) && row.target !== null && row.target < row.at;
+  const folded = instructions('score-static');
+  expect('asm', folded.length > 10, 'листинг scoreStatic прочитан', folded.length);
+  expect('asm', !folded.some(row => /^(mul|madd)$/.test(row.op)), 'в scoreStatic с весом 0 нет умножений');
+  const exit = folded.find(row => row.op === 'ret');
+  expect('asm', exit !== undefined, 'в scoreStatic есть ret', folded.length);
+  const loops = folded.some(row => row.at < exit.at && backward(row));
+  expect('asm', !loops, 'в scoreStatic с весом 0 нет переходов назад до ret');
+  const looped = instructions('score');
+  expect('asm', looped.some(row => row.op === 'mul') && looped.some(row => row.op === 'b.lt' && backward(row)),
+    'в score цикл с умножением остался');
+  const guard = instructions('guard');
+  const checkAt = guard.findIndex(row => row.op === 'cmp' && row.args === 'w1, #0x2a');
+  const branch = guard[checkAt + 1];
+  expect('asm', checkAt >= 0 && branch?.op === 'b.eq', 'в ловушке JIT сразу за сравнением с 42 стоит b.eq', checkAt);
+  // The jump of the check leads past the return, to a call of the trap blob of the JVM
+  const ret = guard.find(row => row.op === 'ret');
+  const lines = readFileSync('results/extra/asm-guard.s', 'utf8').split('\n');
+  const landingAt = guard.findIndex(row => row.at === branch.target);
+  const call = guard.slice(landingAt, landingAt + 4).find(row => row.op === 'bl');
+  const trap = landingAt >= 0 && ret.at < branch.target && call !== undefined
+    && lines.slice(call.line, call.line + 5).some(row => row.includes('UncommonTrapBlob'));
+  expect('asm', trap, 'переход проверки ведёт за ret, в вызов UncommonTrapBlob', branch.target ?? 0);
   const log = readFileSync('results/extra/asm-guard-log.txt', 'utf8');
   const warm = log.indexOf('warm');
   const trapped = log.indexOf('made not entrant: uncommon trap');
   const called = log.indexOf('call with 42');
   expect('asm', warm >= 0 && warm < trapped && trapped < called, 'ловушка сработала на вызове с 42, после прогрева');
-  const select = /^\s*csel\s+x\d+, x\d+, x\d+, lt/;
-  expect('asm', has(code('sum-cmov'), select), 'по умолчанию C2 выбирает значение через csel');
-  expect('asm', !has(code('sum-if'), /^\s*csel\s+x\d+, x\d+, x\d+, lt/), 'при запрете cmov csel с условием нет');
-  expect('asm', has(code('sum-if'), /^\s*b\.lt\s+#8$/), 'при запрете cmov стоит переход через одну инструкцию');
+  const select = row => row.op === 'csel' && /^x\d+, x\d+, x\d+, lt$/.test(row.args);
+  expect('asm', instructions('sum-cmov').some(select), 'по умолчанию C2 выбирает значение через csel');
+  expect('asm', instructions('sum-cmov-sorted').some(select), 'на отсортированных данных C2 тоже выбирает csel');
+  const kept = instructions('sum-if');
+  expect('asm', !kept.some(select), 'при запрете cmov csel с условием нет');
+  expect('asm', kept.some(row => row.op === 'b.lt' && row.target === row.at + 8),
+    'при запрете cmov стоит переход через одну инструкцию');
   // Every addition takes the sum of the previous one: the first source is the destination of the last addition
   let last = null;
   let chain = 0;
   let longest = 0;
-  for (const row of code('stride1')) {
-    const add = row.match(/^\s*add\s+(x\d+), (x\d+), x\d+$/);
-    const load = row.match(/^\s*(?:ldr|ldp|mov)\s+(x\d+)/);
-    if (load && load[1] === last) last = null;
+  for (const row of instructions('stride1')) {
+    if (/^(ldr|ldp|mov)$/.test(row.op) && row.args.startsWith(`${last},`)) last = null;
+    const add = row.op === 'add' ? row.args.match(/^(x\d+), (x\d+), x\d+$/) : null;
     if (!add) continue;
     chain = add[2] === last ? chain + 1 : 1;
     longest = Math.max(longest, chain);
@@ -1813,13 +1835,10 @@ function asmClaims() {
   }
   expect('asm', longest >= 8, 'в цикле шага 1 сложения идут цепочкой: каждое берёт сумму предыдущего', longest);
   // A forward jump of the heavy loop skips the code with the multiplication
-  const mixed = code('sum-mixed');
-  const skips = mixed.some((row, index) => {
-    const jump = row.match(/^\s*b\.lt\s+#(\d+)$/);
-    return jump && mixed.slice(index + 1, index + Number(jump[1]) / 4).some(next => /^\s*mul\s/.test(next));
-  });
+  const mixed = instructions('sum-mixed');
+  const skips = mixed.some(row => row.op === 'b.lt' && row.target > row.at
+    && mixed.some(inside => inside.at > row.at && inside.at < row.target && inside.op === 'mul'));
   expect('asm', skips, 'в цикле с тяжёлым телом if переход пропускает код с умножением');
-  expect('asm', has(code('sum-cmov-sorted'), select), 'на отсортированных данных C2 тоже выбирает csel');
 }
 
 // ---------- Build ----------

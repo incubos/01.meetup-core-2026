@@ -37,18 +37,18 @@ PROBE := "$(JAVA)" -Xms2g -Xmx2g -XX:+AlwaysPreTouch -cp $(JAR) meetup.cpu.Strid
 # The probe of the caches needs the same heap: two arrays of 512 MB are alive at the same time
 PROBE_CACHE := "$(JAVA)" -Xms2g -Xmx2g -XX:+AlwaysPreTouch -cp $(JAR) meetup.cpu.CacheProbe
 
-# HotSpot prints the machine code of a method as hex words: the output goes to build/asm and tools/disasm.sh reads it
-ASM := "$(JAVA)" -XX:+UnlockDiagnosticVMOptions -XX:+PrintNMethods -XX:CompileCommand=quiet
+# HotSpot prints the machine code of a method with the library hsdis: the output goes to build/asm and
+# tools/hsdis-listing.sh cuts the listing out of it
+ASM := "$(JAVA)" -XX:+UnlockDiagnosticVMOptions -XX:CompileCommand=quiet
 
 SUM := meetup.memory.BranchBench::sumIfLarge
 
-# Runs a class with the machine code of one method printed and disassembles the last C2 version of the method.
+# Runs a class with the machine code of one method printed and cuts out the last C2 version of the method.
 # Arguments: JVM options, the method for PrintAssembly, the class and its arguments, the method as the log names it, the
-# name of the files, and optionally the number of lines to keep after the first ret.
+# name of the files, and optionally a setting of the environment for the script, for example FIRST=1.
 define listing
 	$(ASM) $(1) "-XX:CompileCommand=PrintAssembly,$(2)" -cp $(JAR) $(3) > build/asm/$(5).txt
-	$(7) tools/disasm.sh '$(4)' $(6) < build/asm/$(5).txt > build/asm/$(5).s
-	mv build/asm/$(5).s results/extra/asm-$(5).s
+	$(6) tools/hsdis-listing.sh '$(4)' < build/asm/$(5).txt > build/asm/asm-$(5).s
 endef
 
 # JIT output goes to jit.log so it does not mix with the demo output
@@ -64,7 +64,7 @@ TRACE := build/trace
 .DEFAULT_GOAL := help
 .PHONY: help slides pdf build bench measure check-full check-quiet measure-jmh measure-node measure-live measure-extra \
 	results/machine.txt charts q1 trust flags demo demo-jit q2 q3 q4 gc gc-default q5 q6 probe steady native native-baked \
-	demo-trace asm howto probe-cache probe-misses node-constant node-shapes node-shapes-real node-branch node-locality \
+	demo-trace asm howto slides-fit probe-cache probe-misses node-constant node-shapes node-shapes-real node-branch node-locality \
 	node-stride clean
 
 help: ## Показать этот список
@@ -75,6 +75,9 @@ help: ## Показать этот список
 slides: ## Сервер слайдов, адрес в выводе. Страница обновляется при каждом сохранении slides.md или theme.css
 	@echo "Слайды: http://localhost:$(PORT)/slides.md"
 	PORT=$(PORT) marp --server slides
+
+slides-fit: ## Проверка, что все слайды помещаются в рамку, нужен Chrome
+	tools/slides-fit.sh
 
 pdf: ## Слайды в файл slides/slides.pdf
 	marp --pdf --allow-local-files --theme-set slides/theme.css -o slides/slides.pdf -- slides/slides.md
@@ -268,19 +271,21 @@ probe-cache: $(JAR) ## Акт 3: задержки кэшей, линия L1 и �
 probe-misses: $(JAR) ## Акт 3: промахи L1D в быстром и медленном режиме шага 128 байт, нужны Xcode и jq, около 3 минут
 	@JAVA="$(JAVA)" tools/l1d-misses.sh $(JAR)
 
-asm: $(JAR) ## Акты 1 и 2: машинный код циклов и ловушка JIT в results/extra/asm-*, нужны Apple Silicon и llvm
+asm: $(JAR) ## Акты 1 и 2: машинный код циклов и ловушка JIT в results/extra/asm-*, нужна hsdis
+	@test "$$(uname -m)" = arm64 || { echo "Листинги записаны для ARM64, на $$(uname -m) они были бы другими" >&2; exit 1; }
 	@mkdir -p build/asm results/extra
 	$(call listing,-Dfeature.weight=0,meetup.jit.Scoring::score*,meetup.jit.AsmScoring,Scoring::scoreStatic,score-static)
 	$(call listing,-Dfeature.weight=0,meetup.jit.Scoring::score*,meetup.jit.AsmScoring,Scoring::score,score)
-	$(call listing,-Xbatch,meetup.jit.AsmGuard::score,meetup.jit.AsmGuard,AsmGuard::score,guard,8,FIRST=1)
+	$(call listing,-Xbatch,meetup.jit.AsmGuard::score,meetup.jit.AsmGuard,AsmGuard::score,guard,FIRST=1)
 	@set -e -o pipefail; "$(JAVA)" -Xbatch -XX:+PrintCompilation -cp $(JAR) meetup.jit.AsmGuard > build/asm/guard-run.txt; \
-	grep -E 'AsmGuard::score|^warm|^call with' build/asm/guard-run.txt > build/asm/guard-log.txt; \
-	mv build/asm/guard-log.txt results/extra/asm-guard-log.txt
+	grep -E 'AsmGuard::score|^warm|^call with' build/asm/guard-run.txt > build/asm/asm-guard-log.txt; \
+	grep -q 'made not entrant: uncommon trap' build/asm/asm-guard-log.txt
 	$(call listing,,$(SUM),meetup.memory.AsmBranch,BranchBench::sumIfLarge,sum-cmov)
 	$(call listing,,$(SUM),meetup.memory.AsmBranch sumIfLarge sorted,BranchBench::sumIfLarge,sum-cmov-sorted)
 	$(call listing,-XX:ConditionalMoveLimit=0,$(SUM),meetup.memory.AsmBranch,BranchBench::sumIfLarge,sum-if)
 	$(call listing,,$(SUM)Mixed,meetup.memory.AsmBranch sumIfLargeMixed,BranchBench::sumIfLargeMixed,sum-mixed)
 	$(call listing,,meetup.cpu.StrideBench::stride1,meetup.cpu.AsmStride,StrideBench::stride1,stride1)
+	cp build/asm/asm-*.s build/asm/asm-guard-log.txt results/extra/
 
 howto: $(JAR) ## Акты 1–3: примеры вывода флагов диагностики JVM и Node в results/extra/howto-*
 	@mkdir -p build/howto results/extra
