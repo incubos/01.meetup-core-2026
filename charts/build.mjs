@@ -731,6 +731,130 @@ function demoRun(path) {
 
 const median = values => values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)];
 
+const GC_RUNS = {
+  g1: '-XX:+UseG1GC -Xms3g -Xmx3g',
+  g1Large: '-XX:+UseG1GC -Xms3g -Xmx3g -Xmn2g',
+  // The flags of LocalityBench
+  serialLarge: '-XX:+UseSerialGC -Xms3g -Xmx3g -Xmn2g -XX:SurvivorRatio=2 -XX:+AlwaysPreTouch',
+  serialSmall: '-XX:+UseSerialGC -Xms3g -Xmx3g -Xmn256m',
+};
+
+// Reads the runs of the probe of the layout of the sorted list, by the arguments of the JVM.
+// A run is the shift of compressed references as the JVM logs it and as JOL reports it, the number of objects, the
+// collections around the fill of the list and three rows: after the fill, after the sort and after the forced young
+// collection. A row that the function does not know and a run with a missing or a repeated row are errors.
+function gcLayoutRuns() {
+  const file = 'extra/gc-layout.txt';
+  const stages = ['after the fill', 'after the sort', 'after the forced young collection'];
+  const runs = new Map();
+  let run = null;
+  let logged = null;
+  const fail = reason => new Error(`${file}: ${reason}. Перемерьте: make probe-gc > results/${file}`);
+  for (const row of lines(file)) {
+    const shift = row.match(/^\[[^\]]*\]\[debug\]\[gc,heap,coops *\] Heap address: .* Oop shift amount: (\d+)$/);
+    const header = row.match(/^JVM arguments: (.+)$/);
+    const guessed = row.match(/^# Compressed references \(oops\): (\d+)-bit shift(?: and .+ base)?$/);
+    const fill = row.match(/^objects (\d+), collections before the fill of the list (\d+), after it (\d+)$/);
+    const stage = row.match(new RegExp('^ {2}(after .+?) +collections +(\\d+) +moved +(-|\\d+)'
+      + ' +next after +(\\d+) +next before +(\\d+) +pass +(\\d+[.,]\\d+) ms$'));
+    if (shift) {
+      logged = Number(shift[1]);
+    } else if (header) {
+      // The argument that makes the JVM log the shift is not a part of the setting of the run
+      const flags = header[1].replace(/ -Xlog:\S+/, '');
+      if (runs.has(flags)) throw fail(`запуск «${flags}» повторяется`);
+      run = { jvmShift: logged, rows: [] };
+      logged = null;
+      runs.set(flags, run);
+    } else if (guessed && run) {
+      if (run.jolShift !== undefined) throw fail('строка сдвига JOL повторяется');
+      run.jolShift = Number(guessed[1]);
+    } else if (fill && run) {
+      if (run.objects !== undefined) throw fail('строка с числом объектов повторяется');
+      Object.assign(run, { objects: Number(fill[1]), beforeFill: Number(fill[2]), afterFill: Number(fill[3]) });
+    } else if (stage && run) {
+      if (stage[1] !== stages[run.rows.length]) throw fail(`строка «${stage[1]}» стоит не на своём месте`);
+      run.rows.push({
+        collections: Number(stage[2]),
+        moved: stage[3] === '-' ? null : Number(stage[3]),
+        after: Number(stage[4]),
+        ahead: Number(stage[5]),
+        pass: Number(stage[6].replace(',', '.')),
+      });
+    } else if (row.trim() && !/^\[[^\]]*\]\[debug\]\[gc,heap,coops *\] /.test(row)) {
+      throw fail(`строка «${row.trim()}» не разобрана`);
+    }
+  }
+  for (const [flags, found] of runs) {
+    const whole = found.rows.length === stages.length && found.objects > 0 && found.rows[2].moved !== null
+      && found.jvmShift !== null && found.jolShift !== undefined;
+    if (!whole) throw fail(`запуск «${flags}» записан не целиком`);
+  }
+  return runs;
+}
+
+// One run of the probe of the layout: the rows by their stage
+function gcLayout(name) {
+  const run = gcLayoutRuns().get(GC_RUNS[name]);
+  if (!run) throw new Error(`extra/gc-layout.txt: нет запуска с аргументами ${GC_RUNS[name]}`);
+  const [fill, sort, collected] = run.rows;
+  return { ...run, fill, sort, collected, pairs: run.objects - 1 };
+}
+
+// Claims of the slides and of RESEARCH.md about the young collection that returns only a part of the speed
+function gcLayoutClaims() {
+  const runs = Object.fromEntries(Object.keys(GC_RUNS).map(name => [name, gcLayout(name)]));
+  const all = Object.values(runs);
+  const large = [runs.g1Large, runs.serialLarge];
+  const small = [runs.g1, runs.serialSmall];
+  expect('gc', all.every(run => run.jvmShift === run.jolShift),
+    'сдвиг сжатых ссылок, который берёт JOL, совпадает со сдвигом в журнале JVM',
+    ...all.flatMap(run => [run.jvmShift, run.jolShift]));
+  expect('gc', all.every(run => run.sort.collections === run.fill.collections
+      && run.collected.collections === run.sort.collections + 1),
+    'между снимками после заполнения и после сортировки сборок нет, а принудительная сборка одна',
+    ...all.flatMap(run => run.rows.map(row => row.collections)));
+  expect('gc', large.every(run => run.beforeFill === 0 && run.afterFill === 0 && run.fill.collections === 0
+      && run.collected.moved === run.objects),
+    'с молодым поколением 2 ГБ до принудительной сборки сборок нет, и она переносит все объекты',
+    ...large.flatMap(run => [run.afterFill, run.fill.collections, run.collected.moved]));
+  expect('gc', small.every(run => run.afterFill - run.beforeFill === 1 && run.collected.moved < run.objects * 0.6),
+    'с молодым поколением по умолчанию у G1 и 256 МБ у Serial при заполнении списка проходит одна сборка,'
+      + ' и принудительная переносит меньше 60 % объектов',
+    ...small.flatMap(run => [run.beforeFill, run.afterFill, run.collected.moved]));
+  expect('gc', runs.g1.fill.collections === runs.g1.afterFill
+      && runs.serialSmall.fill.collections === runs.serialSmall.afterFill + 1,
+    'к первому снимку адресов у G1 по умолчанию сборок не больше, чем при заполнении списка,'
+      + ' а у Serial с 256 МБ проходит ещё одна',
+    runs.g1.fill.collections, runs.g1.afterFill, runs.serialSmall.fill.collections, runs.serialSmall.afterFill);
+  const { serialLarge, g1Large } = runs;
+  expect('gc', serialLarge.collected.after === serialLarge.pairs && serialLarge.collected.ahead === 0,
+    'после сборки Serial с молодым поколением 2 ГБ объект следующего элемента лежит сразу за предыдущим у всех пар',
+    serialLarge.collected.after, serialLarge.pairs, serialLarge.collected.ahead);
+  expect('gc', g1Large.collected.after === 0 && Math.round(100 * g1Large.collected.ahead / g1Large.pairs) === 58,
+    'после сборки G1 с молодым поколением 2 ГБ объект следующего элемента ни у одной пары не лежит сразу за предыдущим,'
+      + ' а у 58 % пар лежит прямо перед ним', g1Large.collected.after, g1Large.collected.ahead, g1Large.pairs);
+  expect('gc', large.every(run => run.collected.pass < run.fill.pass * 1.25),
+    'когда сборка переносит все объекты, обход не больше чем на 25 % дольше обхода в порядке добавления',
+    ...large.flatMap(run => [run.fill.pass, run.collected.pass]));
+  // The times of the pass before and after the sort, weighted by the share of the moved objects
+  const weighted = run => (run.collected.moved * run.fill.pass + (run.objects - run.collected.moved) * run.sort.pass)
+    / run.objects;
+  expect('gc', all.every(run => Math.abs(run.collected.pass - weighted(run)) < run.sort.pass * 0.03),
+    'время обхода после сборки отличается от суммы времён до и после сортировки, взвешенной по доле перенесённых'
+      + ' объектов, меньше чем на 3 % времени после сортировки',
+    ...all.flatMap(run => [weighted(run), run.collected.pass]));
+  const collected = { size: 10000000, order: 'SORTED_THEN_YOUNG_GC' };
+  const jmhAfter = jmhIn('extra/GcDefault.json', 'LocalityBench', 'sum', collected) / 1e6;
+  expect('gc', Math.abs(runs.g1.collected.pass / jmhAfter - 1) < 0.15,
+    'время обхода после сборки с G1 по умолчанию в пробе и в JMH различается меньше чем на 15 %',
+    runs.g1.collected.pass, jmhAfter);
+  const jmhSerial = jmh('LocalityBench', 'sum', collected) / 1e6;
+  expect('gc', Math.abs(serialLarge.collected.pass / jmhSerial - 1) < 0.15,
+    'время обхода после сборки с Serial и флагами LocalityBench в пробе и в JMH различается меньше чем на 15 %',
+    serialLarge.collected.pass, jmhSerial);
+}
+
 // Reads the summary of the demo with the logs of HotSpot that tools/demo-trace-summary.sh printed
 function demoTrace() {
   const file = 'extra/demo-trace.txt';
@@ -1510,6 +1634,8 @@ function slideLines() {
     afterGc: short(gcRun('SORTED_THEN_YOUNG_GC')),
   };
   const afterGc = gcRun('SORTED_THEN_YOUNG_GC');
+  const layout = [gcLayout('g1'), gcLayout('g1Large')];
+  const movedShare = Math.round(100 * layout[0].collected.moved / layout[0].objects);
   const events = traced => ru(traced.trace.events / 1000, 1);
   expect('slides', afterGc < gcRun('SORTED') && afterGc > gcRun('ALLOCATION') * 2,
     'с G1 после сборки обход быстрее, чем после сортировки, но медленнее, чем в порядке добавления',
@@ -1564,8 +1690,10 @@ function slideLines() {
       + ` ${ru(probe[1], 1)} мс`
       + ` при одном таком чтении на 16 тысяч итераций и до ${ru(probe[2], 1)} мс при чтении раз в 64 итерации`,
     `Условия лабораторные: Serial GC и молодое поколение 2 ГБ. С G1 и молодым поколением по умолчанию (куча 3 ГБ)`
-      + ` обход после сборки занял ${g.afterGc} мс: быстрее, чем после сортировки (${g.sorted} мс),`
-      + ` но медленнее, чем в порядке добавления (${g.allocation} мс).`,
+      + ` обход после сборки занял ${g.afterGc} мс при ${g.sorted} мс после сортировки и ${g.allocation} мс в порядке`
+      + ` добавления. В пробе такая сборка перенесла ${movedShare} % объектов: ещё одна сборка прошла раньше, при`
+      + ` заполнении списка. С молодым поколением 2 ГБ G1 перенёс все объекты, и обход занял`
+      + ` ${short(layout[1].collected.pass)} мс.`,
     `В записанном демо с ${ru(lagging.end - 0.5, 1)} до ${ru(lagging.end, 1)} с один вызов занимал в среднем`
       + ` ${time(lagging.ns)}.`
       + ` Медиана по остальным полусекундным окнам с нулевым весом: ${short(noLoop)} нс на вызов.`,
@@ -1899,6 +2027,7 @@ function extraClaims() {
   for (const variant of ['no-osr', 'single-compiler', 'notify10']) {
     expect('slides', slow(`extra/demo-${variant}.txt`) === 0, `в варианте демо ${variant} медленного окна нет`);
   }
+  gcLayoutClaims();
   slowWindowClaims();
   const model = slowCallModel();
   expect('demo', model.measured[0] < model.measured[1] && model.measured[1] < model.measured[2],

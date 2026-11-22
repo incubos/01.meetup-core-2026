@@ -64,8 +64,8 @@ TRACE := build/trace
 .DEFAULT_GOAL := help
 .PHONY: help slides pdf build bench measure check-full check-quiet measure-jmh measure-node measure-live measure-extra \
 	results/machine.txt charts q1 trust flags demo demo-jit q2 q3 q4 gc gc-default q5 q6 probe steady native native-baked \
-	demo-trace asm howto slides-fit probe-cache probe-misses node-constant node-shapes node-shapes-real node-branch node-locality \
-	node-stride clean
+	demo-trace asm howto slides-fit probe-cache probe-gc probe-misses node-constant node-shapes node-shapes-real \
+	node-branch node-locality node-stride clean
 
 help: ## Показать этот список
 	@awk -F ':.*## ' '/^[a-z0-9-]+:.*## / { printf "  make %-18s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
@@ -192,6 +192,7 @@ measure-extra: $(JAR) results/machine.txt ## Замеры для слайдов 
 		"$(JAVA)" $$flag -cp $(JAR) meetup.jit.ToggleLiveDemo 100000 12 | tee results/extra/demo-$$name.txt; \
 	done; \
 	$(MAKE) --no-print-directory demo-trace | tee results/extra/demo-trace.txt; \
+	$(MAKE) --no-print-directory probe-gc | tee results/extra/gc-layout.txt; \
 	for name in GcDefault BranchNoSuperWord; do \
 		sed -E 's#("jvm" : )"[^"]*"#\1"java"#' results/extra/$$name.json > results/extra/$$name.json.tmp; \
 		mv results/extra/$$name.json.tmp results/extra/$$name.json; \
@@ -267,6 +268,14 @@ probe: $(JAR) ## Акт 3: почему шаг 16 медленнее шага 8,
 
 probe-cache: $(JAR) ## Акт 3: задержки кэшей, линия L1 и что включает быстрый режим шага 128 байт
 	@$(PROBE_CACHE)
+
+probe-gc: $(JAR) ## Акт 2: какие объекты списка переносит молодая сборка у G1 и Serial, около минуты
+	@set -e -o pipefail; \
+	for flags in "-XX:+UseG1GC -Xms3g -Xmx3g" "-XX:+UseG1GC -Xms3g -Xmx3g -Xmn2g" \
+			"-XX:+UseSerialGC -Xms3g -Xmx3g -Xmn2g -XX:SurvivorRatio=2 -XX:+AlwaysPreTouch" \
+			"-XX:+UseSerialGC -Xms3g -Xmx3g -Xmn256m"; do \
+		"$(JAVA)" $$flags -Xlog:gc+heap+coops=debug -cp $(JAR) meetup.memory.GcLayout | grep -v "^# WARNING"; \
+	done
 
 probe-misses: $(JAR) ## Акт 3: промахи L1D в быстром и медленном режиме шага 128 байт, нужны Xcode и jq, около 3 минут
 	@JAVA="$(JAVA)" tools/l1d-misses.sh $(JAR)
