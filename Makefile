@@ -174,7 +174,7 @@ measure-live: $(JAR) results/machine.txt ## Живое демо на 12 секу
 
 # Each run changes one thing against the main set: the JVM flags of a single benchmark or the compiler of the demo.
 # The command line replaces the flags that the annotations set, so the heap flags are repeated here.
-measure-extra: $(JAR) results/machine.txt ## Замеры для слайдов с одной изменённой настройкой, в results/extra/
+measure-extra: $(JAR) results/machine.txt demo-trace probe-gc ## Замеры с одной изменённой настройкой, в results/extra/
 	@mkdir -p results/extra
 	@set -e -o pipefail; \
 	"$(JAVA)" -jar $(JAR) -foe true 'LocalityBench.sum$$' -p size=10000000 \
@@ -196,8 +196,8 @@ measure-extra: $(JAR) results/machine.txt ## Замеры для слайдов 
 		name=$${variant%%:*}; flag=$${variant#*:}; \
 		"$(JAVA)" $$flag -cp $(JAR) meetup.jit.ToggleLiveDemo 100000 12 | tee results/extra/demo-$$name.txt; \
 	done; \
-	$(MAKE) --no-print-directory demo-trace | tee results/extra/demo-trace.txt; \
-	$(MAKE) --no-print-directory probe-gc | tee results/extra/gc-layout.txt; \
+	cp $(TRACE)/summary.txt results/extra/demo-trace.txt; \
+	cp build/gc-layout.txt results/extra/gc-layout.txt; \
 	for name in GcDefault BranchNoSuperWord; do \
 		sed -E 's#("jvm" : )"[^"]*"#\1"java"#' results/extra/$$name.json > results/extra/$$name.json.tmp; \
 		mv results/extra/$$name.json.tmp results/extra/$$name.json; \
@@ -240,10 +240,10 @@ demo-trace: $(JAR) ## Акт 1: демо с журналами HotSpot в build/
 		-Xlog:inlinecache=trace:file=$(TRACE)/inlinecache.log:uptime \
 		-Xlog:nmethod+barrier=trace:file=$(TRACE)/osr.log:uptime \
 		-cp $(JAR) meetup.jit.ToggleLiveDemo 100000 12 > $(TRACE)/demo.txt 2> $(TRACE)/tiered.log
-	@grep -E 't= +(9[.,]5|10[.,]0) ' $(TRACE)/demo.txt
 	@test -s $(TRACE)/inlinecache.log
 	@test -s $(TRACE)/tiered.log
-	@tools/demo-trace-summary.sh $(TRACE)
+	@set -o pipefail; { grep -E 't= +(9[.,]5|10[.,]0) ' $(TRACE)/demo.txt; tools/demo-trace-summary.sh $(TRACE); } \
+		| tee $(TRACE)/summary.txt
 
 q2: $(JAR) ## Вопрос 2: long[] на 1 млн, случайный и отсортированный, с cmov и с if
 	@$(SHOW) BranchBench -tu ms $(BRIEF)
@@ -280,7 +280,7 @@ probe-gc: $(JAR) ## Акт 2: какие объекты списка перен�
 			"-XX:+UseSerialGC -Xms3g -Xmx3g -Xmn2g -XX:SurvivorRatio=2 -XX:+AlwaysPreTouch" \
 			"-XX:+UseSerialGC -Xms3g -Xmx3g -Xmn256m"; do \
 		"$(JAVA)" $$flags -Xlog:gc+heap+coops=debug -cp $(JAR) meetup.memory.GcLayout | grep -v "^# WARNING"; \
-	done
+	done | tee build/gc-layout.txt
 
 probe-misses: $(JAR) ## Акт 3: промахи L1D в быстром и медленном режиме шага 128 байт, нужны Xcode и jq, около 3 минут
 	@JAVA="$(JAVA)" tools/l1d-misses.sh $(JAR)
