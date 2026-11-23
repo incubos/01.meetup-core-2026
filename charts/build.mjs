@@ -2475,6 +2475,9 @@ function v8Claims() {
     return rows.filter(row => jump.test(row.op) && row.target !== null && row.target < row.at)
       .map(row => rows.filter(inside => inside.at >= row.target && inside.at <= row.at))
       .map(body => ({
+        rows,
+        body,
+        start: body[0].at,
         elements: body.filter(elementLoad).length,
         multiplications: body.filter(multiplication).length,
         order: body.filter(row => elementLoad(row) || multiplication(row))
@@ -2489,6 +2492,49 @@ function v8Claims() {
     expect('v8', loop?.elements > 0 && loop.order === 'LMM'.repeat(loop.elements),
       `в основном цикле ${name} после каждого чтения элемента идут два умножения`, loop?.elements ?? 0,
       loop?.multiplications ?? 0);
+  }
+  // The origin of the reads of a loop. Every read takes an address that is the sum of two fields of one object plus
+  // the index. The index is compared with a length that comes from a third field of that object right before the
+  // read. The registers of the sum and of the length stay as they are in the loop. The loop has no loads except
+  // the reads of elements and one load of a byte. The function gives a list of results, one for every check.
+  const origin = loop => {
+    const register = operand => operand?.match(/^[xw](\d+)$/)?.[1] ?? null;
+    const operands = row => row.args.split(', ');
+    const writing = /^(ldr|ldur|ldrb|ldurb|add|adds|sub|subs|lsr|lsl|asr|eor|and|orr|mul|madd|mov[zkn]?|csel)$/;
+    const written = name => loop.body.some(row => writing.test(row.op) && register(operands(row)[0]) === name);
+    // The field that a register got from an object before an address: the nearest load into it
+    const field = (name, before) => {
+      const row = loop.rows.filter(each => each.at < before && /^(ldr|ldur)$/.test(each.op)
+        && register(operands(each)[0]) === name).at(-1);
+      const match = row?.args.match(/^x\d+, \[x(\d+), #(-?\d+)\]$/);
+      return match ? { object: match[1], offset: Number(match[2]) } : null;
+    };
+    const results = loop.body.filter(elementLoad).flatMap(read => {
+      const [, base, index] = read.args.match(/^w\d+, \[x(\d+), [xw](\d+)/);
+      const behind = loop.body.filter(row => row.at < read.at);
+      const sum = behind.findLast(row => row.op === 'add' && register(operands(row)[0]) === base);
+      const [, first, second] = sum?.args.match(/^x\d+, x(\d+), x(\d+)$/) ?? [];
+      const compare = behind.findLast(row => row.op === 'cmp' && register(operands(row)[0]) === index);
+      const length = register(compare ? operands(compare)[1] : null);
+      const next = compare ? loop.body[loop.body.indexOf(compare) + 1] : null;
+      const shift = loop.rows.filter(row => row.at < loop.start && row.op === 'lsr'
+        && register(operands(row)[0]) === length).at(-1);
+      const fields = [field(first, loop.start), field(second, loop.start),
+        shift ? field(register(operands(shift)[1]), shift.at) : null];
+      const fromOneObject = fields.every(Boolean) && new Set(fields.map(each => each.object)).size === 1
+        && new Set(fields.map(each => each.offset)).size === 3;
+      const stays = first && second && length && ![first, second, length].some(written);
+      return [Boolean(sum) && fromOneObject && stays && next?.op === 'b.hs'];
+    });
+    const others = loop.body.filter(row => /^ld/.test(row.op) && !elementLoad(row));
+    return [...results, others.length === 1 && others[0].op === 'ldurb'];
+  };
+  for (const [loop, name] of [[literal, 'literalZero'], [param, 'fromParam']]) {
+    const checks = origin(loop);
+    expect('v8', checks.length === loop.elements + 1 && checks.every(Boolean),
+      `в основном цикле ${name} каждое чтение элемента берёт адрес из двух полей одного объекта и индекса`
+        + ', индекс до чтения сравнён с длиной из третьего поля, других чтений кроме байта нет',
+      checks.filter(Boolean).length, checks.length);
   }
   const emptyLoops = loops('empty-loop');
   expect('v8', emptyLoops.length > 0 && emptyLoops.every(loop => loop.elements === 0 && loop.multiplications === 0),
