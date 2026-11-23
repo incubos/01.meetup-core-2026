@@ -320,7 +320,9 @@ function score(data) {
 
 ![](charts/18-node-constant.svg)
 
-<!-- Живьём: `make node-constant`. Запустить `make node-asm` и открыть `results/extra/asm-v8-literal-zero.s`. Разбор: RESEARCH.md, раздел «V8 и литерал 0». Почему остались чтения и умножения, не установлено. -->
+<!-- Живьём: `make node-constant`. Запустить `make node-asm` и открыть `results/extra/asm-v8-literal-zero.s`.
+Разбор: RESEARCH.md, раздел «V8 и литерал 0».
+Почему остались чтения и умножения, не установлено. -->
 
 ---
 

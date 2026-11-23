@@ -346,11 +346,15 @@ native-baked: build/toggles-native-baked ## Native Image с весом 0, заш
 node-constant: ## Акт 1, Node: цикл остаётся даже с нулём прямо в коде
 	node node/act1-constant.js
 
-# V8 prints the machine code of a function with --print-opt-code. The listings are made with OSR switched off, and the
-# tool takes only a function that has one version of TurboFan. The log of the optimizations is made by a separate run
-# with OSR. It has no addresses and no times, and the order of its lines depends on the concurrent compilation.
+# V8 prints the machine code of a function with --print-opt-code.
+# The listings are made with OSR switched off, and the tool requires exactly one version of TurboFan for a function.
+# The log of the optimizations is made by a separate run with OSR.
+# The log has no addresses and no times, and the order of its lines depends on the concurrent compilation.
+# The listings are for ARM64: the tool counts 4 bytes for an instruction.
 # The files are made in build/v8 and copied to results/extra/ only when all of them are made.
 node-asm: ## Акт 1, Node: машинный код циклов V8 и журнал оптимизаций в results/extra/
+	@test "$$(node -p process.arch)" = arm64 || \
+		{ echo "Листинги записаны для ARM64, Node здесь $$(node -p process.arch)" >&2; exit 1; }
 	@mkdir -p build/v8 results/extra
 	@set -e -o pipefail; \
 	node --version > build/v8/version.txt; \

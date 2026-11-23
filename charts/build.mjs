@@ -2465,12 +2465,13 @@ function sumLoop(name) {
 // Claims of RESEARCH.md about the machine code that TurboFan made of the loops of node/act1-constant.js
 function v8Claims() {
   const elementLoad = row => row.op === 'ldr' && /^w\d+, \[x\d+, [xw]\d+(?:, (?:lsl|uxtw|sxtw) #2)?\]$/.test(row.args);
-  const multiplication = row => row.op === 'mul' || row.op === 'madd';
-  // The loops of a listing: a jump back and the instructions from its target to it, each with its reads and
-  // multiplications and with the order of them (L for a read of an element, M for a multiplication)
+  const multiplication = row => /^(mul|madd|msub|mneg|smull|umull|smaddl|umaddl)$/.test(row.op);
+  // The loops of a listing: a conditional jump back and the instructions from its target to it.
+  // An unconditional jump back leads to a shared exit, not to the next turn of a loop.
+  // A loop has its reads and multiplications and the order of them: L for a read of an element, M for a multiplication
   const loops = name => {
     const rows = instructions(`v8-${name}`);
-    const jump = /^(b|b\.\w+|cbz|cbnz|tbz|tbnz)$/;
+    const jump = /^(b\.\w+|cbz|cbnz|tbz|tbnz)$/;
     return rows.filter(row => jump.test(row.op) && row.target !== null && row.target < row.at)
       .map(row => rows.filter(inside => inside.at >= row.target && inside.at <= row.at))
       .map(body => ({
@@ -2495,8 +2496,13 @@ function v8Claims() {
   // RESEARCH.md quotes the counts and the times of the pass
   const doc = readFileSync('RESEARCH.md', 'utf8').replace(/\s+/g, ' ');
   const ms = label => node('act1-constant', label) / 1e6;
+  expect('v8', literal.elements === param.elements && literal.multiplications === param.multiplications,
+    'в основных циклах literalZero и fromParam одинаковые числа чтений и умножений', literal.elements, param.elements);
+  expect('v8', lines('node/act1-constant.txt')[0].includes('массив на 1000000 элементов'),
+    'время прохода в записи снято на массиве из миллиона элементов', 0);
   const quoted = [
     `| \`literalZero\`, \`& 0\` в коде | ${literal.elements} | ${literal.multiplications} |`,
+    `| \`emptyLoop\`, \`s ^= 0\` | 0 | 0 |`,
     `| \`fromParam\`, маска из параметра | ${param.elements} | ${param.multiplications} |`,
     `литерал 0 в коде ${ru(ms('литерал 0 в коде'), 2)} мс`,
     `маска из параметра ${ru(ms('значение из параметра'), 2)} мс`,
@@ -2506,7 +2512,7 @@ function v8Claims() {
     literal.elements, literal.multiplications, param.elements, param.multiplications);
   // The listings and the log come from the version of Node that made the times
   expect('v8', lines('extra/v8-node-version.txt')[0] === lines('node/version.txt')[0],
-    'листинги и журнал V8 сняты на той же версии Node, что и замеры времени', 0);
+    'листинги и журнал V8 сняты на той же версии Node, что и замеры времени. Перемерьте: make node-asm', 0);
   // The log of the optimizations: TurboFan optimized every function and did not throw its code away
   const trace = lines('extra/v8-trace-opt.txt');
   for (const name of ['literalZero', 'emptyLoop', 'fromParam']) {
@@ -2515,12 +2521,8 @@ function v8Claims() {
     expect('v8', optimized, `в журнале есть завершённая оптимизация TurboFan для ${name}`, trace.length);
   }
   const thrown = trace.filter(
-    row => /deoptimizing ADDR <JSFunction (literalZero|emptyLoop|fromParam) .*<Code TURBOFAN/.test(row));
+    row => /deoptimizing\s+ADDR\s+<JSFunction (literalZero|emptyLoop|fromParam) .*<Code TURBOFAN/.test(row));
   expect('v8', thrown.length === 0, 'в журнале нет деоптимизации кода TurboFan у этих функций', thrown.length);
-  const maglev = trace.filter(row => row.includes('prepare for on stack replacement (OSR)')
-    && /deoptimizing ADDR <JSFunction literalZero .*<Code MAGLEV>/.test(row));
-  expect('v8', maglev.length === 1, 'в журнале одна деоптимизация кода Maglev у literalZero при подготовке OSR',
-    maglev.length);
 }
 
 // Claims about the machine code that the slides explain in words

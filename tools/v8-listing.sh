@@ -2,10 +2,11 @@
 # Reads the output of Node with --print-opt-code from the standard input.
 # Prints the machine code of the function that the argument names.
 # The output must hold one version of that function made by TurboFan, so run Node with --no-use-osr.
-# The listing is complete: its last instruction ends at the size that V8 gives for the code.
+# The listing is complete: the instructions follow each other and the last one ends at the size that V8 gives.
 # The address of an instruction becomes an offset from the start of the code, as in the listings of HotSpot.
 # A jump out of the code gets <outside>.
-# The comments of V8 are dropped: they hold addresses of objects, which change between runs.
+# The comments of V8 are dropped.
+# They hold addresses of objects, which change between runs.
 #
 # Usage: tools/v8-listing.sh <function> < output.txt
 # For example: tools/v8-listing.sh literalZero < build/v8/literal-zero.txt
@@ -22,7 +23,7 @@ awk -v name="$1" '
   }
   /^--- Optimized code ---/ { header = 1; inside = 0; kind = ""; compiler = ""; found = ""; next }
   header && /^kind = / { kind = $3 }
-  header && /^name = / { found = substr($0, 8) }
+  header && /^name = / { found = substr($0, 8); if (found == name) named++ }
   header && /^compiler = / { compiler = $3 }
   header && /^Instructions \(size = [0-9]+\)/ {
     header = 0
@@ -57,18 +58,24 @@ awk -v name="$1" '
     }
     sub(/ \(addr 0x[0-9a-f]+\)/, "", line)
     sub(/ +$/, "", line)
+    # The instructions go one after another, 4 bytes each
+    if (address - base != count * 4) hole = 1
     rows[++count] = sprintf("+0x%x: %s", address - base, line)
     last = address - base
     next
   }
   inside && /^[A-Za-z-]/ { inside = 0 }
   END {
-    if (versions != 1) {
+    if (versions != 1 || named != 1) {
       print "Оптимизированных версий функции " name " в выводе: " versions + 0 ", нужна одна" > "/dev/stderr"
       exit 1
     }
     if (!turbofan) {
       print "Функцию " name " скомпилировал не TurboFan" > "/dev/stderr"
+      exit 1
+    }
+    if (hole) {
+      print "В листинге функции " name " есть пропуск: инструкции идут не подряд" > "/dev/stderr"
       exit 1
     }
     if (count == 0 || last + 4 != size) {
