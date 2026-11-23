@@ -2464,34 +2464,63 @@ function sumLoop(name) {
 
 // Claims of RESEARCH.md about the machine code that TurboFan made of the loops of node/act1-constant.js
 function v8Claims() {
-  // The widest loop of a listing: its loads of an element of the array and its multiplications
-  const loop = name => {
+  const elementLoad = row => row.op === 'ldr' && /^w\d+, \[x\d+, [xw]\d+(?:, (?:lsl|uxtw|sxtw) #2)?\]$/.test(row.args);
+  const multiplication = row => row.op === 'mul' || row.op === 'madd';
+  // The loops of a listing: a jump back and the instructions from its target to it, each with its reads and
+  // multiplications and with the order of them (L for a read of an element, M for a multiplication)
+  const loops = name => {
     const rows = instructions(`v8-${name}`);
     const jump = /^(b|b\.\w+|cbz|cbnz|tbz|tbnz)$/;
-    const widest = rows.filter(row => jump.test(row.op) && row.target !== null && row.target < row.at)
+    return rows.filter(row => jump.test(row.op) && row.target !== null && row.target < row.at)
       .map(row => rows.filter(inside => inside.at >= row.target && inside.at <= row.at))
-      .sort((a, c) => c.length - a.length)[0] ?? [];
-    return {
-      elements: widest.filter(row => row.op === 'ldr' && /^w\d+, \[x\d+, x\d+, lsl #2\]$/.test(row.args)).length,
-      multiplications: widest.filter(row => row.op === 'mul').length,
-    };
+      .map(body => ({
+        elements: body.filter(elementLoad).length,
+        multiplications: body.filter(multiplication).length,
+        order: body.filter(row => elementLoad(row) || multiplication(row))
+          .map(row => (elementLoad(row) ? 'L' : 'M')).join(''),
+        length: body.length,
+      }));
   };
-  const [literal, empty, param] = ['literal-zero', 'empty-loop', 'from-param'].map(loop);
-  expect('v8', literal.elements > 0 && literal.multiplications === 2 * literal.elements,
-    'в цикле literalZero на каждое чтение элемента два умножения из mix', literal.elements, literal.multiplications);
-  expect('v8', param.elements > 0 && param.multiplications === 2 * param.elements,
-    'в цикле fromParam на каждое чтение элемента два умножения из mix', param.elements, param.multiplications);
-  expect('v8', empty.elements === 0 && empty.multiplications === 0,
-    'в пустом цикле нет ни чтений элемента, ни умножений', empty.elements, empty.multiplications);
-  // The log of the optimizations: TurboFan compiled every function, and no code of TurboFan was thrown away
+  // The main loop is the shortest loop that reads elements: the other loops of a listing hold it
+  const main = name => loops(name).filter(loop => loop.elements > 0).sort((a, c) => a.length - c.length)[0];
+  const [literal, param] = ['literal-zero', 'from-param'].map(main);
+  for (const [loop, name] of [[literal, 'literalZero'], [param, 'fromParam']]) {
+    expect('v8', loop?.elements > 0 && loop.order === 'LMM'.repeat(loop.elements),
+      `в основном цикле ${name} после каждого чтения элемента идут два умножения`, loop?.elements ?? 0,
+      loop?.multiplications ?? 0);
+  }
+  const emptyLoops = loops('empty-loop');
+  expect('v8', emptyLoops.length > 0 && emptyLoops.every(loop => loop.elements === 0 && loop.multiplications === 0),
+    'в листинге пустого цикла есть цикл, и в нём нет ни чтений элемента, ни умножений', emptyLoops.length);
+  // RESEARCH.md quotes the counts and the times of the pass
+  const doc = readFileSync('RESEARCH.md', 'utf8').replace(/\s+/g, ' ');
+  const ms = label => node('act1-constant', label) / 1e6;
+  const quoted = [
+    `| \`literalZero\`, \`& 0\` в коде | ${literal.elements} | ${literal.multiplications} |`,
+    `| \`fromParam\`, маска из параметра | ${param.elements} | ${param.multiplications} |`,
+    `литерал 0 в коде ${ru(ms('литерал 0 в коде'), 2)} мс`,
+    `маска из параметра ${ru(ms('значение из параметра'), 2)} мс`,
+    `пустой цикл \`s ^= 0\` ${ru(ms('пустой цикл'), 2)} мс`,
+  ];
+  expect('v8', quoted.every(part => doc.includes(part)), 'RESEARCH.md повторяет числа листингов и времена прохода',
+    literal.elements, literal.multiplications, param.elements, param.multiplications);
+  // The listings and the log come from the version of Node that made the times
+  expect('v8', lines('extra/v8-node-version.txt')[0] === lines('node/version.txt')[0],
+    'листинги и журнал V8 сняты на той же версии Node, что и замеры времени', 0);
+  // The log of the optimizations: TurboFan optimized every function and did not throw its code away
   const trace = lines('extra/v8-trace-opt.txt');
   for (const name of ['literalZero', 'emptyLoop', 'fromParam']) {
     const optimized = trace.some(row => row.includes(`<JSFunction ${name} `) && row.includes('completed optimizing')
-      && row.includes('(target TURBOFAN_JS)]') && !row.includes('OSR'));
-    expect('v8', optimized, `функцию ${name} скомпилировал TurboFan`, trace.length);
+      && row.includes('(target TURBOFAN_JS)'));
+    expect('v8', optimized, `в журнале есть завершённая оптимизация TurboFan для ${name}`, trace.length);
   }
-  const thrown = trace.filter(row => /deoptimizing.*<Code TURBOFAN/.test(row));
-  expect('v8', thrown.length === 0, 'код TurboFan этих функций не деоптимизировался', thrown.length);
+  const thrown = trace.filter(
+    row => /deoptimizing ADDR <JSFunction (literalZero|emptyLoop|fromParam) .*<Code TURBOFAN/.test(row));
+  expect('v8', thrown.length === 0, 'в журнале нет деоптимизации кода TurboFan у этих функций', thrown.length);
+  const maglev = trace.filter(row => row.includes('prepare for on stack replacement (OSR)')
+    && /deoptimizing ADDR <JSFunction literalZero .*<Code MAGLEV>/.test(row));
+  expect('v8', maglev.length === 1, 'в журнале одна деоптимизация кода Maglev у literalZero при подготовке OSR',
+    maglev.length);
 }
 
 // Claims about the machine code that the slides explain in words

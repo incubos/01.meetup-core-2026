@@ -95,7 +95,7 @@ make slides
 | `make native` | то же | Native Image: вес задан при запуске, цикл остаётся | 25 с |
 | `make native-baked` | то же | Native Image: вес зашит при сборке, при запуске его уже не поменять | 25 с |
 | `make node-constant` | «А в Node.js: цикл остаётся даже с нулём в коде» | цикл остаётся даже с нулём прямо в коде | до 1 с |
-| `make node-asm` | то же | машинный код циклов V8 и журнал оптимизаций в `results/extra/asm-v8-*`, разбор в `RESEARCH.md` | 15 с |
+| `make node-asm` | то же | листинги циклов V8 в `results/extra/asm-v8-*.s` и журнал оптимизаций в `results/extra/v8-trace-opt.txt`, разбор в `RESEARCH.md` | 4 с |
 | `make node-shapes` | «Чтение поля у объектов разной формы» | чтение поля при 1, 4 и 8 формах объектов | 2 с |
 | `make node-shapes-real` | «Формы объектов из жизни» | необязательное поле и `delete` | 2 с |
 | `make q2` | «Классика со Stack Overflow» | `long[]` на 1 млн: случайный и отсортированный, с cmov, с if и с тяжёлым телом if | 40 с |

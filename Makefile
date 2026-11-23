@@ -346,22 +346,25 @@ native-baked: build/toggles-native-baked ## Native Image с весом 0, заш
 node-constant: ## Акт 1, Node: цикл остаётся даже с нулём прямо в коде
 	node node/act1-constant.js
 
-# V8 prints the machine code of a function with --print-opt-code. Without OSR every function has one optimized version.
-# The log of the optimizations has no addresses and no times. The order of its lines depends on the concurrent
-# compilation.
-node-asm: ## Акт 1, Node: машинный код циклов V8 и журнал оптимизаций в results/extra/asm-v8-*, 15 секунд
-	@mkdir -p build/asm results/extra
+# V8 prints the machine code of a function with --print-opt-code. The listings are made with OSR switched off, and the
+# tool takes only a function that has one version of TurboFan. The log of the optimizations is made by a separate run
+# with OSR. It has no addresses and no times, and the order of its lines depends on the concurrent compilation.
+# The files are made in build/v8 and copied to results/extra/ only when all of them are made.
+node-asm: ## Акт 1, Node: машинный код циклов V8 и журнал оптимизаций в results/extra/
+	@mkdir -p build/v8 results/extra
 	@set -e -o pipefail; \
+	node --version > build/v8/version.txt; \
 	for loop in literalZero:literal-zero emptyLoop:empty-loop fromParam:from-param; do \
 		MASK=0 node --no-use-osr --print-opt-code --print-opt-code-filter=$${loop%%:*} node/act1-constant.js \
-			> build/asm/v8-$${loop#*:}.txt; \
-		tools/v8-listing.sh $${loop%%:*} < build/asm/v8-$${loop#*:}.txt > build/asm/asm-v8-$${loop#*:}.s; \
+			> build/v8/$${loop#*:}.txt; \
+		tools/v8-listing.sh $${loop%%:*} < build/v8/$${loop#*:}.txt > build/v8/asm-v8-$${loop#*:}.s; \
 	done; \
 	MASK=0 node --trace-opt --trace-deopt node/act1-constant.js \
-		| grep -E 'literalZero|emptyLoop|fromParam' | sed -E 's/0x[0-9a-f]+/ADDR/g; s/ - took .*//' \
-		> build/asm/v8-trace-opt.txt; \
-	cp build/asm/asm-v8-*.s results/extra/; \
-	cp build/asm/v8-trace-opt.txt results/extra/v8-trace-opt.txt
+		| grep -E 'literalZero|emptyLoop|fromParam' | sed -E 's/0x[0-9a-f]+/ADDR/g; s/ - took [^]]*//' \
+		> build/v8/trace-opt.txt; \
+	cp build/v8/asm-v8-literal-zero.s build/v8/asm-v8-empty-loop.s build/v8/asm-v8-from-param.s results/extra/; \
+	cp build/v8/trace-opt.txt results/extra/v8-trace-opt.txt; \
+	cp build/v8/version.txt results/extra/v8-node-version.txt
 
 node-shapes: ## Акт 1, Node: чем больше форм объектов, тем медленнее чтение поля
 	node node/act1-shapes.js
