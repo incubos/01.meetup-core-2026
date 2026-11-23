@@ -203,8 +203,10 @@ measure-extra: $(JAR) results/machine.txt demo-trace probe-gc ## Дополни�
 		mv results/extra/$$name.json.tmp results/extra/$$name.json; \
 	done
 	@if [ -x "$(NATIVE_IMAGE)" ]; then \
-		set -e -o pipefail; \
 		$(MAKE) --no-print-directory build/toggles-native build/toggles-native-baked > /dev/null; \
+	fi
+	@if [ -x "$(NATIVE_IMAGE)" ]; then \
+		set -e -o pipefail; \
 		build/toggles-native -Dfeature.weight=0 | tee results/extra/native.txt; \
 		build/toggles-native-baked -Dfeature.weight=3 | tee results/extra/native-baked.txt; \
 	else \

@@ -731,7 +731,11 @@ function demoRun(path) {
   return { rows, size, windows, switches };
 }
 
-const median = values => values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)];
+const median = values => {
+  const sorted = values.toSorted((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+};
 
 const GC_RUNS = {
   g1: '-XX:+UseG1GC -Xms3g -Xmx3g',
@@ -837,9 +841,9 @@ function gcLayoutClaims() {
   expect('gc', serialLarge.collected.after === serialLarge.pairs && serialLarge.collected.ahead === 0,
     'после сборки Serial с молодым поколением 2 ГБ объект следующего элемента лежит сразу за предыдущим у всех пар',
     serialLarge.collected.after, serialLarge.pairs, serialLarge.collected.ahead);
-  expect('gc', g1Large.collected.after === 0 && Math.round(100 * g1Large.collected.ahead / g1Large.pairs) === 58,
-    'после сборки G1 с молодым поколением 2 ГБ объект следующего элемента ни у одной пары не лежит сразу за предыдущим,'
-      + ' а у 58 % пар лежит прямо перед ним', g1Large.collected.after, g1Large.collected.ahead, g1Large.pairs);
+  expect('gc', g1Large.collected.after === 0,
+    'после сборки G1 с молодым поколением 2 ГБ объект следующего элемента ни у одной пары не лежит сразу за предыдущим',
+    g1Large.collected.after);
   expect('gc', large.every(run => run.collected.pass < run.fill.pass * 1.25),
     'когда сборка переносит все объекты, обход не больше чем на 25 % дольше обхода в порядке добавления',
     ...large.flatMap(run => [run.fill.pass, run.collected.pass]));
@@ -872,6 +876,13 @@ function gcLayoutClaims() {
   const quoted = [g1Large.collected.ahead, serialLarge.collected.after];
   expect('gc', quoted.every(number => doc.includes(grouped(number))),
     'RESEARCH.md приводит точные числа соседства из записи пробы GC', ...quoted);
+  // The share of the pairs of G1 where the object lies right before the previous one
+  const share = Math.round(100 * g1Large.collected.ahead / g1Large.pairs);
+  const glossary = readFileSync('GLOSSARY.md', 'utf8').replace(/\s+/g, ' ');
+  expect('gc', doc.includes(`у ${grouped(g1Large.collected.ahead)} пар, это ${share} %, он лежит прямо перед ним`)
+      && glossary.includes(`После сборки G1 у ${share} % пар он лежит прямо перед ним`),
+    'RESEARCH.md и GLOSSARY.md называют долю пар G1, у которых объект лежит прямо перед предыдущим, как в записи',
+    share);
   const jmhAfter = jmhIn('extra/GcDefault.json', 'LocalityBench', 'sum', collected) / 1e6;
   expect('gc', Math.abs(runs.g1.collected.pass / jmhAfter - 1) < 0.15,
     'время обхода после сборки с G1 по умолчанию в пробе и в JMH различается меньше чем на 15 %',
@@ -941,10 +952,11 @@ function slowWindowTrace() {
   // The first regular C2 version of scoreDynamic that HotSpot installed after the call was set to the interpreter
   const fresh = at('scoreDynamic: установлена обычная версия от C2').find(row => row.at >= bound - 0.002)?.at;
   const resets = trace.timeline.flatMap(row => {
-    const pattern = new RegExp('^(main|scoreDynamic): (?:OSR-версия|обычная версия) от C2, компиляция (\\d+),'
+    const pattern = new RegExp('^(main|scoreDynamic): (OSR-версия|обычная версия) от C2, компиляция (\\d+),'
       + ' сброшена: marked for deoptimization$');
     const match = row.text.match(pattern);
-    return match && Math.abs(row.at - bound) < 0.003 ? [{ method: match[1], id: match[2], at: row.at }] : [];
+    return match && Math.abs(row.at - bound) < 0.003
+      ? [{ method: match[1], kind: match[2], id: match[3], at: row.at }] : [];
   });
   return {
     trace,
@@ -964,9 +976,9 @@ function slowWindowTrace() {
       .map(row => row.at),
     mainInterpreted: at('main: событие счётчика цикла в интерпретаторе').map(row => row.at),
     // The versions that HotSpot made not entrant at the moment of the switch, and whether each one was installed before
-    switched: resets.map(reset => reset.method).sort(),
+    switched: resets.map(reset => `${reset.method}: ${reset.kind}`).sort(),
     resetsLinked: resets.every(reset => trace.timeline.some(row => row.at < reset.at
-      && new RegExp(`^${reset.method}: установлена .* от C2, компиляция ${reset.id}$`).test(row.text))
+      && new RegExp(`^${reset.method}: установлена ${reset.kind} от C2, компиляция ${reset.id}$`).test(row.text))
       && !trace.timeline.some(row => row.at < reset.at
         && new RegExp(`^${reset.method}: .* от C2, компиляция ${reset.id}, сброшена`).test(row.text))),
     // The iterations of the loop of main between the two notices after the binding
@@ -993,13 +1005,13 @@ function slowWindowClaims() {
     'вызов, привязанный к интерпретатору, лежит в OSR-версии main от C1, которую HotSpot сбросил раньше',
     window.holderLeft ?? 0, bound);
   expect('demo', trace.barrier === 2 * trace.events && trace.events > 8192,
-    'от первого события после привязки до последнего на каждое событие интерпретатора две строки барьера входа,'
-      + ' событий больше 8192', trace.events, trace.barrier);
+    'в сводке окна строк барьера входа вдвое больше, чем событий интерпретатора. Событий больше 8192',
+    trace.events, trace.barrier);
   expect('demo', trace.eventsBefore < 200, 'до привязки событий интерпретатора для scoreDynamic меньше 200',
     trace.eventsBefore);
   expect('demo', trace.cacheLines === 0, 'после привязки в журнале inline cache нет строк о scoreDynamic',
     trace.cacheLines);
-  expect('demo', window.switched.join() === 'main,scoreDynamic' && window.resetsLinked,
+  expect('demo', window.switched.join() === 'main: OSR-версия,scoreDynamic: обычная версия' && window.resetsLinked,
     'при переключении помечены made not entrant с причиной marked for deoptimization обычная версия scoreDynamic'
       + ' от C2 и OSR-версия main от C2, обе установлены раньше', window.switched.length);
   // The table by seconds must agree with the totals of the summary
@@ -1029,7 +1041,8 @@ function slowWindowClaims() {
     ...later.map(notice => notice.at), reinstalled ?? 0);
   const end = later.at(-1)?.at ?? 0;
   expect('demo', Math.abs(window.firstEvent - bound) < 0.0025 && Math.abs(window.lastEvent - end) < 0.0005,
-    'события интерпретатора для scoreDynamic начинаются на привязке и кончаются на втором уведомлении main',
+    'Первое событие интерпретатора для scoreDynamic записано в пределах 2,5 мс от привязки. Последнее записано в'
+      + ' пределах 0,5 мс от второго уведомления main',
     window.firstEvent ?? 0, bound, window.lastEvent ?? 0, end);
   expect('demo', window.mainInterpreted.some(time => Math.abs(time - end) < 0.0005),
     'сразу за вторым уведомлением main записано событие счётчика цикла main в интерпретаторе', end);
@@ -2259,6 +2272,11 @@ function extraClaims() {
   // The table of README repeats the three windows and the prediction
   const readmeText = readFileSync('README.md', 'utf8').replace(/\s+/g, ' ');
   const micro = ns => ru(ns / 1000, 1);
+  // README gives the median of the windows with weight 3 of the main record
+  const heavy = median(demoRun('live/toggle.txt').windows.filter(window => window.weight === 3)
+    .map(window => window.ns));
+  expect('demo', readmeText.includes(`При весе 3 вызов стоит ${short(heavy / 1000)} мкс`),
+    'README называет время вызова при весе 3: медиану окон с весом 3 в основном замере, мкс', heavy / 1000);
   const cells = [
     `| 10 (по умолчанию) | \`results/live/toggle.txt\` | ${micro(model.measured[0])} |`,
     `| 11 | \`results/extra/demo-interp-notify11.txt\` | ${micro(model.measured[1])} |`,
@@ -2464,7 +2482,7 @@ function sumLoop(name) {
 
 // Claims of RESEARCH.md about the machine code that TurboFan made of the loops of node/act1-constant.js
 function v8Claims() {
-  const elementLoad = row => row.op === 'ldr' && /^w\d+, \[x\d+, [xw]\d+(?:, (?:lsl|uxtw|sxtw) #2)?\]$/.test(row.args);
+  const elementLoad = row => row.op === 'ldr' && /^w\d+, \[x\d+, [xw]\d+, (?:lsl|uxtw|sxtw) #2\]$/.test(row.args);
   const multiplication = row => /^(mul|madd|msub|mneg|smull|umull|smaddl|umaddl)$/.test(row.op);
   // The loops of a listing: a conditional jump back and the instructions from its target to it.
   // An unconditional jump back leads to a shared exit, not to the next turn of a loop.
@@ -2479,6 +2497,7 @@ function v8Claims() {
         body,
         start: body[0].at,
         elements: body.filter(elementLoad).length,
+        loads: body.filter(row => /^ld/.test(row.op)),
         multiplications: body.filter(multiplication).length,
         order: body.filter(row => elementLoad(row) || multiplication(row))
           .map(row => (elementLoad(row) ? 'L' : 'M')).join(''),
@@ -2500,8 +2519,16 @@ function v8Claims() {
   const origin = loop => {
     const register = operand => operand?.match(/^[xw](\d+)$/)?.[1] ?? null;
     const operands = row => row.args.split(', ');
-    const writing = /^(ldr|ldur|ldrb|ldurb|add|adds|sub|subs|lsr|lsl|asr|eor|and|orr|mul|madd|mov[zkn]?|csel)$/;
-    const written = name => loop.body.some(row => writing.test(row.op) && register(operands(row)[0]) === name);
+    // The instructions that do not write their first operand
+    const readsOnly = /^(cmp|cmn|tst|ccmp|ccmn|str|strb|strh|stur|sturb|sturh|stp|b|b\.\w+|cbz|cbnz|tbz|tbnz|ret|nop)$/;
+    const writes = (row, name) => {
+      if (/^(bl|blr)$/.test(row.op)) return true;
+      // A load pair has two targets, and a write-back changes the base register of the address
+      const targets = readsOnly.test(row.op) ? [] : operands(row).slice(0, /^ldp/.test(row.op) ? 2 : 1);
+      const base = row.args.match(/\[x(\d+)(?:[^\]]*\]!|\],)/)?.[1];
+      return targets.some(target => register(target) === name) || base === name;
+    };
+    const written = name => loop.body.some(row => writes(row, name));
     // The field that a register got from an object before an address: the nearest load into it
     const field = (name, before) => {
       const row = loop.rows.filter(each => each.at < before && /^(ldr|ldur)$/.test(each.op)
@@ -2509,6 +2536,7 @@ function v8Claims() {
       const match = row?.args.match(/^x\d+, \[x(\d+), #(-?\d+)\]$/);
       return match ? { object: match[1], offset: Number(match[2]) } : null;
     };
+    const objects = new Set();
     const results = loop.body.filter(elementLoad).flatMap(read => {
       const [, base, index] = read.args.match(/^w\d+, \[x(\d+), [xw](\d+)/);
       const behind = loop.body.filter(row => row.at < read.at);
@@ -2521,24 +2549,31 @@ function v8Claims() {
         && register(operands(row)[0]) === length).at(-1);
       const fields = [field(first, loop.start), field(second, loop.start),
         shift ? field(register(operands(shift)[1]), shift.at) : null];
+      objects.add(fields[0]?.object);
       const fromOneObject = fields.every(Boolean) && new Set(fields.map(each => each.object)).size === 1
         && new Set(fields.map(each => each.offset)).size === 3;
       const stays = first && second && length && ![first, second, length].some(written);
       return [Boolean(sum) && fromOneObject && stays && next?.op === 'b.hs'];
     });
     const others = loop.body.filter(row => /^ld/.test(row.op) && !elementLoad(row));
-    return [...results, others.length === 1 && others[0].op === 'ldurb'];
+    const byteBase = others.length === 1 ? others[0].args.match(/\[x(\d+)(?:, #-?\d+)?\]$/)?.[1] : undefined;
+    // The byte is read from a register that the loop does not change and that is not the register of the object.
+    // The registers are compared by number. A copy of the object register under another number is not followed.
+    return [...results, others.length === 1 && others[0].op === 'ldurb' && byteBase !== undefined
+      && !written(byteBase) && !objects.has(byteBase)];
   };
   for (const [loop, name] of [[literal, 'literalZero'], [param, 'fromParam']]) {
     const checks = origin(loop);
     expect('v8', checks.length === loop.elements + 1 && checks.every(Boolean),
       `в основном цикле ${name} каждое чтение элемента берёт адрес из двух полей одного объекта и индекса`
-        + ', индекс до чтения сравнён с длиной из третьего поля, других чтений кроме байта нет',
+        + ', индекс до чтения сравнён с длиной из третьего поля, других чтений кроме одного байта нет',
       checks.filter(Boolean).length, checks.length);
   }
   const emptyLoops = loops('empty-loop');
-  expect('v8', emptyLoops.length > 0 && emptyLoops.every(loop => loop.elements === 0 && loop.multiplications === 0),
-    'в листинге пустого цикла есть цикл, и в нём нет ни чтений элемента, ни умножений', emptyLoops.length);
+  expect('v8', emptyLoops.length > 0
+      && emptyLoops.every(loop => loop.loads.every(row => row.op === 'ldurb') && loop.multiplications === 0),
+    'в листинге пустого цикла есть цикл, и в нём нет загрузок кроме чтения байта и нет умножений',
+    emptyLoops.length);
   // RESEARCH.md quotes the counts and the times of the pass
   const doc = readFileSync('RESEARCH.md', 'utf8').replace(/\s+/g, ' ');
   const ms = label => node('act1-constant', label) / 1e6;
@@ -2566,8 +2601,10 @@ function v8Claims() {
       && row.includes('(target TURBOFAN_JS)'));
     expect('v8', optimized, `в журнале есть завершённая оптимизация TurboFan для ${name}`, trace.length);
   }
-  const thrown = trace.filter(
-    row => /deoptimizing\s+ADDR\s+<JSFunction (literalZero|emptyLoop|fromParam) .*<Code TURBOFAN/.test(row));
+  const names = '(literalZero|emptyLoop|fromParam)';
+  const eager = new RegExp(`deoptimizing\\s+ADDR\\s+<JSFunction ${names} .*<Code TURBOFAN`);
+  const lazy = new RegExp(`marking dependent code .*<Code TURBOFAN.*<SharedFunctionInfo ${names}>.*for deoptimization`);
+  const thrown = trace.filter(row => eager.test(row) || lazy.test(row));
   expect('v8', thrown.length === 0, 'в журнале нет деоптимизации кода TurboFan у этих функций', thrown.length);
 }
 
