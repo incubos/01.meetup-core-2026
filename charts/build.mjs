@@ -2462,6 +2462,38 @@ function sumLoop(name) {
   return { step, first: offsets[0], everyLong, sums: sums.map(sum => ({ shape: sum.shape, masks: sum.masks })) };
 }
 
+// Claims of RESEARCH.md about the machine code that TurboFan made of the loops of node/act1-constant.js
+function v8Claims() {
+  // The widest loop of a listing: its loads of an element of the array and its multiplications
+  const loop = name => {
+    const rows = instructions(`v8-${name}`);
+    const jump = /^(b|b\.\w+|cbz|cbnz|tbz|tbnz)$/;
+    const widest = rows.filter(row => jump.test(row.op) && row.target !== null && row.target < row.at)
+      .map(row => rows.filter(inside => inside.at >= row.target && inside.at <= row.at))
+      .sort((a, c) => c.length - a.length)[0] ?? [];
+    return {
+      elements: widest.filter(row => row.op === 'ldr' && /^w\d+, \[x\d+, x\d+, lsl #2\]$/.test(row.args)).length,
+      multiplications: widest.filter(row => row.op === 'mul').length,
+    };
+  };
+  const [literal, empty, param] = ['literal-zero', 'empty-loop', 'from-param'].map(loop);
+  expect('v8', literal.elements > 0 && literal.multiplications === 2 * literal.elements,
+    'в цикле literalZero на каждое чтение элемента два умножения из mix', literal.elements, literal.multiplications);
+  expect('v8', param.elements > 0 && param.multiplications === 2 * param.elements,
+    'в цикле fromParam на каждое чтение элемента два умножения из mix', param.elements, param.multiplications);
+  expect('v8', empty.elements === 0 && empty.multiplications === 0,
+    'в пустом цикле нет ни чтений элемента, ни умножений', empty.elements, empty.multiplications);
+  // The log of the optimizations: TurboFan compiled every function, and no code of TurboFan was thrown away
+  const trace = lines('extra/v8-trace-opt.txt');
+  for (const name of ['literalZero', 'emptyLoop', 'fromParam']) {
+    const optimized = trace.some(row => row.includes(`<JSFunction ${name} `) && row.includes('completed optimizing')
+      && row.includes('(target TURBOFAN_JS)]') && !row.includes('OSR'));
+    expect('v8', optimized, `функцию ${name} скомпилировал TurboFan`, trace.length);
+  }
+  const thrown = trace.filter(row => /deoptimizing.*<Code TURBOFAN/.test(row));
+  expect('v8', thrown.length === 0, 'код TurboFan этих функций не деоптимизировался', thrown.length);
+}
+
 // Claims about the machine code that the slides explain in words
 function asmClaims() {
   const jump = /^(b|b\.\w+|cbz|cbnz|tbz|tbnz)$/;
@@ -2636,6 +2668,7 @@ if (!wanted.length) {
   }
   try {
     asmClaims();
+    v8Claims();
     listingClaims();
   } catch (error) {
     failed++;

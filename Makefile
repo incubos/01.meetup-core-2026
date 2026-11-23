@@ -69,7 +69,7 @@ TRACE := build/trace
 .DEFAULT_GOAL := help
 .PHONY: help slides pdf build bench measure check-full check-quiet measure-jmh measure-node measure-live measure-extra \
 	results/machine.txt charts q1 trust flags demo demo-jit q2 q3 q4 gc gc-default q5 q6 probe steady native native-baked \
-	demo-trace asm howto slides-fit probe-cache probe-gc probe-misses node-constant node-shapes node-shapes-real \
+	demo-trace asm howto slides-fit probe-cache probe-gc probe-misses node-constant node-asm node-shapes node-shapes-real \
 	node-branch node-locality node-stride clean
 
 help: ## Показать этот список
@@ -345,6 +345,23 @@ native-baked: build/toggles-native-baked ## Native Image с весом 0, заш
 
 node-constant: ## Акт 1, Node: цикл остаётся даже с нулём прямо в коде
 	node node/act1-constant.js
+
+# V8 prints the machine code of a function with --print-opt-code. Without OSR every function has one optimized version.
+# The log of the optimizations has no addresses and no times. The order of its lines depends on the concurrent
+# compilation.
+node-asm: ## Акт 1, Node: машинный код циклов V8 и журнал оптимизаций в results/extra/asm-v8-*, 15 секунд
+	@mkdir -p build/asm results/extra
+	@set -e -o pipefail; \
+	for loop in literalZero:literal-zero emptyLoop:empty-loop fromParam:from-param; do \
+		MASK=0 node --no-use-osr --print-opt-code --print-opt-code-filter=$${loop%%:*} node/act1-constant.js \
+			> build/asm/v8-$${loop#*:}.txt; \
+		tools/v8-listing.sh $${loop%%:*} < build/asm/v8-$${loop#*:}.txt > build/asm/asm-v8-$${loop#*:}.s; \
+	done; \
+	MASK=0 node --trace-opt --trace-deopt node/act1-constant.js \
+		| grep -E 'literalZero|emptyLoop|fromParam' | sed -E 's/0x[0-9a-f]+/ADDR/g; s/ - took .*//' \
+		> build/asm/v8-trace-opt.txt; \
+	cp build/asm/asm-v8-*.s results/extra/; \
+	cp build/asm/v8-trace-opt.txt results/extra/v8-trace-opt.txt
 
 node-shapes: ## Акт 1, Node: чем больше форм объектов, тем медленнее чтение поля
 	node node/act1-shapes.js

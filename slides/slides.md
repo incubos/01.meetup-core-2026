@@ -320,7 +320,7 @@ function score(data) {
 
 ![](charts/18-node-constant.svg)
 
-<!-- Живьём: `make node-constant`. Почему V8 не выбросил цикл даже с нулём в коде, мы не выясняли: смотреть `--trace-opt --trace-deopt`. -->
+<!-- Живьём: `make node-constant`. Что осталось в машинном коде V8, показывает `make node-asm`, разбор в RESEARCH.md, раздел «V8 и литерал 0». Почему V8 не выбросил вычисление, не установлено. -->
 
 ---
 
