@@ -867,12 +867,16 @@ function gcLayoutClaims() {
   const repeated = configurations.map(([prefix, run]) => {
     const row = docRows.find(line => line.startsWith(prefix)) ?? '';
     const moved = run.collected.moved === run.objects ? `все ${grouped(run.objects)}` : grouped(run.collected.moved);
-    return row.includes(moved) && [run.collected.pass, run.sort.pass, run.fill.pass]
-      .every(pass => row.includes(`${ru(pass, 2)} мс`));
+    // The third cell is the number of collections while the list is filled
+    return row.split('|')[3]?.trim() === String(run.afterFill - run.beforeFill) && row.includes(moved)
+      && [run.collected.pass, run.sort.pass, run.fill.pass].every(pass => row.includes(`${ru(pass, 2)} мс`));
   });
   expect('gc', repeated.every(Boolean), 'строки таблицы RESEARCH.md повторяют запись пробы GC по каждой конфигурации',
     ...repeated.map(Number));
   const doc = docRows.join(' ').replace(/\s+/g, ' ');
+  const shiftTexts = [`${runs.g1.jvmShift} бита`, `Oop shift amount: ${runs.g1.jvmShift}`];
+  expect('gc', shiftTexts.every(text => phrase('RESEARCH.md', text) === ''),
+    'RESEARCH.md называет сдвиг сжатых ссылок, как в журнале JVM', runs.g1.jvmShift);
   const quoted = [g1Large.collected.ahead, serialLarge.collected.after];
   expect('gc', quoted.every(number => doc.includes(grouped(number))),
     'RESEARCH.md приводит точные числа соседства из записи пробы GC', ...quoted);
@@ -2243,6 +2247,423 @@ function missClaims() {
   expect('probe', same.misses > single.misses * 1.5, sameClaim, single.misses, same.misses);
 }
 
+// ---------- Numbers of the documents ----------
+
+// The passages of a document: a paragraph, an item of a list or a row of a table, each with its lines joined
+function passages(path) {
+  const found = [];
+  let current = null;
+  let fenced = false;
+  for (const line of readFileSync(path, 'utf8').split('\n')) {
+    if (line.startsWith('```')) {
+      fenced = !fenced;
+      current = null;
+    } else if (fenced || !line.trim()) {
+      current = null;
+    } else if (current && !current.table && !/^(\s*([-*+]|\d+[.)])\s|\||#)/.test(line)) {
+      current.lines.push(line.trim());
+    } else {
+      current = { table: line.startsWith('|'), lines: [line.trim()] };
+      found.push(current);
+      // A heading stands alone. The next line starts a new passage.
+      if (line.startsWith('#')) current = null;
+    }
+  }
+  return found.map(passage => passage.lines.join(' ').replace(/\s+/g, ' '));
+}
+
+// The numbers of a passage that quote a measurement.
+// A number is one when it has a decimal part, a unit of time or of a share, a count of events or digits grouped
+// by thousands. The first number of a range is one when the last number of the range is, and it has the same unit.
+// A number in a code span, in a name such as M3 or L1D or in front of a unit of size is not one.
+function quotedNumbers(passage) {
+  const plain = passage.replace(/`[^`]*`/g, span => ' '.repeat(span.length));
+  const found = [...plain.matchAll(/\d+(?:[   ]\d{3})*(?:,\d+)?/g)].map(match => ({
+    text: match[0],
+    at: match.index,
+    end: match.index + match[0].length,
+  }));
+  const timeUnit = /^\s*(мс|нс|мкс|мин|ч|%)(?![\p{L}])/u;
+  const seconds = /^\s*(с)(?![\p{L}])/u;
+  // A unit written in words means the same as the short unit
+  const words = [[/^\s*миллисекунд\p{L}*/u, 'мс'], [/^\s*микросекунд\p{L}*/u, 'мкс'],
+    [/^\s*наносекунд\p{L}*/u, 'нс'], [/^\s*секунд\p{L}*/u, 'с'], [/^\s*минут\p{L}*/u, 'мин'],
+    [/^\s*час\p{L}*/u, 'ч']];
+  const multiplier = /^\s*(тыс|млн|млрд)(?![\p{L}])/u;
+  const countUnit = /^\s*(раз|раза|событ\p{L}*)(?![\p{L}])/u;
+  const sizeUnit = /^\s*(байт\p{L}*|Б|КБ|МБ|ГБ)(?![\p{L}])/u;
+  for (const number of found) {
+    const before = plain.slice(0, number.at);
+    const after = plain.slice(number.end);
+    const named = /[A-Za-z_^.]$/.test(before) || /^[A-Za-z_]/.test(after);
+    const grouped = /\d[   ]\d/.test(number.text);
+    const decimal = number.text.includes(',');
+    // A decimal number in front of the letter с is seconds. For a whole number it is a preposition.
+    const spelled = words.find(([pattern]) => pattern.test(after))?.[1];
+    number.unit = (after.match(timeUnit) ?? (decimal ? after.match(seconds) : null))?.[1] ?? spelled ?? '';
+    number.negative = /(^|[\s(|–—-])[−-]$/.test(before);
+    number.scaled = multiplier.test(after);
+    number.measured = !named && !sizeUnit.test(after) && (decimal || grouped || number.unit !== ''
+      || countUnit.test(after) || /событий\s+$/.test(before));
+  }
+  for (let i = found.length - 2; i >= 0; i--) {
+    const gap = plain.slice(found[i].end, found[i + 1].at);
+    if (/^[–-]$/.test(gap) && found[i + 1].measured) {
+      found[i].measured = true;
+      found[i].unit ||= found[i + 1].unit;
+    }
+  }
+  return found.filter(number => number.measured).map(number => {
+    const value = Number(number.text.replace(/[   ]/g, '').replace(',', '.'));
+    return {
+      text: (number.negative ? '−' : '') + number.text,
+      // A number with a multiplier such as тыс. is not supported, so it never agrees with a value
+      value: number.scaled ? NaN : number.negative ? -value : value,
+      unit: number.unit,
+      digits: number.text.includes(',') ? number.text.split(',')[1].length : 0,
+    };
+  });
+}
+
+// Compares the quoted numbers of the passage that holds the anchor with the values, in the order of the text.
+// The value is rounded to the digits that the number has. Ties are rounded up.
+// A value made by timed() has a unit. The unit must be the one after the number, unless the text has none.
+// A null skips a number that is a threshold and not a measurement.
+// An anchor that starts with ^ must be the beginning of the passage.
+// The function gives the text of the failure or an empty text.
+function quote(path, anchor, ...values) {
+  const atStart = anchor.startsWith('^');
+  const needle = atStart ? anchor.slice(1) : anchor;
+  const found = passages(path).filter(passage => (atStart ? passage.startsWith(needle) : passage.includes(needle)));
+  const where = `${path}, абзац с «${needle}»`;
+  if (found.length !== 1) return `${where}: ожидался один абзац. Найдено: ${found.length}`;
+  const numbers = quotedNumbers(found[0]);
+  let expected;
+  try {
+    expected = (typeof values[0] === 'function' ? values[0]() : values).flat();
+  } catch (error) {
+    return `${where}: ${error.message}`;
+  }
+  if (numbers.length !== expected.length) {
+    return `${where}: в тексте чисел: ${numbers.length}. В записях: ${expected.length}`;
+  }
+  const agree = (number, value) => {
+    const scale = 10 ** number.digits;
+    // The product is cleaned of the noise of the binary fractions before it is rounded
+    return value === null || (value !== undefined
+      && Math.round(Number((value * scale).toPrecision(12))) === Math.round(number.value * scale));
+  };
+  const bad = numbers.findIndex((number, i) => !agree(number, expected[i]));
+  if (bad !== -1 && Number.isNaN(numbers[bad].value)) {
+    return `${where}: число ${bad + 1} «${numbers[bad].text}» с множителем, такая запись не поддерживается`;
+  }
+  if (bad !== -1) {
+    const recorded = expected[bad] === undefined ? 'нет значения'
+      : Number.isInteger(+expected[bad]) ? +expected[bad] : Number(expected[bad].toPrecision(5));
+    return `${where}: число ${bad + 1} «${numbers[bad].text}», в записи ${recorded}`;
+  }
+  const wrongUnit = numbers.findIndex(
+    (number, i) => number.unit && expected[i]?.unit && number.unit !== expected[i].unit);
+  return wrongUnit === -1 ? '' : `${where}: число ${wrongUnit + 1} «${numbers[wrongUnit].text}», единица в записи:`
+    + ` ${expected[wrongUnit].unit}`;
+}
+
+// Checks that each of the last cells of a table row has one quoted number.
+// The function gives the text of the failure or an empty text.
+function cellsOf(path, anchor, count) {
+  const found = passages(path).filter(passage => passage.startsWith(anchor));
+  if (found.length !== 1) return `${path}, строка «${anchor}»: ожидалась одна строка. Найдено: ${found.length}`;
+  const cells = found[0].split('|').slice(1, -1).slice(-count);
+  const alone = cells.length === count && cells.every(cell => quotedNumbers(cell).length === 1);
+  return alone ? '' : `${path}, строка «${anchor}»: в каждой из последних ячеек (${count}) должно быть одно число`;
+}
+
+// Checks that a passage of the document has the text and that no digit continues either end of it.
+// A digit continues the text when it stands next to it, also behind a decimal comma or a decimal point.
+// A minus sign in front of the text changes its number, so it is not allowed either.
+// The function gives the text of the failure or an empty text.
+function phrase(path, text) {
+  const found = passages(path).some(passage => {
+    const at = passage.indexOf(text);
+    return at !== -1 && !/(\d[,.]?|[−-])$/.test(passage.slice(0, at))
+      && !/^[,.]?\d/.test(passage.slice(at + text.length));
+  });
+  return found ? '' : `${path}: нет текста «${text}»`;
+}
+
+// A number with a unit of time attached
+const timed = (value, unit) => Object.assign(new Number(value), { unit });
+
+// The rows of a probe by a part of the title of the group and the exact name of the row
+function probeRows(path) {
+  const groups = probeGroups(path);
+  const row = (title, name) => {
+    const found = [...groups].filter(([key]) => key.includes(title));
+    if (found.length !== 1) throw new Error(`${path}: часть названия группы «${title}» найдена ${found.length} раз`);
+    const value = found[0][1].get(name);
+    if (value === undefined) throw new Error(`${path}: нет строки «${name}» в группе «${title}»`);
+    return value;
+  };
+  return {
+    ms: (title, name) => timed(row(title, name).ms, 'мс'),
+    ns: (title, name) => timed(row(title, name).ns, 'нс'),
+  };
+}
+
+// The numbers that RESEARCH.md, OPEN-QUESTIONS.md and README.md quote from the records, passage by passage.
+// Every check is a function, so a missing row of a record fails its own passage and not the whole function.
+// The failures of all passages come in one error.
+function docNumberClaims() {
+  const S = probeRows('extra/stride-probe.txt');
+  const C = probeRows('extra/cache-probe.txt');
+  const L = probeRows('extra/asm-sums-log.txt');
+  // The least and the greatest value, with the unit that all of them have
+  const span = (...values) => {
+    const unit = values.every(value => value.unit === values[0].unit) ? values[0].unit : undefined;
+    return [Math.min(...values), Math.max(...values)].map(value => (unit ? timed(value, unit) : value));
+  };
+  // The loops of the probe of the stride, by the group of the record
+  const step = (name, unit = 'ms') => S[unit]('step in bytes', name);
+  const literal = name => S.ms('as a literal', name);
+  const halves = name => S.ms('which longs', name);
+  const streams = name => S.ms('one stream', name);
+  const direction = name => S.ms('forward and backward', name);
+  const extra = name => S.ms('one extra read every 64', name);
+  const dependent = (name, unit = 'ns') => S[unit]('dependent reads', name);
+  const arrayOf = (size, name) => S.ms(`array of ${size} MB`, name);
+  // The loops of the probe of the cache
+  const bySize = name => C.ns('by the size of the array', name);
+  const follows = name => C.ns('what follows', name);
+  const period = name => C.ms('every `period`', name);
+  const burst = name => C.ms('first `burst`', name);
+  const randomBlocks = name => C.ms('random blocks', name);
+  const distance = name => C.ms('+distance', name);
+  const offset = name => C.ms('at +offset', name);
+  const parity = name => C.ms('same parity', name);
+  const work = name => C.ms('more work', name);
+  const shifted = (shift, at) => C.ms('shifted index', `stream shifted by ${shift} B, second read at ${at} B`);
+  const otherArray = name => C.ms('another array', name);
+  const content = name => C.ms('content of the array', name);
+  const hop = name => C.ns('in the hops', name);
+  const independent = () => C.ns('in random order', 'independent reads');
+  // The time per long of a loop of the sums, as the record prints it, on the array of the size
+  const sumNs = (rows, size, key) => rows.ns('sums of all longs', `${size}, ${SUM_LOOPS[key]}`);
+  const sumRow = (rows, key) => [sumNs(rows, '64 KB', key), sumNs(rows, '512 MB', key)];
+  // The time per line of 128 bytes of a loop of the sums on the array of 512 MB, from the time of a pass
+  const sumLine = key => C.ms('sums of all longs', `512 MB, ${SUM_LOOPS[key]}`) * 1e6 / (67108864 / 16);
+  const chains = () => CHAIN_COUNTS.map(count => C.ns('chains of dependent', `${count} chains`));
+  // The time of one turn of the loop, from the time of a pass. A pass makes 6 million reads of all the chains together.
+  const turn = count => C.ms('chains of dependent', `${count} chains`) * 1e6 / Math.floor(6e6 / count);
+  const array = 512 * 1024 * 1024;
+  // The time of a pass divided by the number of lines of 128 bytes in the array, 16 longs per line
+  const lineNs = (size, step) => jmh('StrideBench', `stride${step}`, { size }) / (size / 16);
+  const [cacheLongs, memoryLongs] = [4096, 67108864];
+  // The load misses and the cycles per iteration of a loop of the record of the counters
+  const counters = name => {
+    const row = readFileSync('results/extra/l1d-misses.txt', 'utf8').split('\n')
+      .map(line => line.match(/^\s*(\S+)\s+(\d+) iterations\s+(\d+) cycles\s+(\d+) load misses$/))
+      .find(match => match?.[1] === name);
+    if (!row) throw new Error(`extra/l1d-misses.txt: нет строки «${name}»`);
+    return [row[4] / row[2], row[3] / row[2]];
+  };
+  const hasCounters = existsSync('results/extra/l1d-misses.txt');
+  const milli = value => timed(value, 'мс');
+  const gcDefault = order => milli(
+    jmhIn('extra/GcDefault.json', 'LocalityBench', 'sum', { size: 10000000, order }) / 1e6);
+  const [g1, g1Large, serialLarge, serialSmall] = ['g1', 'g1Large', 'serialLarge', 'serialSmall'].map(gcLayout);
+  const share = run => 100 * run.collected.moved / run.objects;
+  const passes = run => [milli(run.collected.pass), milli(run.sort.pass), milli(run.fill.pass)];
+  // The time of a pass before and after the sort, weighted by the share of the moved objects
+  const weighted = run => milli((run.collected.moved * run.fill.pass
+    + (run.objects - run.collected.moved) * run.sort.pass) / run.objects);
+  const slowTrace = slowWindowTrace();
+  const { trace } = slowTrace;
+  const demo = demoRun('live/toggle.txt');
+  const windowOf = (run, end) => run.windows.find(window => window.end === end && window.weight === 0);
+  const micro = window => window && timed(window.ns / 1000, 'мкс');
+  // A moment of the demo, in seconds
+  const second = value => value === undefined ? undefined : timed(value, 'с');
+  const heavy = median(demo.windows.filter(window => window.weight === 3).map(window => window.ns));
+  const installedC1 = second(trace.timeline.find(row => row.text
+    === `main: установлена OSR-версия от C1, компиляция ${slowTrace.holder.match(/(\d+)$/)?.[1]}`)?.at);
+  const installedC2 = second(slowTrace.mainInstalls.findLast(time => time < slowTrace.bound));
+  const afterBinding = slowTrace.notices.filter(notice => notice.at > slowTrace.bound);
+  const reinstalled = second(slowTrace.mainInstalls.find(time => time > slowTrace.bound));
+  // The window after the slow one is the one where the average falls
+  const fallen = windowOf(demo, 10);
+  const slowEnds = slowWindows(demo.windows).map(window => window.end);
+  expect('demo', slowEnds.includes(9.5) && fallen !== undefined && !slowEnds.includes(fallen.end),
+    'в окне 9,5 с вызов ещё дорогой, а в окне 10,0 с уже нет', ...slowEnds);
+  const strides = javaStrides(4096);
+  const iterations = slowTrace.iterations;
+  const rows = [['одна сумма: `s += a[i]` |', 'pair'], ['одна сумма: `s += a[i] ^ m` |', 'xorOutside'],
+    ['одна сумма: `s = (s + a[i]) ^ m` |', 'xorInside'], ['две суммы: ', 'two']];
+  const configurations = [['| G1 | по умолчанию |', g1], ['| G1 | 2 ГБ |', g1Large], ['| Serial | 2 ГБ |', serialLarge],
+    ['| Serial | 256 МБ |', serialSmall]];
+
+  const checks = [
+    () => quote('RESEARCH.md', '^Шаг 8 это 64 байта', () => [step('64 B', 'ns'), step('128 B', 'ns')]),
+    () => quote('RESEARCH.md', '^- Дело в шаге в байтах', () => [
+      ...span(...['64 B', '72 B', '80 B', '96 B', '112 B', '120 B'].map(name => step(name))),
+      ...span(...['128 B', '136 B', '160 B'].map(name => step(name))),
+      step('192 B'), step('192 B', 'ns'),
+      ...span(...['128 B', '136 B', '160 B'].map(name => step(name, 'ns')))]),
+    () => quote('RESEARCH.md', '^- Быстрый режим включает чтение нечётного', () => [extra('128 B, no extra read'),
+      ...span(...['64 B', '-64 B', '192 B', '320 B'].map(at => extra(`128 B, extra read at ${at}`))),
+      extra('128 B, extra read at 8256 B'),
+      ...span(...['128 B', '256 B', '32 B', '8192 B'].map(at => extra(`128 B, extra read at ${at}`))),
+      ...span(...['128 B', '256 B', '32 B', '8192 B']
+        .map(at => 100 * (1 - extra(`128 B, extra read at ${at}`) / extra('128 B, no extra read')))),
+      extra('128 B, no extra read'), step('128 B')]),
+    () => quote('RESEARCH.md', '^- Чтение обеих половин блока', () => [
+      halves('128 B, both halves'), halves('128 B literal'), halves('128 B, second half only')]),
+    () => quote('RESEARCH.md', '^- Цепочка зависимых чтений (каждое', () => [
+      dependent('step 64 B'), dependent('step 120 B'), ...span(...['step 128 B', 'step 136 B', 'step 192 B']
+        .map(name => dependent(name)))]),
+    () => quote('RESEARCH.md', '^- Код меняет величину эффекта', () => [
+      literal('128 B literal'), literal('128 B'), ...span(literal('64 B literal'), literal('64 B'))]),
+    () => quote('RESEARCH.md', '^- Второй независимый поток чтения', () => [
+      streams('128 B'), streams('128 B, two streams'), streams('64 B'), streams('64 B, two streams')]),
+    () => quote('RESEARCH.md', '^- Направление обхода не важно', () => [direction('128 B, backward')]),
+    () => quote('RESEARCH.md', '^- Эффект зависит от размера массива', () => [
+      arrayOf(32, '128 B') / arrayOf(32, '64 B'),
+      ...span(...[64, 128, 256].map(size => arrayOf(size, '128 B') / arrayOf(size, '64 B')))]),
+    () => quote('RESEARCH.md', '^- Время зависимого чтения растёт ступенями', () => [
+      bySize('128 KB'), ...span(...['256 KB', '512 KB', '1 MB', '2 MB', '4 MB', '8 MB'].map(bySize)),
+      bySize('16 MB'), bySize('24 MB'), ...span(bySize('128 MB'), bySize('512 MB'))]),
+    () => phrase('RESEARCH.md', `\`sysctl hw.cachelinesize\` показывает ${cacheLineBytes()} байт`),
+    () => phrase('GLOSSARY.md', `\`sysctl hw.cachelinesize\` показывает ${cacheLineBytes()} байт`),
+    // Both measurements of the step 1 take the same time, rounded to hundredths with ties up
+    () => {
+      const [plain, noSimd] = ['stride1', 'stride1NoSimd'].map(name =>
+        Math.round(Number((jmh('StrideBench', name, { size: memoryLongs }) / 1e4).toPrecision(12))));
+      return plain === noSimd ? phrase('RESEARCH.md', `${ru(plain / 100, 2)} мс в обоих замерах`)
+        : `RESEARCH.md: шаг 1 в двух замерах занимает ${plain / 100} и ${noSimd / 100} мс`;
+    },
+    () => quote('RESEARCH.md', '^- `sysctl hw.cachelinesize`', () => [
+      follows('then a read at +32 B'), follows('then a read at +64 B'), follows('one read per block')]),
+    () => quote('RESEARCH.md', '^- Быстрому режиму хватает одного чтения', () => [
+      period('period 16384'), period('never'), period('period 64'),
+      100 * (period('never') - period('period 16384')) / (period('never') - period('period 64')),
+      period('period 65536')]),
+    () => quote('RESEARCH.md', '^- С серией из 1024 чтений', () => [
+      burst('burst of 1024 iterations'), burst('no burst'), burst('read in every iteration'),
+      randomBlocks('fast stream, 32 random reads'), randomBlocks('fast stream, 0 random reads'),
+      randomBlocks('slow stream, 32 random reads'), randomBlocks('slow stream, 0 random reads')]),
+    () => quote('RESEARCH.md', '^- Чтение раз в 64 итерации на 64, 192', () => [
+      distance('+64 B'), distance('+8256 B'), distance('+32832 B'), distance('+65600 B'), distance('+16448 B'),
+      ...span(distance('+524352 B'), distance('+4194368 B'), distance('+33554496 B')),
+      extra('128 B, extra read at 8256 B'), extra('128 B, no extra read'),
+      ...span(...['64 B', '-64 B', '192 B', '320 B'].map(at => extra(`128 B, extra read at ${at}`))),
+      period('never'), 100 * (1 - 33554496 / array), 100 * (1 - 4194368 / array)]),
+    () => quote('RESEARCH.md', '^- Второе чтение в каждой итерации на 8–40', () => [
+      offset('second read at +8 B'), offset('single read'),
+      ...span(...['+48 B', '+56 B', '+64 B', '+72 B', '+80 B', '+96 B'].map(at => offset(`second read at ${at}`))),
+      offset('second read at +120 B'), offset('second read at +192 B'), offset('second read at +256 B')]),
+    () => quote('RESEARCH.md', '^- Сдвиг начала потока на 32, 64 и 96', () => [shifted(32, '+64'),
+      ...span(...[32, 64, 96].map(shift => shifted(shift, '+128')))]),
+    () => quote('RESEARCH.md', '^- Лишняя работа в итерации цикла', () => [
+      work('single read'), work('plus a read of an unrelated small array'),
+      work('plus two reads of the unrelated array'), work('plus arithmetic'), offset('second read at +64 B')]),
+    () => quote('RESEARCH.md', '^- Второе чтение блока той же чётности', () => [
+      ...['-1', '-2', '-4', '-8', '-32', '+1', '+2', '+4', '+8'].map(at => parity(`second read at ${at} blocks`)),
+      offset('single read')]),
+    () => quote('RESEARCH.md', '^- Чтение нечётного блока другого массива', () => [
+      otherArray('extra read at +64 B of the other array'), otherArray('no extra read')]),
+    () => quote('RESEARCH.md', '^- На четырёх проверенных заполнениях', () => [content('random, 64 B'),
+      ...span(...['random', 'zeros', 'small numbers', 'address-like', 'random again']
+        .map(kind => content(`${kind}, 128 B`))),
+      ...span(...['random', 'zeros', 'small numbers', 'address-like', 'random again']
+        .map(kind => content(`${kind}, 128 B and neighbour`)))]),
+    () => quote('RESEARCH.md', '^- Цепочка зависимых чтений с шагом 128 байт', () => [
+      hop('plain chain'), hop('extra read at +64 B every hop'), hop('extra read at +64 B every 64 hops'),
+      hop('extra read at +192 B every hop'), hop('extra read at +32 B every hop'),
+      hop('extra read at +128 B every hop'), bySize('16 MB'), ...span(bySize('128 MB'), bySize('512 MB'))]),
+    () => quote('RESEARCH.md', '^- Что описано для процессоров Apple', () => [
+      hop('plain chain'), hop('extra read at +64 B every hop'), follows('then a read at +64 B'),
+      follows('then a read at +32 B')]),
+    ...(hasCounters ? [() => quote('RESEARCH.md', '^- Счётчик промахов L1D', () => [
+      ...['single', 'neighbour-every-64', 'same-block', 'neighbour', 'step64'].flatMap(counters)])] : []),
+    () => phrase('RESEARCH.md', 'Массив 32 КБ, нс на линию | Массив 512 МБ, нс на линию'),
+    () => phrase('RESEARCH.md', '64 КБ, нс на элемент | 512 МБ, нс на элемент'),
+    ...rows.map(([label, key]) => () => quote('RESEARCH.md', `^| ${label}`, () => [sumRow(C, key)])
+      || cellsOf('RESEARCH.md', `| ${label}`, 2)),
+    ...[1, 2, 4, 8].map(step => () => quote('RESEARCH.md', `^| ${step} | `, () => [lineNs(cacheLongs, step),
+      lineNs(memoryLongs, step)]) || cellsOf('RESEARCH.md', `| ${step} | `, 2)),
+    () => quote('RESEARCH.md', '^Время на элемент меняется вместе с числом операций', () => [null,
+      ...['pair', 'xorOutside', 'xorInside', 'two'].map(key => sumNs(L, '64 KB', key)),
+      ...['pair', 'xorOutside', 'xorInside', 'two'].map(key => sumNs(L, '512 MB', key)),
+      sumRow(C, 'one'), jmh('StrideBench', 'stride1', { size: cacheLongs }) / cacheLongs,
+      jmh('StrideBench', 'stride1', { size: memoryLongs }) / memoryLongs,
+      jmh('StrideBench', 'stride1', { size: memoryLongs }) / 1e6]),
+    () => quote('RESEARCH.md', '^- На 512 МБ четыре и восемь независимых сумм', () => [sumNs(C, '512 MB', 'four'),
+      sumNs(C, '512 MB', 'eight'), sumLine('eight'), lineNs(memoryLongs, 4), lineNs(memoryLongs, 8),
+      sumNs(C, '64 KB', 'four'), sumNs(C, '64 KB', 'eight')]),
+    () => quote('RESEARCH.md', '^- Шаг 2 на 512 МБ стоит', () => [lineNs(memoryLongs, 2), lineNs(cacheLongs, 2)]),
+    () => quote('RESEARCH.md', '^- Несколько цепочек зависимых чтений', () => [
+      ...chains(), null, turn(1), independent()]),
+    () => phrase('RESEARCH.md', `${Math.round(turn(8))} при восьми, ${Math.round(turn(16))} при`
+      + ` шестнадцати, ${Math.round(turn(32))} при тридцати двух, ${Math.round(turn(48))} при сорока восьми`),
+    () => quote('RESEARCH.md', '^- Четыре или восемь независимых сумм подряд', () => [sumLine('eight'),
+      chains()[4]]),
+    () => quote('RESEARCH.md', '^Слайд «Финальный поворот: одна сборка мусора»', () => [
+      gcDefault('SORTED_THEN_YOUNG_GC'),
+      gcDefault('SORTED'), gcDefault('ALLOCATION')]),
+    ...configurations.map(([row, run]) => () => quote('RESEARCH.md', `^${row}`, () => [
+      run.collected.moved === run.objects ? run.objects : [run.collected.moved, share(run)], passes(run)])),
+    () => quote('RESEARCH.md', '^- В записанных конфигурациях принудительная сборка', () => [
+      share(g1), share(serialSmall)]),
+    () => quote('RESEARCH.md', '^- Сумма времён обхода до сортировки', () => [weighted(g1), milli(g1.collected.pass),
+      weighted(serialSmall), milli(serialSmall.collected.pass)]),
+    () => quote('RESEARCH.md', '^- С молодым поколением 2 ГБ после сборки Serial', () => [serialLarge.collected.after,
+      g1Large.collected.ahead, share({ collected: { moved: g1Large.collected.ahead }, objects: g1Large.pairs }),
+      milli(g1Large.collected.pass), milli(serialLarge.collected.pass)]),
+    () => quote('OPEN-QUESTIONS.md', '^Цикл с шагом 128 байт идёт быстрее, если изредка', () => [
+      ...(hasCounters ? [counters('single')[0]] : []), hop('plain chain'), hop('extra read at +64 B every hop')]),
+    () => quote('OPEN-QUESTIONS.md', '^Если цикл с шагом 128 байт читает ещё и место', () => [
+      parity('second read at -1 blocks'), work('plus a read of an unrelated small array'),
+      parity('second read at -32 blocks')]),
+    () => quote('OPEN-QUESTIONS.md', '^Чтение на 16448 байт от потока', () => [
+      distance('+16448 B'), distance('+32832 B'),
+      distance('+65600 B')]),
+    // The forecast of the audience is not a measurement
+    () => quote('README.md', 'в вопросе 5 прогноз был', () => [null, strides[0] / strides[3]]),
+    () => quote('README.md', '^В записанном демо (`results/live/toggle.txt`)', () => [second(9.5),
+      micro(windowOf(demo, 9.5)), second(fallen?.end)]),
+    () => quote('README.md', '^3. Для вызовов', () => [second(trace.entered[0].at)]),
+    () => quote('README.md', '^4. В основном демо', () => [second(9.5), micro(windowOf(demo, 9.5)),
+      micro(windowOf(trace, 9.5)), timed(heavy / 1000, 'мкс')]),
+    () => phrase('README.md', `При весе 3 вызов стоит ${short(heavy / 1000)} мкс`),
+    () => phrase('README.md', `через ${iterations} итерации после первого`),
+    () => quote('README.md', '^Записи ниже показывают', () => [second(9.5), micro(windowOf(trace, 9.5))]),
+    () => phrase('README.md', `| Запись | Окно ${ru(9.5, 1)} с, мкс на вызов |`),
+    () => quote('README.md', '| Установлена OSR-версия `main` от C1 |', () => [installedC1]),
+    () => quote('README.md', '| Код C1 сообщает JVM о цикле `main`', () => [second(slowTrace.notices[0]?.at),
+      second(slowTrace.notices[1]?.at)]),
+    () => quote('README.md', '| Установлена OSR-версия `main` от C2. Версия от C1', () => [installedC2,
+      second(afterBinding[0]?.at)]),
+    () => phrase('README.md', '| Время, с | Что записано в журнале |'),
+    // The weight is switched at the moment when the versions are made not entrant
+    () => quote('README.md', '| Переключение веса.', () => [second(slowTrace.dropped), second(slowTrace.fresh)]),
+    () => quote('README.md', 'строк журнала о входе в OSR-версию', () => [second(slowTrace.firstEvent),
+      second(slowTrace.lastEvent), trace.events, trace.barrier]),
+    () => quote('README.md', '| Установлена новая OSR-версия `main` от C2 |', () => [reinstalled]),
+    () => quote('README.md', '| Последнее событие интерпретатора для `scoreDynamic` и второе', () => [
+      second(afterBinding[1]?.at)]),
+    () => quote('README.md', '^Цикл `main` делает один вызов', () => [trace.between, trace.eventsBefore]),
+    () => phrase('README.md', `за ${iterations} итерации, записано ${trace.between} события`),
+  ];
+  const failures = checks.flatMap(check => {
+    try {
+      return [check()];
+    } catch (error) {
+      return [error.message];
+    }
+  }).filter(Boolean);
+  expect('docs', failures.length === 0, `числа документов расходятся с записями:\n  ${failures.join('\n  ')}`,
+    failures.length);
+}
+
 // Claims of the slides that rest on results/extra: runs that change one setting against the main measurement.
 // A failing claim throws.
 function extraClaims() {
@@ -2272,11 +2693,6 @@ function extraClaims() {
   // The table of README repeats the three windows and the prediction
   const readmeText = readFileSync('README.md', 'utf8').replace(/\s+/g, ' ');
   const micro = ns => ru(ns / 1000, 1);
-  // README gives the median of the windows with weight 3 of the main record
-  const heavy = median(demoRun('live/toggle.txt').windows.filter(window => window.weight === 3)
-    .map(window => window.ns));
-  expect('demo', readmeText.includes(`При весе 3 вызов стоит ${short(heavy / 1000)} мкс`),
-    'README называет время вызова при весе 3: медиану окон с весом 3 в основном замере, мкс', heavy / 1000);
   const cells = [
     `| 10 (по умолчанию) | \`results/live/toggle.txt\` | ${micro(model.measured[0])} |`,
     `| 11 | \`results/extra/demo-interp-notify11.txt\` | ${micro(model.measured[1])} |`,
@@ -2291,6 +2707,7 @@ function extraClaims() {
     const same = branchBench('sumIfLarge', sortedData);
     expect('slides', without < same * 1.25 && without > same / 1.25, 'без векторизации время то же', without, same);
   }
+  docNumberClaims();
 }
 
 // ---------- Listings on the slides ----------
