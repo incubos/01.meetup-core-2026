@@ -64,7 +64,7 @@ for (let i = 0; i < objs.length; i++)   // Node.js: массив из 5 млн �
 
 ![](charts/09-list-sum-times.svg)
 
-В Node.js похоже: обход 5 млн объектов после сортировки — 50 мс вместо 5,6.
+В Node.js похоже: обход 5 млн объектов после сортировки — 50 мс вместо 5,8.
 
 Все числа с одного ноутбука с Apple M3: смотрите на соотношения.
 
@@ -133,7 +133,7 @@ for (let i = 0; i < objs.length; i++)   // Node.js: массив из 5 млн �
 
 ![](charts/12-young-gc.svg)
 
-Объекты переехали, код не менялся. С G1 по умолчанию вернулась только часть: 58 → 33 мс.
+Объекты переехали, код не менялся. С G1 по умолчанию вернулась только часть: 58 → 34 мс.
 
 <div class="run">make gc · G1: make gc-default · сколько объектов переехало: make probe-gc</div>
 
@@ -275,7 +275,7 @@ for (int i = 0; i < a.length; i += 8) s += a[i];   // каждое восьмо�
 
 ![](charts/14-stride-512mb.svg)
 
-Шаги 4 и 8 стоят одинаково, 8,1 мс: чисел вдвое меньше, а время то же.
+Шаги 4 и 8 стоят почти одинаково, 8,2 и 8,1 мс, хотя чисел вдвое меньше.
 
 <div class="run">make q6 · все шаги: make bench BENCH=StrideBench JMH="-p size=67108864 -tu ms"</div>
 
@@ -363,7 +363,7 @@ for (int i = 0; i < a.length; i += 8) s += a[i];   // каждое восьмо�
 В машинном коде одной суммы 16 прибавлений элементов за итерацию идут цепочкой (`results/extra/asm-sum-one.s`),
 а у четырёх сумм цепочек четыре, по два сложения в каждой (`asm-sum-four.s`).
 Контроль из той же пробы на 512 МБ: при двух числах за итерацию цикла Java одна сумма заняла 17,8 мс,
-а две независимые суммы — 9,1 мс.
+а две независимые суммы — 9,2 мс.
 Живьём: `make probe-cache`, минуты, лучше показать запись.
 Переход: те же цепочки в машинном коде. Если следующий слайд пропускаем: процессор ещё и угадывает.
 Время: две с половиной минуты.
@@ -488,7 +488,7 @@ for (let i = 0; i < a.length; i++)   // Node.js: Int32Array, 1 млн чисел
 В листинге TurboFan с if после сравнения с 128 стоит b.lt через сложение, а с маской вместо него cset, neg и and.
 Листинги, журнал оптимизаций и времена сняты одной командой `make node-branch-asm` на Node 26.14.0: листинги —
 отдельными запусками с --no-use-osr, журнал и времена — запусками без него. Записи: results/extra/asm-v8-with-branch.s,
-asm-v8-without-branch.s и v8-branch-log.txt. На графике времена с Node 26.13.1, соотношения те же.
+asm-v8-without-branch.s и v8-branch-log.txt.
 Переход: что процессор делает, когда встречает if?
 Время: полторы минуты.
 -->
@@ -549,7 +549,7 @@ C2 — JIT-компилятор Java. По умолчанию он замени�
 Источник: HotSpot JDK 25, loopopts.cpp, conditional_move, и parse2.cpp, dynamic_branch_prediction. В цикле C2 меняет if
 на cmov, только когда обе ветки не редкие (от 18 до 82 %) и замена дешевле порога.
 Для простого sumIfLarge тот же замер с `-jvmArgsAppend "-Xms1g -Xmx1g -XX:-UseSuperWord"` тоже не дал выигрыша от
-сортировки: 533 мкс в обоих порядках.
+сортировки: 0,53 мс в обоих порядках.
 Переход: посмотрим на переход и на csel в машинном коде.
 Время: две минуты.
 -->
@@ -675,7 +675,7 @@ if (v >= THRESHOLD) sum += v;      // if без замены на cmov: -XX:Cond
 - **Сложения ждут друг друга:** четыре независимые суммы вдвое быстрее одной
 - **Процессор угадывает переход:** одна лишняя ошибка стоила около 15 тактов
 - **Перехода может и не быть:** в Java C2 заменил `if`, а в Node.js он остался, и сортировка ускорила цикл в 4 раза
-- **Память весит больше:** с непредсказуемым `if` 35 мс, с объектами вразброс 57 мс
+- **Память весит больше:** с непредсказуемым `if` 35 мс, с объектами вразброс 56 мс
 
 <div class="tip">
 
@@ -810,7 +810,7 @@ ret
 
 ![](charts/06-jit-vs-aot.svg)
 
-Native Image, вес 0, 10 млн элементов: прочитан при запуске — 6,3 мс на вызов, зашит при сборке — 1,6 нс.
+Native Image, вес 0, 10 млн элементов: прочитан при запуске — 6,5 мс на вызов, зашит при сборке — 1,5 нс.
 
 **Вывод.** Без веса при сборке время растёт вместе с массивом: цикл остаётся.
 
@@ -921,12 +921,12 @@ pre { font-size: 16px; }
 
 <!-- listing: results/live/jit.txt -->
 ```text
-3190  253       4       meetup.jit.Scoring::scoreDynamic (49 bytes)   made not entrant: marked for deoptimization
-3190  264       4       meetup.jit.Scoring::scoreDynamic (49 bytes)
-6190  264       4       meetup.jit.Scoring::scoreDynamic (49 bytes)   made not entrant: marked for deoptimization
-6190  294       4       meetup.jit.Scoring::scoreDynamic (49 bytes)
-9190  294       4       meetup.jit.Scoring::scoreDynamic (49 bytes)   made not entrant: marked for deoptimization
-9190  307       4       meetup.jit.Scoring::scoreDynamic (49 bytes)
+3183  250       4       meetup.jit.Scoring::scoreDynamic (49 bytes)   made not entrant: marked for deoptimization
+3183  261       4       meetup.jit.Scoring::scoreDynamic (49 bytes)
+6183  261       4       meetup.jit.Scoring::scoreDynamic (49 bytes)   made not entrant: marked for deoptimization
+6183  291       4       meetup.jit.Scoring::scoreDynamic (49 bytes)
+9183  291       4       meetup.jit.Scoring::scoreDynamic (49 bytes)   made not entrant: marked for deoptimization
+9183  305       4       meetup.jit.Scoring::scoreDynamic (49 bytes)
 ```
 
 - Колонки: миллисекунды от старта, номер компиляции, уровень (**4 — C2**), метод
@@ -988,7 +988,7 @@ ret
 
 <!-- listing: results/extra/asm-guard-log.txt -->
 ```text
-34   45       4       meetup.jit.AsmGuard::score (24 bytes)   made not entrant: uncommon trap
+38   45       4       meetup.jit.AsmGuard::score (24 bytes)   made not entrant: uncommon trap
 call with 42: -1
 ```
 
@@ -1035,7 +1035,7 @@ call with 42: -1
 
 <!-- _class: compiler -->
 
-## Node.js: восемь форм объектов — обход в 3,8 раза медленнее, чем с одной
+## Node.js: восемь форм объектов — обход в 3,7 раза медленнее, чем с одной
 
 ![](charts/19-node-shapes.svg)
 
@@ -1197,16 +1197,16 @@ section { font-size: 28px; }
 ## G1 с молодым поколением по умолчанию в этом запуске перенёс 47 % объектов списка
 
 - Serial GC и молодое поколение 2 ГБ — лабораторные условия
-- В JMH: G1, молодое поколение по умолчанию, куча 3 ГБ. Обход после сборки 33 мс, после сортировки 58 мс, в порядке добавления 5,3 мс.
+- В JMH: G1, молодое поколение по умолчанию, куча 3 ГБ. Обход после сборки 34 мс, после сортировки 58 мс, в порядке добавления 5,0 мс.
 - В пробе такая сборка перенесла 47 % объектов списка, а ещё одна прошла при заполнении списка
-- С молодым поколением 2 ГБ G1 в пробе перенёс все объекты, и обход занял 5,0 мс
+- С молодым поколением 2 ГБ G1 в пробе перенёс все объекты, и обход занял 4,9 мс
 
 <div class="run">make gc-default · make probe-gc</div>
 
 <!--
 Долю перенесённых объектов списка даёт деление `moved` на `objects` из вывода `make probe-gc`. Команда идёт минуту.
 При молодом поколении 2 ГБ оба сборщика перенесли все объекты списка.
-У G1 обход занял 4,3 мс в порядке добавления и 5,0 мс после сборки. У Serial 4,2 и 4,2 мс.
+У G1 обход занял 4,2 мс в порядке добавления и 4,9 мс после сборки. У Serial 4,2 и 4,2 мс.
 G1 с молодым поколением по умолчанию и Serial с 256 МБ перенесли только часть объектов списка.
 -->
 
@@ -1217,8 +1217,8 @@ G1 с молодым поколением по умолчанию и Serial с 2
 ## На 512 МБ шаг 16 медленнее шага 8: что мы знаем
 
 - На каждые 128 байт массива проход с шагом 16 читает один `long` вместо двух, а идёт даже медленнее шага 8
-- Если изредка читать ещё и вторую 64-байтную половину этих 128 байт, проход ускоряется: с 10,7 до 8,4 мс при одном таком чтении на 16 тысяч итераций и до 7,9 мс при чтении раз в 64 итерации
-- На четырёх проверенных заполнениях массива проход с шагом 128 байт занял 10,6–10,8 мс. Чтение из другого массива проход не ускорило: 11,2 мс против 10,8 мс без него.
+- Если изредка читать ещё и вторую 64-байтную половину этих 128 байт, проход ускоряется: с 10,9 до 8,3 мс при одном таком чтении на 16 тысяч итераций и до 8,0 мс при чтении раз в 64 итерации
+- На четырёх проверенных заполнениях массива проход с шагом 128 байт занял 10,8 мс. Чтение из другого массива проход не ускорило: 11,4 мс против 11,1 мс без него.
 - Какой механизм процессора за этим стоит, не установлено
 
 Все пробы: RESEARCH.md, раздел «Почему шаг 16 медленнее шага 8».
@@ -1320,17 +1320,17 @@ pre { font-size: 16px; margin: 26px 0 6px; padding: 10px 16px; }
 
 <!-- listing: results/extra/howto-java-gc.txt -->
 ```text
-[0.006s][info][gc] Using Serial
-[0.033s][info][gc] GC(0) Pause Young (Allocation Failure) 18M->3M(61M) 1.758ms
-[0.038s][info][gc] GC(1) Pause Young (Allocation Failure) 20M->5M(61M) 2.699ms
+[0.005s][info][gc] Using Serial
+[0.030s][info][gc] GC(0) Pause Young (Allocation Failure) 18M->3M(61M) 1.875ms
+[0.036s][info][gc] GC(1) Pause Young (Allocation Failure) 20M->5M(61M) 2.865ms
 ```
 
 `--trace-gc` в Node:
 
 <!-- listing: results/extra/howto-node-gc.txt -->
 ```text
-[14318:0x755080c000]        8 ms: Scavenge 4.5 (5.6) -> 4.1 (6.4) MB
-[14318:0x755080c000]        9 ms: Scavenge 5.0 (7.1) -> 4.6 (7.4) MB
+[29373:0x74d880c000]        9 ms: Scavenge 4.8 (5.6) -> 4.4 (6.4) MB
+[29373:0x74d880c000]       10 ms: Scavenge 5.2 (7.1) -> 4.9 (7.4) MB
 ```
 
 <div class="run">make howto → results/extra/: howto-java-gc.txt и howto-node-gc.txt</div>
@@ -1558,7 +1558,7 @@ long after = (long) WEIGHT.invokeExact();      // 3
 section { font-size: 25px; }
 </style>
 
-В записанном демо с 9,0 до 9,5 с одна итерация занимала в среднем 66 мкс. Медиана по остальным полусекундным окнам с нулевым весом: 9,8 нс на итерацию демо.
+В записанном демо с 9,0 до 9,5 с одна итерация занимала в среднем 66 мкс. Медиана по остальным полусекундным окнам с нулевым весом: 9,4 нс на итерацию демо.
 
 - **Новый код готов:** в прогоне с журналами (`make demo-trace`) новая версия `scoreDynamic` установлена через 1 мс после сброса прежней
 - На 9,19 с по часам JVM вызов из цикла `main` перепривязан к интерпретатору
@@ -1579,7 +1579,7 @@ section { font-size: 25px; }
 </style>
 
 - Между двумя уведомлениями цикла `main` прошло 8192 итерации, в каждой один вызов `scoreDynamic`. За это время для `scoreDynamic` записано 8192 события интерпретатора, в среднем одно на вызов. Событие значит, что счётчик цикла дошёл до порога и интерпретатор сообщил об этом JVM.
-- С 9,193 по 10,239 с по часам JVM в прогоне с журналами HotSpot записал 12 072 события счётчика цикла `scoreDynamic` в интерпретаторе. Сообщения о входном барьере OSR-версии `scoreDynamic` считали с запасом в 1 мс, с 9,192 по 10,240 с: их 24 144, в среднем два на событие. C2 собрал эту версию на отметке 0,2 с, до первого переключения. До отметки 9,191 с событий интерпретатора для `scoreDynamic` за прогон было 125.
+- С 9,193 по 10,158 с по часам JVM в прогоне с журналами HotSpot записал 11 484 события счётчика цикла `scoreDynamic` в интерпретаторе. Сообщения о входном барьере OSR-версии `scoreDynamic` считали с запасом в 1 мс, с 9,192 по 10,159 с: их 22 968, в среднем два на событие. C2 собрал эту версию на отметке 0,2 с, до первого переключения. До отметки 9,191 с событий интерпретатора для `scoreDynamic` за прогон было 128.
 
 <div class="run">make demo-trace</div>
 
@@ -1621,12 +1621,12 @@ pre { font-size: 15px; }
 
 <!-- listing: results/live/jit.txt -->
 ```text
-191  250 %     3       meetup.jit.Scoring::scoreDynamic @ 17 (49 bytes)
-191  251       3       meetup.jit.Scoring::scoreDynamic (49 bytes)
-191  252 %     4       meetup.jit.Scoring::scoreDynamic @ 17 (49 bytes)
-193  250 %     3       meetup.jit.Scoring::scoreDynamic @ 17 (49 bytes)   made not entrant: OSR invalidation of lower level
-193  253       4       meetup.jit.Scoring::scoreDynamic (49 bytes)
-194  251       3       meetup.jit.Scoring::scoreDynamic (49 bytes)   made not entrant: not used
+184  247 %     3       meetup.jit.Scoring::scoreDynamic @ 17 (49 bytes)
+184  248       3       meetup.jit.Scoring::scoreDynamic (49 bytes)
+184  249 %     4       meetup.jit.Scoring::scoreDynamic @ 17 (49 bytes)
+186  247 %     3       meetup.jit.Scoring::scoreDynamic @ 17 (49 bytes)   made not entrant: OSR invalidation of lower level
+186  250       4       meetup.jit.Scoring::scoreDynamic (49 bytes)
+187  248       3       meetup.jit.Scoring::scoreDynamic (49 bytes)   made not entrant: not used
 ```
 
 <div class="tip">
@@ -1681,7 +1681,7 @@ pre { font-size: 17px; }
 ```text
 [marking <JSFunction sumX> for optimization to MAGLEV, ConcurrencyMode::kConcurrent, reason: hot and stable]
 [compiling method <JSFunction sumX> (target MAGLEV) OSR, mode: ConcurrencyMode::kConcurrent]
-[completed compiling <JSFunction sumX> (target MAGLEV) OSR - took 0.001, 0.165, 0.003 ms]
+[completed compiling <JSFunction sumX> (target MAGLEV) OSR - took 0.000, 0.167, 0.002 ms]
 ```
 
 <div class="tip">

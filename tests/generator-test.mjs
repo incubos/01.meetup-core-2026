@@ -47,12 +47,12 @@ const rowTimes = (target, source) => text => {
   return times ? text.replace(new RegExp(`(${target} +)[\\d.,]+ ms +[\\d.,]+`), `$1${times}`) : text;
 };
 
-// Divides the time of «128 B, second half only» by 1.2 and puts the result into the line «128 B literal»
-// of the group «which longs of the block are read»
-const fartherControl = text => {
-  const second = Number(text.match(/128 B, second half only +([\d.,]+)/)?.[1].replace(',', '.'));
-  return text.replace(/(which longs of the block are read\n +128 B literal +)[\d.,]+/,
-    (match, before) => before + (second / 1.2).toFixed(3));
+// Multiplies by 1.2 the time of «128 B literal» of the group «which longs of the block are read»
+// and puts the result into the line «128 B, second half only»
+const slowerSecondHalf = text => {
+  const first = Number(text.match(/which longs of the block are read\n +128 B literal +([\d.,]+)/)?.[1]
+    .replace(',', '.'));
+  return text.replace(/(128 B, second half only +)[\d.,]+/, (match, before) => before + (first * 1.2).toFixed(3));
 };
 
 // The record where the sorted array makes the plain loop ten times faster, so another option of its vote is right
@@ -113,7 +113,7 @@ const cases = [
   { file: 'results/extra/cache-probe.txt',
     changes: [rowTimes('then a read at \\+64 B', 'then a read at \\+32 B')],
     expected: 'медленнее цепочки со вторым чтением через 32 байта в 1,2 раза' },
-  { file: 'results/extra/stride-probe.txt', changes: [fartherControl],
+  { file: 'results/extra/stride-probe.txt', changes: [slowerSecondHalf],
     expected: 'времена чтения a[i + 8] и чтения a[i] различаются меньше чем в 1,1 раза' },
   { file: 'results/extra/BranchNoSuperWord.json', changes: [fasterSortedWithoutVectors],
     expected: 'без векторизации сортировка не ускоряет' },

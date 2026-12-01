@@ -2048,16 +2048,17 @@ function slideLines() {
     native.staticWeight, baked.staticWeight);
   const javaZero = jmh('TrustBench', 'staticFinalLong', { size: 1000000 });
   const nodeZero = node('constant', 'литерал 0 в коде') / 1e6;
-  // The steps of 4 and 8 take the same time, as both read nearly every line
-  expect('slides', Math.abs(inMemory[2] / inMemory[3] - 1) < 0.05 && short(inMemory[2] / 1e6) === short(inMemory[3] / 1e6),
-    'на 512 МБ времена шагов 4 и 8 различаются меньше чем на 5 % и округляются одинаково', inMemory[2], inMemory[3]);
+  // The steps of 4 and 8 take nearly the same time, as both read nearly every line
+  expect('slides', Math.abs(inMemory[2] / inMemory[3] - 1) < 0.05,
+    'на 512 МБ времена шагов 4 и 8 различаются меньше чем на 5 %', inMemory[2], inMemory[3]);
   // The time of one number of the plain pass in the cache and in memory
   const perNumber = [inCache[0] / 4096, inMemory[0] / 67108864];
   expect('slides', perNumber[1] < perNumber[0] * 1.1,
     'на 512 МБ время на число у шага 1 превышает время в L1 меньше чем на 10 %', ...perNumber);
   return [
     `Массив целиком в самом быстром кэше (L1): чисел в 8 раз меньше, времени ${q5} меньше.`,
-    `Шаги 4 и 8 стоят одинаково, ${short(inMemory[3] / 1e6)} мс: чисел вдвое меньше, а время то же.`,
+    `Шаги 4 и 8 стоят почти одинаково, ${short(inMemory[2] / 1e6)} и ${short(inMemory[3] / 1e6)} мс, хотя чисел`
+      + ' вдвое меньше.',
     `${ru(perNumber[0], 2)} нс на число на 32 КБ и ${ru(perNumber[1], 2)} на 512 МБ: ждём не память, а предыдущее`
       + ' сложение.',
     `После сортировки и молодой сборки Serial память снова подряд, а ответы \`if\` те же: ${ru(branchy[0], 1)} мс.`,

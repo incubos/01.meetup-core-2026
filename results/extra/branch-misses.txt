@@ -1,8 +1,8 @@
-  branch-random                  2000000000 iterations    15240872616 cycles      889996580 branch misses
-  branch-random                  4000000000 iterations    30328954976 cycles     1778556404 branch misses
-  branch-sorted                  2000000000 iterations     2619993520 cycles        9020170 branch misses
-  branch-sorted                  4000000000 iterations     4626331535 cycles        9197803 branch misses
-  cmov-random                    2000000000 iterations     4192632633 cycles        1855954 branch misses
-  cmov-random                    4000000000 iterations     8220313462 cycles        2177492 branch misses
-  cmov-sorted                    2000000000 iterations     4575839610 cycles        8780749 branch misses
-  cmov-sorted                    4000000000 iterations     8610342391 cycles        9068099 branch misses
+  branch-random                  2000000000 iterations    15216785674 cycles      889209311 branch misses
+  branch-random                  4000000000 iterations    30316774126 cycles     1777991957 branch misses
+  branch-sorted                  2000000000 iterations     2574138391 cycles        8627966 branch misses
+  branch-sorted                  4000000000 iterations     4623180273 cycles        9107574 branch misses
+  cmov-random                    2000000000 iterations     4196665689 cycles        1906372 branch misses
+  cmov-random                    4000000000 iterations     8219149407 cycles        2126301 branch misses
+  cmov-sorted                    2000000000 iterations     4576038882 cycles        8730664 branch misses
+  cmov-sorted                    4000000000 iterations     8569897075 cycles        8909756 branch misses

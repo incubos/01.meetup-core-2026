@@ -7,20 +7,20 @@
 <rect x="980" y="118" width="34" height="22" rx="0" fill="#1f9458"/>
 <text x="1028" y="140" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">после сборки</text>
 <line x1="56" y1="620" x2="1564" y2="620" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
-<rect x="215" y="577.5097276264592" width="140" height="42.490272373540854" rx="0" fill="#64707d"/>
-<text x="285" y="561.5097276264592" font-size="40" font-weight="700" fill="#64707d" text-anchor="middle">5,6</text>
-<rect x="365" y="240.6225680933852" width="140" height="379.3774319066148" rx="0" fill="#d64545"/>
-<text x="435" y="224.6225680933852" font-size="40" font-weight="700" fill="#d64545" text-anchor="middle">50,0</text>
-<rect x="515" y="241.38132295719845" width="140" height="378.61867704280155" rx="0" fill="#1f9458"/>
-<text x="585" y="225.38132295719845" font-size="40" font-weight="700" fill="#1f9458" text-anchor="middle">49,9</text>
+<rect x="215" y="574.3951612903226" width="140" height="45.604838709677416" rx="0" fill="#64707d"/>
+<text x="285" y="558.3951612903226" font-size="40" font-weight="700" fill="#64707d" text-anchor="middle">5,8</text>
+<rect x="365" y="230" width="140" height="390" rx="0" fill="#d64545"/>
+<text x="435" y="214" font-size="40" font-weight="700" fill="#d64545" text-anchor="middle">49,6</text>
+<rect x="515" y="239.43548387096774" width="140" height="380.56451612903226" rx="0" fill="#1f9458"/>
+<text x="585" y="223.43548387096774" font-size="40" font-weight="700" fill="#1f9458" text-anchor="middle">48,4</text>
 <text x="435" y="668" font-size="36" font-weight="700" fill="#1f2933" text-anchor="middle">по умолчанию</text>
 <text x="435" y="710" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">молодое поколение маленькое</text>
-<rect x="965" y="573.715953307393" width="140" height="46.284046692607006" rx="0" fill="#64707d"/>
-<text x="1035" y="557.715953307393" font-size="40" font-weight="700" fill="#64707d" text-anchor="middle">6,1</text>
-<rect x="1115" y="230" width="140" height="390" rx="0" fill="#d64545"/>
-<text x="1185" y="214" font-size="40" font-weight="700" fill="#d64545" text-anchor="middle">51,4</text>
-<rect x="1265" y="575.9922178988327" width="140" height="44.007782101167315" rx="0" fill="#1f9458"/>
-<text x="1335" y="559.9922178988327" font-size="40" font-weight="700" fill="#1f9458" text-anchor="middle">5,8</text>
+<rect x="965" y="574.3951612903226" width="140" height="45.604838709677416" rx="0" fill="#64707d"/>
+<text x="1035" y="558.3951612903226" font-size="40" font-weight="700" fill="#64707d" text-anchor="middle">5,8</text>
+<rect x="1115" y="241.00806451612902" width="140" height="378.991935483871" rx="0" fill="#d64545"/>
+<text x="1185" y="225.00806451612902" font-size="40" font-weight="700" fill="#d64545" text-anchor="middle">48,2</text>
+<rect x="1265" y="575.9677419354839" width="140" height="44.03225806451613" rx="0" fill="#1f9458"/>
+<text x="1335" y="559.9677419354839" font-size="40" font-weight="700" fill="#1f9458" text-anchor="middle">5,6</text>
 <text x="1185" y="668" font-size="36" font-weight="700" fill="#1f2933" text-anchor="middle">semi-space 512 МБ</text>
 <text x="1185" y="710" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">молодое поколение увеличено</text>
 <text x="50" y="766" font-size="24" fill="#64748b">5 млн объектов, время прохода, мс. Где после сборки лежат объекты, не проверяли. Node 26, Apple M3</text>

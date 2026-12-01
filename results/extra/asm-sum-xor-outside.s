@@ -14,7 +14,7 @@
 +0x34: add x12, x11, #1
 +0x38: and x12, x12, #0xfffffffffffffffe
 +0x3c: sxtw x12, w12
-+0x40: mov x15, #0x6490  ;   {oop(a 'java/lang/Class'{0x0000007080566490} = 'meetup/cpu/CacheProbe')}
++0x40: mov x15, #0x6518  ;   {oop(a 'java/lang/Class'{0x0000007080566518} = 'meetup/cpu/CacheProbe')}
 +0x44: movk x15, #0x8056, lsl #16
 +0x48: movk x15, #0x70, lsl #32
 +0x4c: sub x13, x12, #2
@@ -131,8 +131,8 @@
 +0x1dc: adr x8, #+0x170  ;   {internal_word}
 +0x1e0: str x8, [x28, #0x4c0]
 +0x1e4: b #<outside>  ;   {runtime_call SafepointBlob}
-+0x1e8: mov x8, #0xc180  ;   {runtime_call Stub::method_entry_barrier}
-+0x1ec: movk x8, #0x1b8e, lsl #16
++0x1e8: mov x8, #0x8180  ;   {runtime_call Stub::method_entry_barrier}
++0x1ec: movk x8, #0x192c, lsl #16
 +0x1f0: movk x8, #1, lsl #32
 +0x1f4: blr x8
 +0x1f8: b #+0x24

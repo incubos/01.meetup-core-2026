@@ -3,30 +3,30 @@
 JVM arguments: -XX:+UseG1GC -Xms3g -Xmx3g -Xlog:gc+heap+coops=debug
 # Compressed references (oops): 3-bit shift
 objects 10000000, collections before the fill of the list 0, after it 1
-  after the fill                     collections  1   moved        -   next after  3939548   next before  6057007   pass   5.07 ms
-  after the sort                     collections  1   moved        -   next after        3   next before        7   pass  57.03 ms
-  after the forced young collection  collections  2   moved  4737693   next after        0   next before  2980215   pass  33.04 ms
-[0.006s][debug][gc,heap,coops] Protected page at the reserved heap base: 0x0000007000000000 / 8388608 bytes
-[0.006s][debug][gc,heap,coops] Heap address: 0x0000007000800000, size: 3072 MB, Compressed Oops mode: Non-zero disjoint base: 0x0000007000000000, Oop shift amount: 3
+  after the fill                     collections  1   moved        -   next after  3937403   next before  6060657   pass   4.89 ms
+  after the sort                     collections  1   moved        -   next after        3   next before        7   pass  57.42 ms
+  after the forced young collection  collections  2   moved  4736773   next after        0   next before  3103752   pass  32.83 ms
+[0.007s][debug][gc,heap,coops] Protected page at the reserved heap base: 0x0000007000000000 / 8388608 bytes
+[0.007s][debug][gc,heap,coops] Heap address: 0x0000007000800000, size: 3072 MB, Compressed Oops mode: Non-zero disjoint base: 0x0000007000000000, Oop shift amount: 3
 JVM arguments: -XX:+UseG1GC -Xms3g -Xmx3g -Xmn2g -Xlog:gc+heap+coops=debug
 # Compressed references (oops): 3-bit shift
 objects 10000000, collections before the fill of the list 0, after it 0
-  after the fill                     collections  0   moved        -   next after  9999769   next before        0   pass   4.30 ms
-  after the sort                     collections  0   moved        -   next after       10   next before        0   pass  57.54 ms
-  after the forced young collection  collections  1   moved 10000000   next after        1   next before  6872457   pass   5.01 ms
-[0.006s][debug][gc,heap,coops] Protected page at the reserved heap base: 0x0000007000000000 / 8388608 bytes
-[0.006s][debug][gc,heap,coops] Heap address: 0x0000007000800000, size: 3072 MB, Compressed Oops mode: Non-zero disjoint base: 0x0000007000000000, Oop shift amount: 3
+  after the fill                     collections  0   moved        -   next after  9999769   next before        0   pass   4.18 ms
+  after the sort                     collections  0   moved        -   next after       10   next before        0   pass  56.27 ms
+  after the forced young collection  collections  1   moved 10000000   next after        6   next before  6950586   pass   4.89 ms
+[0.007s][debug][gc,heap,coops] Protected page at the reserved heap base: 0x0000007000000000 / 8388608 bytes
+[0.007s][debug][gc,heap,coops] Heap address: 0x0000007000800000, size: 3072 MB, Compressed Oops mode: Non-zero disjoint base: 0x0000007000000000, Oop shift amount: 3
 JVM arguments: -XX:+UseSerialGC -Xms3g -Xmx3g -Xmn2g -XX:SurvivorRatio=2 -XX:+AlwaysPreTouch -Xlog:gc+heap+coops=debug
 # Compressed references (oops): 3-bit shift
 objects 10000000, collections before the fill of the list 0, after it 0
-  after the fill                     collections  0   moved        -   next after  9999987   next before        0   pass   4.17 ms
-  after the sort                     collections  0   moved        -   next after       10   next before        0   pass  57.05 ms
-  after the forced young collection  collections  1   moved 10000000   next after  9999999   next before        0   pass   4.24 ms
-[0.005s][debug][gc,heap,coops] Protected page at the reserved heap base: 0x0000007000000000 / 8388608 bytes
-[0.005s][debug][gc,heap,coops] Heap address: 0x0000007000800000, size: 3072 MB, Compressed Oops mode: Non-zero disjoint base: 0x0000007000000000, Oop shift amount: 3
+  after the fill                     collections  0   moved        -   next after  9999987   next before        0   pass   4.19 ms
+  after the sort                     collections  0   moved        -   next after       10   next before        0   pass  56.31 ms
+  after the forced young collection  collections  1   moved 10000000   next after  9999999   next before        0   pass   4.17 ms
+[0.006s][debug][gc,heap,coops] Protected page at the reserved heap base: 0x0000007000000000 / 8388608 bytes
+[0.006s][debug][gc,heap,coops] Heap address: 0x0000007000800000, size: 3072 MB, Compressed Oops mode: Non-zero disjoint base: 0x0000007000000000, Oop shift amount: 3
 JVM arguments: -XX:+UseSerialGC -Xms3g -Xmx3g -Xmn256m -Xlog:gc+heap+coops=debug
 # Compressed references (oops): 3-bit shift
 objects 10000000, collections before the fill of the list 0, after it 1
-  after the fill                     collections  2   moved        -   next after  9999996   next before        0   pass   4.28 ms
-  after the sort                     collections  2   moved        -   next after       10   next before        0   pass  57.12 ms
-  after the forced young collection  collections  3   moved  1116842   next after   429411   next before        0   pass  51.09 ms
+  after the fill                     collections  2   moved        -   next after  9999996   next before        0   pass   4.17 ms
+  after the sort                     collections  2   moved        -   next after       10   next before        0   pass  57.42 ms
+  after the forced young collection  collections  3   moved  1116842   next after   429364   next before        0   pass  50.16 ms
