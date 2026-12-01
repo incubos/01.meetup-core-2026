@@ -64,6 +64,15 @@ const fasterSorted = text => {
   return JSON.stringify(rows, null, 4);
 };
 
+// The record where the score of one row is the given number of times as long
+const longer = (benchmark, params, factor) => text => {
+  const rows = JSON.parse(text);
+  const { primaryMetric } = rows.find(row => row.benchmark.endsWith(`.${benchmark}`)
+    && Object.entries(params).every(([name, value]) => row.params[name] === value));
+  scale(primaryMetric, primaryMetric.score * factor);
+  return JSON.stringify(rows, null, 4);
+};
+
 // A line of the first run of a variant of BranchProbe and the line of the second one up to the given column
 const twoRuns = (variant, column) => new RegExp(
   `(${variant} +\\d+ iterations +\\d+ cycles +\\d+ branch misses\\n +${variant} +${column})\\d+`);
@@ -134,7 +143,7 @@ const cases = [
     expected: slideLine },
   { file: slides, changes: [['- **A** Примерно в 8 раз\n- **B** Примерно в 4 раза',
     '- **A** Примерно в 4 раза\n- **B** Примерно в 8 раз']], expected: 'Ответ: B</div>' },
-  { file: 'results/jmh/BranchBench.json', changes: [fasterSorted], expected: 'Ответ: A</div>' },
+  { file: 'results/jmh/BranchBench.json', changes: [fasterSorted], expected: 'Ответ: Java — A, Node.js — A</div>' },
   { file: slides, changes: [['- **C** Станет медленнее', '- **C** Не станет медленнее']],
     expected: 'проверке незнаком вариант «Не станет медленнее»' },
   { file: slides, changes: [['- **C** В 1000 раз', `- **C** В ${millions} миллионов раз`]],
@@ -167,6 +176,15 @@ const cases = [
     intact: 'slides/charts/08-branch-predictor.svg' },
   { file: 'results/extra/howto-node-dictionary.txt', changes: [[/^Node v[\d.]+$/m, 'Node v0.0.1']],
     expected: 'режим словаря проверен той же версией Node.js', args: ['24'] },
+  { file: 'results/extra/howto-node-ic.txt', changes: [['  arr[i].x: P -> N', '  arr[i].x: P -> P']],
+    expected: 'на пятой форме становится мегаморфным', args: ['19'] },
+  { file: 'results/extra/howto-node-ic.txt', changes: [[/^Node v[\d.]+$/m, 'Node v0.0.1']],
+    expected: 'состояния места чтения записаны той же версией Node.js', args: ['19'] },
+  { file: 'results/jmh/LocalityBench.json',
+    changes: [longer('sumIfLargeBranchy', { order: 'SORTED_THEN_YOUNG_GC', size: '10000000' }, 5)],
+    expected: 'непредсказуемый if больше чем втрое дольше', args: ['11'] },
+  { file: 'results/jmh/StrideBench.json', changes: [longer('stride4', { size: '67108864' }, 1.1)],
+    expected: 'на 512 МБ времена шагов 4 и 8 различаются меньше чем на 5 %' },
   // A listing of a slide, the shift of compressed references, the version of V8 and a chart that is missing
   { file: slides,
     changes: [['mov   x0, xzr                  ; результат 0',
@@ -174,6 +192,13 @@ const cases = [
     expected: 'не повторяет results/extra/asm-score-static.s' },
   { file: 'results/extra/asm-trust-double.s', changes: [[/(fmul\s+d\d+, d\d+, )d\d+/g, '$1d31']],
     expected: 'в staticFinalDouble умножение на константу 0.0 осталось в цикле' },
+  { file: 'results/extra/v8-branch-log.txt', changes: null, expected: 'сначала нужен замер, make node-branch-asm' },
+  { file: 'results/extra/asm-v8-with-branch.s', changes: [[/b\.lt/g, 'b.ge']],
+    expected: 'в цикле Node.js с if за сравнением элемента стоит переход через сложение' },
+  { file: 'results/extra/asm-v8-without-branch.s', changes: [[/cset/g, 'csinc']],
+    expected: 'в цикле Node.js с маской за сравнением элемента стоит cset вместо перехода' },
+  { file: 'results/extra/v8-branch-log.txt', changes: [after(/(отсортированный, с if +)[\d.]+/, '2.90')],
+    expected: 'сортировка ускорила больше чем вдвое только цикл с переходом' },
   { file: 'results/extra/gc-layout.txt', changes: [['3-bit shift', '4-bit shift']],
     expected: 'сдвиг сжатых ссылок' },
   { file: 'results/extra/v8-node-version.txt', changes: [[/^v[\d.]+$/m, 'v0.0.1']],

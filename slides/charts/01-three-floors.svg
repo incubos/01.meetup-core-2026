@@ -12,7 +12,7 @@
 <rect x="130" y="410" width="1420" height="132" rx="14" fill="#fdeec4"/>
 <rect x="130" y="410" width="12" height="132" rx="0" fill="#c78a00"/>
 <text x="176" y="492" font-size="52" font-weight="700" fill="#1f2933" text-anchor="start">Процессор</text>
-<text x="540" y="490" font-size="42" font-weight="400" fill="#1f2933" text-anchor="start">куда приведёт условный переход?</text>
+<text x="540" y="490" font-size="42" font-weight="400" fill="#1f2933" text-anchor="start">какой путь выберет if?</text>
 <text x="1520" y="490" font-size="36" font-weight="700" fill="#c78a00" text-anchor="end">акт 2</text>
 <path d="M70 450 l-14 24 h28 z" fill="#b8c2cc"/>
 <rect x="130" y="570" width="1420" height="132" rx="14" fill="#d6efe1"/>

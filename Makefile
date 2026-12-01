@@ -73,7 +73,7 @@ TRACE := build/trace
 .PHONY: help slides pdf build bench measure check-full check-quiet measure-jmh measure-node measure-live measure-extra \
 	check-tools results/machine.txt charts test q1 trust flags demo demo-jit q2 q3 q4 gc gc-default q5 q6 probe steady \
 	native native-baked demo-trace asm howto slides-fit probe-cache probe-gc probe-misses probe-branches node-constant \
-	node-asm node-shapes node-shapes-real node-branch node-locality node-stride clean
+	node-asm node-branch-asm node-shapes node-shapes-real node-branch node-locality node-stride clean
 
 help: ## Показать этот список
 	@awk -F ':.*## ' '/^[a-z0-9-]+:.*## / { printf "  make %-18s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
@@ -362,7 +362,7 @@ asm: $(JAR) ## Все части: машинный код циклов и лов
 	cp build/asm/asm-*.s build/asm/asm-guard-log.txt build/asm/asm-sums-log.txt results/extra/
 
 # make howto checks that every one of these records is written before it copies any of them
-HOWTO_RECORDS := java-gc jol node-gc node-trace-opt node-same-map node-dictionary
+HOWTO_RECORDS := java-gc jol node-gc node-trace-opt node-same-map node-dictionary node-ic
 
 howto: $(JAR) ## Память и компилятор: примеры вывода флагов диагностики JVM и Node в results/extra/howto-*
 	@mkdir -p build/howto results/extra
@@ -373,6 +373,15 @@ howto: $(JAR) ## Память и компилятор: примеры вывод
 	node --trace-opt --trace-deopt node/shapes.js 4 > build/howto/node-trace-opt.txt; \
 	node --allow-natives-syntax node/howto-same-map.js > build/howto/howto-node-same-map.txt; \
 	node --allow-natives-syntax node/howto-dictionary.js > build/howto/howto-node-dictionary.txt; \
+	line=$$(grep -n 'function sumX' node/shapes.js | cut -d: -f1); \
+	node --version | sed 's/^/Node /' > build/howto/howto-node-ic.txt; \
+	for kinds in 4 8; do \
+		node --log-ic --no-logfile-per-isolate --logfile=build/howto/ic-$$kinds.log node/shapes.js $$kinds > /dev/null; \
+		echo "форм объектов: $$kinds" >> build/howto/howto-node-ic.txt; \
+		awk -F, -v line="$$line" '$$1 == "LoadIC" && $$4 == line && $$9 == "x" \
+			{ print "  arr[i].x: " $$6 " -> " $$7 }' build/howto/ic-$$kinds.log >> build/howto/howto-node-ic.txt; \
+	done; \
+	test "$$(grep -c '^  arr\[i\]\.x: ' build/howto/howto-node-ic.txt)" -eq 12; \
 	grep '^\[.*\]\[info\]\[gc\]' build/howto/java-gc.txt | sed -n 1,8p > build/howto/howto-java-gc.txt; \
 	grep -v WARNING build/howto/jol.txt > build/howto/howto-jol.txt; \
 	grep Scavenge build/howto/node-gc.txt | sed -n 1,3p | sed -E 's/, pooled.*//' > build/howto/howto-node-gc.txt; \
@@ -424,6 +433,27 @@ node-asm: ## Компилятор, Node: машинный код циклов V8
 	cp build/v8/asm-v8-literal-zero.s build/v8/asm-v8-empty-loop.s build/v8/asm-v8-from-param.s results/extra/; \
 	cp build/v8/trace-opt.txt results/extra/v8-trace-opt.txt; \
 	cp build/v8/version.txt results/extra/v8-node-version.txt
+
+# The listings, the log of the optimizations and the times come from one version of Node, and the log names it.
+# Every order of the data runs in its own process, as node/branch.js does without an argument.
+node-branch-asm: ## Процессор, Node: машинный код циклов с if и с маской и их времена в results/extra/
+	@test "$$(node -p process.arch)" = arm64 || \
+		{ echo "Листинги записаны для ARM64, Node здесь $$(node -p process.arch)" >&2; exit 1; }
+	@mkdir -p build/v8 results/extra
+	@set -e -o pipefail; \
+	for loop in withBranch:with-branch withoutBranch:without-branch; do \
+		node --no-use-osr --print-opt-code --print-opt-code-filter=$${loop%%:*} node/branch.js случайный \
+			> build/v8/$${loop#*:}.txt; \
+		tools/v8-listing.sh $${loop%%:*} < build/v8/$${loop#*:}.txt > build/v8/asm-v8-$${loop#*:}.s; \
+	done; \
+	node --version | sed 's/^/Node /' > build/v8/branch-log.txt; \
+	for order in случайный отсортированный; do \
+		node --trace-opt --trace-deopt node/branch.js $$order \
+			| grep -E 'withBranch|withoutBranch| мс$$' | sed -E 's/0x[0-9a-f]+/ADDR/g; s/ - took [^]]*//' \
+			>> build/v8/branch-log.txt; \
+	done; \
+	cp build/v8/asm-v8-with-branch.s build/v8/asm-v8-without-branch.s results/extra/; \
+	cp build/v8/branch-log.txt results/extra/v8-branch-log.txt
 
 node-shapes: ## Компилятор, Node: чем больше форм объектов, тем медленнее обход с чтением поля
 	node node/shapes.js

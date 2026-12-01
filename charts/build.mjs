@@ -35,6 +35,7 @@ const jmhFiles = new Map();
 // The target of the Makefile that writes a results file
 function targetOf(path) {
   if (path.startsWith('extra/howto-')) return 'make howto';
+  if (path.startsWith('extra/v8-branch-') || path.startsWith('extra/asm-v8-with')) return 'make node-branch-asm';
   if (path.startsWith('extra/v8-') || path.startsWith('extra/asm-v8-')) return 'make node-asm';
   if (path.startsWith('extra/asm-')) return 'make asm';
   return 'make measure';
@@ -535,7 +536,7 @@ const charts = {};
 charts['01-three-floors'] = () => {
   const floors = [
     ['Компилятор', 'JIT или AOT: что останется от кода?', 'акт 3', C.blueBg, C.blue],
-    ['Процессор', 'куда приведёт условный переход?', 'акт 2', '#fdeec4', '#c78a00'],
+    ['Процессор', 'какой путь выберет if?', 'акт 2', '#fdeec4', '#c78a00'],
     ['Память', 'сколько ждать, пока придут данные?', 'акт 1', C.greenBg, C.green],
   ].map(([title, question, part, fill, accent]) => ({ title, question, part, fill, accent }));
   const floorTop = index => 250 + index * 160;
@@ -724,6 +725,7 @@ charts['04-what-c2-trusts'] = () => {
         row('recordInStaticFinal', 'record в static final', 'прохода нет', true),
         row('finalFieldOfObject', 'final-поле объекта', 'проход идёт', false),
         row('plainField', 'обычное поле объекта', 'проход идёт', false),
+        row('staticFinalDouble', 'static final double', 'проход идёт', false),
       ],
     }),
   );
@@ -1244,16 +1246,6 @@ charts['08-branch-predictor'] = () => {
   const ns = branchBench;
   const random = ns('sumIfLargeBranchy', false);
   const sorted = ns('sumIfLargeBranchy', true);
-  const cmov = ns('sumIfLarge', false);
-  const cmovSorted = ns('sumIfLarge', true);
-  const same = Math.max(cmov, cmovSorted) < Math.min(cmov, cmovSorted) * 1.25;
-  expect(
-    '08',
-    same && cmovSorted > cmov * 0.95,
-    'без запрета cmov сортировка не ускоряет цикл больше чем на 5 %, а времена различаются меньше чем на 25 %',
-    cmov,
-    cmovSorted,
-  );
   expect('08', random > sorted * 2, 'сортировка ускоряет проход с if более чем вдвое',
     random, sorted);
   const counts = checkedBranchCounts();
@@ -1273,20 +1265,16 @@ charts['08-branch-predictor'] = () => {
     text(1550, y + 40, time(value), { size: 48, weight: 700, fill: color, anchor: 'end' }),
   ];
   return frame(
-    `Квадраты — схема. Время: JMH, ${jdk('BranchBench')}. Ошибки переходов в пользовательском режиме:`
-      + ` make probe-branches. ${machine()}`,
+    `Квадраты — схема. Java с ConditionalMoveLimit=0. Время: JMH, ${jdk('BranchBench')}. Ошибки: make probe-branches.`
+      + ` ${machine()}`,
     row(150, 'переход', 'случайные', random, C.red),
     squares(150, taken.map(yes => (yes ? C.blue : C.bar))),
     missed(245, 'branch-random', C.red),
     row(330, 'переход', 'отсортированы', sorted, C.green),
     squares(330, taken.map((_, i) => (i < falses ? C.bar : C.blue))),
     missed(425, 'branch-sorted', C.green),
-    row(510, 'cmov', 'случайные', cmov, C.blue),
-    squares(510, taken.map(yes => (yes ? C.blueBg : C.panel))),
-    missed(605, 'cmov-random', C.blue),
-    text(360, 645, 'перехода по значению элемента нет', { size: 28, fill: C.muted }),
-    text(50, 690, 'квадрат — элемент', { size: 32 }),
-    legend(400, 690, [[C.blue, 'условие истинно'], [C.bar, 'ложно']], { step: 360 }),
+    text(50, 510, 'квадрат — элемент', { size: 32 }),
+    legend(400, 510, [[C.blue, 'условие истинно'], [C.bar, 'ложно']], { step: 360 }),
   );
 };
 
@@ -1319,22 +1307,24 @@ charts['11-predictor-vs-memory'] = () => {
   const ms = (method, order) => jmh('LocalityBench', method, { size: 10000000, order }) / 1e6;
   const inOrder = ms('sumIfLargeBranchy', 'ALLOCATION');
   const sorted = ms('sumIfLargeBranchy', 'SORTED');
-  // The baseline is a traversal without a condition
-  const baseline = ms('sum', 'ALLOCATION');
+  // The sorted list after a young collection: the objects are adjacent again, and the outcomes go in the same order
+  const together = ms('sumIfLargeBranchy', 'SORTED_THEN_YOUNG_GC');
   const slower = 'с запретом cmov проход после сортировки дольше, чем в порядке добавления';
   expect('11', sorted > inOrder, slower, sorted, inOrder);
+  expect('11', inOrder > together * 3, 'непредсказуемый if больше чем втрое дольше, чем память подряд и предсказуемый if',
+    inOrder, together);
   return frame(
     `Список на 10 млн, условие v >= порог, ConditionalMoveLimit=0, мс. JMH, ${jdk('LocalityBench')}, ${machine()}`,
     hbars({
       digits: 1,
-      step: 200,
-      thick: 110,
+      step: 170,
+      thick: 100,
       rows: [
-        { label: ['в порядке', 'добавления'], value: inOrder, color: C.dark },
-        { label: ['после', 'сортировки'], value: sorted, color: C.red },
+        { label: ['память подряд,', 'if предсказуем'], value: together, color: C.green },
+        { label: ['память подряд,', 'if не угадать'], value: inOrder, color: C.dark },
+        { label: ['память вразброс,', 'if предсказуем'], value: sorted, color: C.red },
       ],
     }),
-    notes(590, [`Для сравнения: без условия, в порядке добавления — ${short(baseline)} мс.`, { fill: C.muted }]),
   );
 };
 
@@ -1695,6 +1685,20 @@ charts['18-node-constant'] = () => {
   );
 };
 
+// The states of the place that reads arr[i].x, one per shape that it met, as V8 logged them
+function cacheStates(kinds) {
+  const rows = lines('extra/howto-node-ic.txt');
+  const start = rows.indexOf(`форм объектов: ${kinds}`);
+  if (start < 0) throw new Error(`Нет состояний для ${kinds} форм в extra/howto-node-ic.txt. Перемерьте: make howto`);
+  const states = [];
+  for (const row of rows.slice(start + 1)) {
+    const match = row.match(/^ {2}arr\[i\]\.x: (\S) -> (\S)$/);
+    if (!match) break;
+    states.push(match[2]);
+  }
+  return states.join('');
+}
+
 charts['19-node-shapes'] = () => {
   const ns = kinds => node('shapes', `форм объектов: ${kinds}`);
   const values = [ns(1), ns(4), ns(8)];
@@ -1702,6 +1706,12 @@ charts['19-node-shapes'] = () => {
   const shapesClaim = 'время обхода растёт от 1 формы к 4 и от 4 к 8, а с 8 формами превышает время с одной более чем'
     + ' в 1,5 раза';
   expect('19', slower, shapesClaim, ...values);
+  // 1 is monomorphic, P is polymorphic and N is megamorphic
+  expect('19', cacheStates(4) === '1PPP' && cacheStates(8) === '1PPPNNNN',
+    'с 4 формами место чтения остаётся полиморфным, а с 8 на пятой форме становится мегаморфным',
+    cacheStates(4), cacheStates(8));
+  expect('19', lines('extra/howto-node-ic.txt')[0] === `Node ${lines('node/version.txt')[0]}`,
+    'состояния места чтения записаны той же версией Node.js');
   return frame(
     `Суммирование полей arr[i].x у 1000 объектов, нс на объект. ${nodeVersion()}, ${machine()}`,
     vbars({
@@ -1902,6 +1912,10 @@ function voteAnswers() {
   const q3 = list('sum', 'SORTED') / list('sum', 'ALLOCATION');
   const q5 = inCache[0] / inCache[3];
   const q6 = inMemory[0] / inMemory[3];
+  // The answer of one question for each of the two runtimes. The options speak of a change of several times.
+  const sortedIf = (label, ratio) => `${label} — ${change('## Отсортируем числа. Ускорится ли цикл с if?', ratio, 2,
+    ['Станет в разы быстрее', 'Почти не изменится', 'Станет в разы медленнее'])}`;
+  const nodeBranch = ['отсортированный, с if', 'случайный, с if'].map(label => node('branch', label));
   return [
     [`## Обход отсортированного списка стал ${times(q3)} медленнее`,
       change('## Список отсортировали. Что станет с его обходом?', q3, 1.25,
@@ -1910,19 +1924,17 @@ function voteAnswers() {
       fitting('## Каждое восьмое число: насколько быстрее?', q5)],
     [`## На 512 МБ шаг 8 быстрее шага 1 лишь ${times(q6)}`,
       fitting('## Тот же код на 512 МБ: насколько быстрее теперь?', q6)],
-    // The options speak of a change of several times
-    ['## Сортировка не помогла, а в листинге C2 вместо if стоит csel', change(
-      '## Отсортируем long[]. Ускорится ли цикл с if?',
-      branchBench('sumIfLarge', true) / branchBench('sumIfLarge', false), 2,
-      ['Станет в разы быстрее', 'Почти не изменится', 'Станет в разы медленнее'])],
-    // The options: the unpredictable if costs more, the memory after the sort costs more, or neither
+    [`## Один цикл, два ответа: в Java ничего, в Node.js ${times(nodeBranch[1] / nodeBranch[0])} быстрее`,
+      `${sortedIf('Java', branchBench('sumIfLarge', true) / branchBench('sumIfLarge', false))},`
+        + ` ${sortedIf('Node.js', nodeBranch[0] / nodeBranch[1])}`],
+    // The options: the list before the sort is slower, the list after the sort is slower, or neither
     ['## Сортировка списка замедлила и цикл с if', change(
-      '## Что дороже: непредсказуемый if или память?',
+      '## Такой же список, теперь с if. Когда обход медленнее?',
       list('sumIfLargeBranchy', 'SORTED') / list('sumIfLargeBranchy', 'ALLOCATION'), 1.25,
-      ['Непредсказуемый `if`: значения случайные, обход идёт по памяти подряд', 'Разницы почти нет',
-        'Память: после сортировки ответ `if` меняется раз за проход, но обход идёт по памяти вразброс'])],
+      ['До сортировки: память подряд, `if` не угадать', 'Примерно одинаково',
+        'После сортировки: `if` предсказуем, память вразброс'])],
     [`## Цикл исчез: вызов примерно ${times(q1)} быстрее`,
-      fitting('## Переход компилятор убрал. А весь цикл?', q1)],
+      fitting('## Фича выключена. Сколько стоит цикл?', q1)],
   ];
 }
 
@@ -1977,7 +1989,6 @@ function slideLines() {
     ...nodeOrders);
   expect('slides', lines('node/locality.txt')[0].startsWith('5 млн объектов'), 'в опыте Node.js 5 млн объектов');
   const nodeLocality = nodeOrders.map(short);
-  const mixedGain = times(branchBench('sumIfLargeMixed', false) / branchBench('sumIfLargeMixed', true));
   const q4 = ['SORTED', 'ALLOCATION'].map(order => short(list('sumIfLargeBranchy', order, big) / 1e6));
   const serialGc = ['SORTED', 'SORTED_THEN_YOUNG_GC'].map(order => short(list('sum', order, big) / 1e6));
   const longSize = Number(lines('extra/howto-jol.txt').join('\n').match(/^Instance size: (\d+) bytes$/m)?.[1]);
@@ -2015,7 +2026,6 @@ function slideLines() {
   const titles = votes.map(([title]) => title);
   expect('slides', answered.toSorted().join('\n') === titles.toSorted().join('\n'),
     'каждый слайд результата называет один ответ, а другие слайды ответов не называют', ...answered);
-  const branchyGain = times(branchBench('sumIfLargeBranchy', false) / branchBench('sumIfLargeBranchy', true));
   const repeated = `Тоже примерно ${q5}`;
   const options = voteOptions('## Тот же код на 512 МБ: насколько быстрее теперь?').map(option => option.text);
   expect('slides', options.includes(repeated), `в вопросе про 512 МБ есть вариант «${repeated}»`, ...options);
@@ -2036,45 +2046,40 @@ function slideLines() {
   const baked = nativeRun('native-baked');
   expect('slides', native.staticWeight === 0 && baked.staticWeight === 0, 'вес обоих образов Native Image равен 0',
     native.staticWeight, baked.staticWeight);
-  const flagMs = jmh('FlagsBench', 'numericField', { size: 1000000 }) / 1e6;
-  const doubleMs = jmh('TrustBench', 'staticFinalDouble', { size: 1000000 }) / 1e6;
+  const javaZero = jmh('TrustBench', 'staticFinalLong', { size: 1000000 });
+  const nodeZero = node('constant', 'литерал 0 в коде') / 1e6;
+  // The steps of 4 and 8 take the same time, as both read nearly every line
+  expect('slides', Math.abs(inMemory[2] / inMemory[3] - 1) < 0.05 && short(inMemory[2] / 1e6) === short(inMemory[3] / 1e6),
+    'на 512 МБ времена шагов 4 и 8 различаются меньше чем на 5 % и округляются одинаково', inMemory[2], inMemory[3]);
   // The time of one number of the plain pass in the cache and in memory
   const perNumber = [inCache[0] / 4096, inMemory[0] / 67108864];
   expect('slides', perNumber[1] < perNumber[0] * 1.1,
     'на 512 МБ время на число у шага 1 превышает время в L1 меньше чем на 10 %', ...perNumber);
   return [
-    `\`Long\` здесь занимает ${longBytes}, а линия кэша L2 — ${lineBytes}. По порядку одна линия даёт значения`
-      + ` примерно для ${Math.floor(lineBytes / longSize)} шагов подряд, а после сортировки по случайным значениям`
-      + ' соседи по списку лежат в случайных местах и почти всегда в разных линиях.',
-    `32 КБ помещаются в L1 любого ядра этой машины (${smallLevel1 / 1024} или ${level1 / 1024} КБ), и до шага 8 время`
-      + ' примерно обратно пропорционально шагу.',
-    `Одна сумма — цепочка: каждое \`add\` ждёт результат предыдущего. На элемент уходит ${ru(perNumber[0], 2)} нс`
-      + ` на массиве 32 КБ и ${ru(perNumber[1], 2)} нс на 512 МБ.`,
-    `В замере с молодой сборкой Serial после сортировки порядок ответов \`if\` тот же, а обход занял`
-      + ` ${ru(branchy[0], 1)} мс вместо ${ru(branchy[1], 1)}.`,
-    `Вес 0: образ, читающий его при запуске, на 10 млн элементов тратит ${ru(native.big.staticFinal / 1e6, 1)} мс`
-      + ` на вызов, а образ с весом, зашитым при сборке, — ${ru(baked.big.staticFinal, 1)} нс.`,
-    '**Вывод.** C2 вшил ноль из `static final long` и из поля `record`. С `static final double` цикл с'
-      + ` умножением на ноль остался: ${ru(doubleMs, 2)} мс вместо 0,5 нс.`,
-    'Здесь флаг стоит в `if (flag) s += mix(v)`: обычное поле C2 вправе прочитать один раз, и тогда обход не нужен.'
-      + ` В бенчмарке \`numericField\` с \`s += mix(v) * weight\` проход остался: ${ru(flagMs, 2)} мс.`,
+    `Массив целиком в самом быстром кэше (L1): чисел в 8 раз меньше, времени ${q5} меньше.`,
+    `Шаги 4 и 8 стоят одинаково, ${short(inMemory[3] / 1e6)} мс: чисел вдвое меньше, а время то же.`,
+    `${ru(perNumber[0], 2)} нс на число на 32 КБ и ${ru(perNumber[1], 2)} на 512 МБ: ждём не память, а предыдущее`
+      + ' сложение.',
+    `После сортировки и молодой сборки Serial память снова подряд, а ответы \`if\` те же: ${ru(branchy[0], 1)} мс.`,
+    `Native Image, вес 0, 10 млн элементов: прочитан при запуске — ${ru(native.big.staticFinal / 1e6, 1)} мс на вызов,`
+      + ` зашит при сборке — ${ru(baked.big.staticFinal, 1)} нс.`,
+    `Похожий цикл: в Java ${ru(javaZero, 1)} нс, в Node.js ${ru(nodeZero, 2)} мс. Почему V8 оставил работу, не установили.`,
+    `Здравый смысл трижды ошибся: сортировка замедлила обход **${times(q3)}**, в 8 раз меньше чтений дали ускорение лишь`
+      + ` **${q6}**, а целый цикл **исчез**.`,
     `Список на 10 тыс. объектов занимает около ${listBytes / 1000} КБ и умещается в кэш L2, на 10 млн — около`
       + ` ${listBytes / 1000} МБ. На каком объёме вы проверите свой цикл?`,
     `## Обход отсортированного списка стал ${times(q3)} медленнее`,
     `В Node.js похоже: обход 5 млн объектов после сортировки — ${nodeLocality[1]} мс вместо ${nodeLocality[0]}.`,
-    `С G1 и настройками молодого поколения по умолчанию обход занял ${g.allocation} мс до сортировки,`
-      + ` ${g.sorted} после неё, ${g.afterGc} после сборки.`,
+    `Объекты переехали, код не менялся. С G1 по умолчанию вернулась только часть: ${g.sorted} → ${g.afterGc} мс.`,
     `**Совет.** Число \`long\` в массиве занимает 8 байт, а объект \`Long\` здесь ${longBytes}, и на него нужна ещё`
       + ' ссылка. Проверяйте свои объекты через JOL.',
     `- **Сортировка переставила только ссылки,** и обход списка стал ${times(q3)} медленнее`,
     `- **Молодая сборка переложила объекты:** обход ${serialGc.join(' → ')} мс (Serial GC, молодое поколение 2 ГБ)`,
     '- **Данные идут в кэш целыми линиями:** шаг 8 читает в 8 раз меньше чисел, но почти те же линии',
-    `- **Node.js:** сортировка ускорила цикл с \`if\` ${times(nodeBranch[0] / nodeBranch[1])}`,
-    `- **\`ArrayList<Long>\` без \`cmov\`:** после сортировки ${q4[0]} мс против ${q4[1]} в порядке добавления`,
+    '- **Перехода может и не быть:** в Java C2 заменил `if`, а в Node.js он остался, и сортировка ускорила цикл'
+      + ` ${times(nodeBranch[0] / nodeBranch[1])}`,
+    `- **Память весит больше:** с непредсказуемым \`if\` ${q4[1]} мс, с объектами вразброс ${q4[0]} мс`,
     ...answers,
-    '| по умолчанию | \`csel\` вместо перехода | не ускорила |',
-    `| \`if\` без \`cmov\` | условный переход | ускорила ${branchyGain} |`,
-    `| тяжёлое тело \`if\` | условный переход | ускорила ${mixedGain} |`,
     `## На 512 МБ шаг 8 быстрее шага 1 лишь ${q6}`,
     // The diagram of the lines reads every eighth long
     'При шаге 8 на схеме читаем в 8 раз меньше чисел, но затрагиваем те же линии.',
@@ -2118,7 +2123,6 @@ function slideLines() {
     `## Node.js: delete у половины объектов замедлил обход ${times(deleteTip[1] / deleteTip[0])}`,
     `## G1 с молодым поколением по умолчанию в этом запуске перенёс ${movedShare} % объектов списка`,
     `## Node.js: восемь форм объектов — обход в ${ru(shapes[1] / shapes[0], 1)} раза медленнее, чем с одной`,
-    `## В Node.js сортировка ускорила цикл с if ${times(nodeBranch[0] / nodeBranch[1])}`,
     ...branchSlideLines(),
   ];
 }
@@ -2521,10 +2525,13 @@ function branchSlideLines() {
   const [random, sorted] = ['branch-random', 'branch-sorted'].map(counts);
   const dearer = random.cycles - sorted.cycles;
   const perMiss = Math.round(dearer / (random.misses - sorted.misses));
+  // So many sorted elements take as many cycles as one misprediction
+  const perElement = Math.round(perMiss / sorted.cycles);
   return [
-    `С запретом \`cmov\` на элемент случайных данных приходится на ${ru(dearer, 1)} такта и на`
-      + ` ${missShare(random.misses)} ошибки больше, чем на элемент отсортированных: около ${perMiss}`
-      + ` ${plural(perMiss, 'такта', 'тактов', 'тактов')} на лишнюю ошибку.`,
+    `**Вывод.** В Java одна лишняя ошибка — около ${perMiss} ${plural(perMiss, 'такта', 'тактов', 'тактов')}, как`
+      + ` ${perElement} ${plural(perElement, 'элемент', 'элемента', 'элементов')} без ошибок.`,
+    `- **Процессор угадывает переход:** одна лишняя ошибка стоила около ${perMiss}`
+      + ` ${plural(perMiss, 'такта', 'тактов', 'тактов')}`,
     '## Без cmov на случайных данных: около одной ошибки предсказания на два элемента',
     [
       '| Настройка C2 | Данные | Ошибок на элемент | Тактов на элемент |',
@@ -2913,6 +2920,40 @@ function misses(rows, to, miss) {
   return false;
 }
 
+// Claims of the slides about the machine code that TurboFan made of the loops of node/branch.js and about their times.
+// make node-branch-asm makes them on one version of Node, which may differ from the version of the other records.
+function v8BranchClaims() {
+  // The main loop is the code from the target of the first conditional jump back to that jump
+  const loop = name => {
+    const rows = instructions(name);
+    const back = rows.find(row => /^(b\.\w+|cbz|cbnz|tbz|tbnz)$/.test(row.op) && row.target !== null
+      && row.target < row.at);
+    return rows.filter(row => row.at >= back?.target && row.at <= back?.at);
+  };
+  // The comparisons of an element with 128, each with the instructions behind it
+  const compared = rows => rows.flatMap((row, i) => (row.op === 'cmp' && /^w\d+, #0x80\b/.test(row.args)
+    ? [rows.slice(i + 1)] : []));
+  const branched = compared(loop('v8-with-branch'));
+  expect('v8', branched.length > 0 && branched.every(([jump, ...behind]) => jump.op === 'b.lt'
+      && behind.some(row => row.op === 'adds' && row.at < jump.target)),
+    'в цикле Node.js с if за сравнением элемента стоит переход через сложение', branched.length);
+  const masked = compared(loop('v8-without-branch'));
+  expect('v8', masked.length > 0 && masked.every(([set]) => set.op === 'cset'),
+    'в цикле Node.js с маской за сравнением элемента стоит cset вместо перехода', masked.length);
+
+  const log = lines('extra/v8-branch-log.txt');
+  for (const name of ['withBranch', 'withoutBranch']) {
+    const optimized = log.filter(row => row.includes(`<JSFunction ${name} `) && row.includes('completed optimizing')
+      && /\(target TURBOFAN_JS\)\]$/.test(row));
+    expect('v8', optimized.length === 2, `TurboFan оптимизировал ${name} в обоих порядках данных`, optimized.length);
+  }
+  expect('v8', !log.some(row => /deoptimiz/.test(row)), 'в журнале циклов с if и с маской нет деоптимизации');
+  const ms = label => Number(log.map(row => row.match(/^(.+?) {2,}([\d.]+) мс$/)).find(match => match?.[1] === label)?.[2]);
+  const times = ['случайный, с if', 'отсортированный, с if', 'случайный, без if', 'отсортированный, без if'].map(ms);
+  expect('v8', times[0] > times[1] * 2 && Math.max(times[2], times[3]) < Math.min(times[2], times[3]) * 1.25,
+    'в журнале циклов с if и с маской сортировка ускорила больше чем вдвое только цикл с переходом', ...times);
+}
+
 // Claims of RESEARCH.md about the machine code that TurboFan made of the loops of node/constant.js
 function v8Claims() {
   const elementLoad = row => row.op === 'ldr' && /^w\d+, \[x\d+, [xw]\d+, (?:lsl|uxtw|sxtw) #2\]$/.test(row.args);
@@ -3247,6 +3288,7 @@ if (!wanted.length) {
   try {
     asmClaims();
     v8Claims();
+    v8BranchClaims();
     listingClaims();
   } catch (error) {
     failed++;
