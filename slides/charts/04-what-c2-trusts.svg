@@ -1,30 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="810" viewBox="0 76 1600 810" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
-<rect x="0" y="76" width="1600" height="810" fill="#fff"/>
-
-<text x="50" y="114" font-size="25" font-weight="400" fill="#64748b" text-anchor="start">Цикл на 1 млн элементов, вес равен 0. JMH, OpenJDK 25, Apple M3</text>
-<text x="60" y="176" font-size="26" font-weight="400" fill="#64748b" text-anchor="start">Где лежит вес</text>
-<text x="630" y="176" font-size="26" font-weight="400" fill="#64748b" text-anchor="start">Для C2 это</text>
-<text x="1540" y="176" font-size="26" font-weight="400" fill="#64748b" text-anchor="end">Время вызова</text>
-<line x1="50" y1="195" x2="1550" y2="195" stroke="#d8dde3" stroke-width="3" stroke-linecap="round"/>
-<rect x="50" y="210" width="1500" height="100" rx="12" fill="#d6efe1"/>
-<text x="76" y="269" font-size="25" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">static final long WEIGHT</text>
-<text x="630" y="269" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">константа</text>
-<text x="1524" y="272" font-size="34" font-weight="700" fill="#1f9458" text-anchor="end">0,5 нс</text>
-<rect x="50" y="328" width="1500" height="100" rx="12" fill="#d6efe1"/>
-<text x="76" y="387" font-size="25" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">record в static final</text>
-<text x="630" y="387" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">константа: поля record доверенные</text>
-<text x="1524" y="390" font-size="34" font-weight="700" fill="#1f9458" text-anchor="end">0,5 нс</text>
-<rect x="50" y="446" width="1500" height="100" rx="12" fill="#fad9d7"/>
-<text x="76" y="505" font-size="25" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">final-поле обычного объекта</text>
-<text x="630" y="505" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">не константа: его можно изменить рефлексией</text>
-<text x="1524" y="508" font-size="34" font-weight="700" fill="#d64545" text-anchor="end">0,49 мс</text>
-<rect x="50" y="564" width="1500" height="100" rx="12" fill="#fad9d7"/>
-<text x="76" y="623" font-size="25" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">обычное поле (Spring-бин)</text>
-<text x="630" y="623" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">не константа: значение читается из объекта</text>
-<text x="1524" y="626" font-size="34" font-weight="700" fill="#d64545" text-anchor="end">0,49 мс</text>
-<rect x="50" y="682" width="1500" height="100" rx="12" fill="#fad9d7"/>
-<text x="76" y="741" font-size="25" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">static final double, mix(v) * 0.0</text>
-<text x="630" y="741" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">константа, но C2 не свернул умножение на 0.0</text>
-<text x="1524" y="744" font-size="34" font-weight="700" fill="#d64545" text-anchor="end">0,73 мс</text>
-<text x="50" y="846" font-size="26" font-weight="400" fill="#64748b" text-anchor="start">Зелёные строки: цикл исчез. Красные: цикл выполняется на каждом вызове.</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="650" viewBox="0 124 1600 650" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="124" width="1600" height="650" fill="#fff"/>
+<text x="60" y="170" font-size="30" font-weight="400" fill="#64748b" text-anchor="start">Где лежит вес</text>
+<text x="690" y="170" font-size="30" font-weight="400" fill="#64748b" text-anchor="start">Что видно по времени</text>
+<text x="1540" y="170" font-size="30" font-weight="400" fill="#64748b" text-anchor="end">Вызов</text>
+<line x1="50" y1="190" x2="1550" y2="190" stroke="#d8dde3" stroke-width="3" stroke-linecap="round"/>
+<rect x="50" y="206" width="1500" height="112" rx="14" fill="#d6efe1"/>
+<text x="76" y="274" font-size="34" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">static final long</text>
+<text x="690" y="274" font-size="34" font-weight="400" fill="#1f2933" text-anchor="start">прохода нет</text>
+<text x="1524" y="278" font-size="46" font-weight="700" fill="#1f9458" text-anchor="end">0,5 нс</text>
+<rect x="50" y="334" width="1500" height="112" rx="14" fill="#d6efe1"/>
+<text x="76" y="402" font-size="34" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">record в static final</text>
+<text x="690" y="402" font-size="34" font-weight="400" fill="#1f2933" text-anchor="start">прохода нет</text>
+<text x="1524" y="406" font-size="46" font-weight="700" fill="#1f9458" text-anchor="end">0,5 нс</text>
+<rect x="50" y="462" width="1500" height="112" rx="14" fill="#fad9d7"/>
+<text x="76" y="530" font-size="34" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">final-поле объекта</text>
+<text x="690" y="530" font-size="34" font-weight="400" fill="#1f2933" text-anchor="start">проход идёт</text>
+<text x="1524" y="534" font-size="46" font-weight="700" fill="#d64545" text-anchor="end">0,49 мс</text>
+<rect x="50" y="590" width="1500" height="112" rx="14" fill="#fad9d7"/>
+<text x="76" y="658" font-size="34" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">обычное поле объекта</text>
+<text x="690" y="658" font-size="34" font-weight="400" fill="#1f2933" text-anchor="start">проход идёт</text>
+<text x="1524" y="662" font-size="46" font-weight="700" fill="#d64545" text-anchor="end">0,49 мс</text>
+<text x="50" y="758" font-size="24" fill="#64748b">Вес 0, цикл на 1 млн элементов. Зелёный: прохода нет. JMH, OpenJDK 25, Apple M3</text>
 </svg>

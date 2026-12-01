@@ -5,12 +5,13 @@ import java.util.SplittableRandom;
 /**
  * Looks for the reason why the step of 16 longs (128 bytes) is slower than the step of 8 on a large array.
  *
- * <p>Every group changes one thing against the plain loop {@code s += a[i]}: the step in bytes,
+ * <p>The groups compare variants of the plain loop {@code s += a[i]}: the step in bytes,
  * a literal step instead of a variable one, the reads inside a 128-byte block, the number of streams,
- * the direction, one extra read at another offset, the size of the array, or reads that depend on each other.
- * The time is the best of several passes.
+ * the direction, one extra read at another offset and the size of the array.
+ * One more group makes each read depend on the previous one. The time is the best of several passes.
  *
- * <p>The cost of a block is the time of a pass divided by the number of 128-byte blocks that the pass touches.
+ * <p>The nominal number of blocks of a pass is {@code array.length / max(stepInLongs, 16)}.
+ * The cost of a block is the time of a pass divided by that number, whatever the extra reads and the loop bounds are.
  *
  * <p>Run with {@code make probe}.
  */
@@ -313,7 +314,7 @@ public final class StrideProbe {
 
     private static Variant extra(int delta) {
         return new Variant(
-                delta == 0 ? "128 B, no extra read" : "128 B, extra read at " + delta * 8 + " B",
+                delta == 0 ? "128 B, no periodic read" : "128 B, extra read at " + delta * 8 + " B",
                 // The loop
                 a -> extraRead(
                         a,
@@ -324,7 +325,8 @@ public final class StrideProbe {
 
     /**
      * Reads one long per 128-byte block and, every 64 blocks, one more long at the given offset in longs.
-     * An offset of zero means no extra read: the loop is the same, but the period is too long to be reached.
+     * An offset of zero stands for the control run.
+     * Its period is so long that a pass reads the same long twice only in the first iteration.
      */
     private static long extraRead(
             long[] a,

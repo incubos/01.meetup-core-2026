@@ -116,8 +116,8 @@
 +0x1ac: adr x8, #+0x16c  ;   {internal_word}
 +0x1b0: str x8, [x28, #0x4c0]
 +0x1b4: b #<outside>  ;   {runtime_call SafepointBlob}
-+0x1b8: mov x8, #0xc180  ;   {runtime_call Stub::method_entry_barrier}
-+0x1bc: movk x8, #0x1b45, lsl #16
++0x1b8: mov x8, #0x4180  ;   {runtime_call Stub::method_entry_barrier}
++0x1bc: movk x8, #0x1b70, lsl #16
 +0x1c0: movk x8, #1, lsl #32
 +0x1c4: blr x8
 +0x1c8: b #+0x24

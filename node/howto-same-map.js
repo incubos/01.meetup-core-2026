@@ -1,6 +1,6 @@
 'use strict';
 // The objects with the same fields in another order have different shapes
-//
+
 // Run from the project root:  node --allow-natives-syntax node/howto-same-map.js
 const a = { x: 1, y: 2 };
 const b = { x: 3, y: 4 };

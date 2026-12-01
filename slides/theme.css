@@ -1,5 +1,7 @@
 /* @theme meetup */
-/* @auto-scaling true */
+/* Without the automatic scaling Marp does not shrink a code block to fit.
+   So make slides-fit checks a block in the size that the audience sees. */
+/* @auto-scaling false */
 
 @import 'default';
 
@@ -32,10 +34,10 @@ section h2 {
 }
 
 section h2 {
+  text-wrap: balance;
   font-size: 42px;
 }
 
-/* A slide with a first-level heading opens the talk or an act: its text is centered vertically */
 section:has(> h1) {
   justify-content: center;
 }
@@ -66,7 +68,7 @@ section li + li {
 
 /* A slide with a picture has smaller margins so the picture is larger */
 section:has(> p > img:only-child) {
-  padding: 30px 40px 44px;
+  padding: 40px 40px 44px;
 }
 
 section:has(> p > img:only-child) h2 {
@@ -92,8 +94,7 @@ section > p:has(> img:only-child) > img {
 /* Text under a picture is its caption */
 section > p:has(> img:only-child) ~ p {
   margin: 10px 0 0;
-  color: var(--muted);
-  font-size: 22px;
+  font-size: 28px;
   text-align: center;
 }
 
@@ -110,11 +111,17 @@ section code {
   font-family: ui-monospace, 'SF Mono', Menlo, monospace;
 }
 
+/* A command or a flag in the text moves to the next line as a whole and does not break at a hyphen.
+   make slides-fit finds one that is wider than its box. */
+section :not(pre) > code {
+  white-space: nowrap;
+}
+
 section table {
   display: table;
   width: 100%;
   margin: 12px 0;
-  font-size: 26px;
+  font-size: 28px;
 }
 
 /* Bold text is the main thought of a line */
@@ -122,35 +129,101 @@ section strong {
   color: var(--accent);
 }
 
-/* The score of the game: <div class="score"><span>Интуиция</span><b>0 : 1</b><span>Железо</span></div> */
-section .score {
-  display: flex;
-  align-items: stretch;
-  align-self: flex-end;
-  margin: 12px 0 0;
-  overflow: hidden;
+/* The part of the talk is written in the corner of its slides */
+section.memory::before,
+section.cpu::before,
+section.compiler::before {
+  position: absolute;
+  top: 7px;
+  right: 40px;
+  padding: 0 14px;
   border-radius: 999px;
-  box-shadow: 0 0 0 3px var(--ink);
-  font-size: 24px;
+  font-size: 17px;
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 24px;
 }
 
-section .score span {
-  padding: 8px 22px;
-  background: var(--accent);
-  color: #fff;
-}
-
-section .score span:last-child {
+/* The right option of the vote on the slide that shows the measurement, next to the part of the talk */
+section .answer {
+  position: absolute;
+  top: 7px;
+  right: 210px;
+  padding: 0 14px;
+  border-radius: 999px;
   background: var(--ink);
+  color: #fff;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 24px;
 }
 
-section .score b {
-  padding: 4px 18px;
-  background: #fff;
-  color: var(--ink);
-  font-size: 30px;
+section.memory::before {
+  content: '1 · Память';
+  background: #d8f0e1;
+  color: #146c3c;
+}
+
+section.cpu::before {
+  content: '2 · Процессор';
+  background: #fdeec4;
+  color: #7a5200;
+}
+
+section.compiler::before {
+  content: '3 · Компилятор';
+  background: #d6e4fb;
+  color: #1a479f;
+}
+
+/* A question to the room: a short piece of code and large options to vote for */
+section.question pre {
+  margin: 20px 0 6px;
+  padding: 12px 22px;
+  font-size: 21px;
+  line-height: 1.4;
+}
+
+section.question p {
+  font-size: 34px;
+}
+
+section.question ul {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+section.question li {
+  margin: 0;
+  padding: 6px 24px;
+  border-radius: 14px;
+  background: var(--panel);
+  font-size: 32px;
+}
+
+section.question li strong {
+  display: inline-block;
+  width: 56px;
+}
+
+/* Four options in two columns: <div class="grid"> with a list inside */
+section.question .grid ul {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+/* Two large numbers side by side: <div class="cols big"> */
+section .big {
+  margin: 36px 0 24px;
+  text-align: center;
+}
+
+section .big strong {
+  font-size: 100px;
+  line-height: 1.2;
 }
 
 /* A piece of advice: <div class="tip"> with a blank line after the tag and before the closing tag */
@@ -227,6 +300,31 @@ section .cols pre {
 
 section .cols > div > p {
   margin: 0;
+}
+
+/* How to repeat the experiment of a slide: <div class="run">make q1</div> */
+/* The hint is positioned absolutely, so it takes no height from the other blocks */
+section .run {
+  position: absolute;
+  bottom: 10px;
+  left: 40px;
+  /* The box is as wide as its text and ends before the number of the slide */
+  max-width: calc(100% - 130px);
+  color: var(--muted);
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+/* The hint is the last child of a slide, so the block before it needs this rule to lose its bottom margin */
+section > :has(+ .run) {
+  margin-bottom: 0;
+}
+
+section .run::before {
+  content: 'Повторить: ';
+  font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+  font-weight: 700;
 }
 
 /* Slide number */

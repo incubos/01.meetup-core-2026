@@ -16,9 +16,10 @@ import java.util.SplittableRandom;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Act 1, "what C2 treats as a constant": the weight is 0 and is stored in five different places.
+ * Compiler, "what C2 treats as a constant": five variants with the weight 0.
  *
- * <p>The loop is the same in every method. Only the place the weight is read from changes.
+ * <p>The loop has the same shape in every method. Four variants read the weight from four different places.
+ * staticFinalDouble reads a static final like staticFinalLong and changes the type of the arithmetic.
  *
  * <p>Expectation: staticFinalLong and recordInStaticFinal take under a nanosecond because the loop disappears.
  * The other three variants walk the whole array.

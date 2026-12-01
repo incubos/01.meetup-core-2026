@@ -1,19 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="744" viewBox="0 0 1600 744" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
-<rect x="0" y="0" width="1600" height="744" fill="#fff"/>
-<text x="50" y="68" font-size="40" font-weight="700" fill="#1f2933" text-anchor="start">Node.js: даже с нулём прямо в коде цикл остаётся</text>
-<text x="50" y="114" font-size="25" font-weight="400" fill="#64748b" text-anchor="start">1 млн элементов, фича выключена, время одного прохода, мс. Node 26, Apple M3</text>
-<text x="460" y="217" font-size="26" font-weight="400" fill="#1f2933" text-anchor="end">значение из параметра</text>
-<rect x="480" y="180" width="940" height="56" rx="0" fill="#64707d"/>
-<text x="1436" y="220" font-size="34" font-weight="700" fill="#1f2933" text-anchor="start">0,61</text>
-<text x="460" y="317" font-size="26" font-weight="400" fill="#1f2933" text-anchor="end">значение из const</text>
-<rect x="480" y="280" width="785.9016393442623" height="56" rx="0" fill="#2563d9"/>
-<text x="1281.9016393442623" y="320" font-size="34" font-weight="700" fill="#1f2933" text-anchor="start">0,51</text>
-<text x="460" y="417" font-size="26" font-weight="400" fill="#1f2933" text-anchor="end">литерал 0 в коде</text>
-<rect x="480" y="380" width="785.9016393442623" height="56" rx="0" fill="#2563d9"/>
-<text x="1281.9016393442623" y="420" font-size="34" font-weight="700" fill="#1f2933" text-anchor="start">0,51</text>
-<text x="460" y="517" font-size="26" font-weight="400" fill="#1f2933" text-anchor="end">пустой цикл, для сравнения</text>
-<rect x="480" y="480" width="462.29508196721315" height="56" rx="0" fill="#b8c2cc"/>
-<text x="958.2950819672132" y="520" font-size="34" font-weight="700" fill="#1f2933" text-anchor="start">0,30</text>
-<text x="50" y="660" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">С нулём в коде проход занимает 0,51 мс: в 1,7 раза дольше пустого цикла.</text>
-<text x="50" y="704" font-size="26" font-weight="700" fill="#d64545" text-anchor="start">В Java тот же приём на массиве в 10 млн убрал цикл целиком: 5,2 мс превратились в 0,5 нс.</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="558" viewBox="0 164 1600 558" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="164" width="1600" height="558" fill="#fff"/>
+<text x="536" y="232" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">маска из параметра</text>
+<rect x="560" y="180" width="820" height="80" rx="0" fill="#64707d"/>
+<text x="1400" y="236" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">0,61</text>
+<text x="536" y="362" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">маска из const</text>
+<rect x="560" y="310" width="699.016393442623" height="80" rx="0" fill="#2563d9"/>
+<text x="1279.016393442623" y="366" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">0,52</text>
+<text x="536" y="492" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">0 прямо в коде</text>
+<rect x="560" y="440" width="685.5737704918033" height="80" rx="0" fill="#d64545"/>
+<text x="1265.5737704918033" y="496" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">0,51</text>
+<text x="536" y="622" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">пустой цикл, для сравнения</text>
+<rect x="560" y="570" width="403.27868852459017" height="80" rx="0" fill="#b8c2cc"/>
+<text x="983.2786885245902" y="626" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">0,30</text>
+<text x="50" y="706" font-size="24" fill="#64748b">Маска 0: фича выключена. Проход по 1 млн элементов, мс. Node 26, Apple M3</text>
 </svg>

@@ -29,8 +29,8 @@
 +0x64: adr x8, #+0x3c  ;   {internal_word}
 +0x68: str x8, [x28, #0x4c0]
 +0x6c: b #<outside>  ;   {runtime_call SafepointBlob}
-+0x70: mov x8, #0x180  ;   {runtime_call Stub::method_entry_barrier}
-+0x74: movk x8, #0x19ac, lsl #16
++0x70: mov x8, #0xc180  ;   {runtime_call Stub::method_entry_barrier}
++0x74: movk x8, #0x1788, lsl #16
 +0x78: movk x8, #1, lsl #32
 +0x7c: blr x8
 +0x80: b #+0x24

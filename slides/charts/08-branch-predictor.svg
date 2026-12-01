@@ -1,110 +1,94 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="928" viewBox="0 0 1600 928" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
-<rect x="0" y="0" width="1600" height="928" fill="#fff"/>
-<text x="50" y="68" font-size="40" font-weight="700" fill="#1f2933" text-anchor="start">Цикл с переходом зависит от порядка данных, цикл с cmov нет</text>
-<text x="50" y="114" font-size="25" font-weight="400" fill="#64748b" text-anchor="start">Схема, не замер: квадрат — один элемент, условие v &gt;= порог истинно (синий) или ложно (серый)</text>
-<text x="50" y="244" font-size="30" font-weight="700" fill="#1f2933" text-anchor="start">Переход,</text>
-<text x="50" y="280" font-size="24" font-weight="400" fill="#64748b" text-anchor="start">случайный порядок</text>
-<text x="1150" y="248" font-size="38" font-weight="700" fill="#d64545" text-anchor="start">1,9 мс</text>
-<text x="1150" y="284" font-size="24" font-weight="400" fill="#64748b" text-anchor="start">ошибок много</text>
-<rect x="300" y="236" width="29" height="40" rx="0" fill="#2563d9"/>
-<rect x="334" y="236" width="29" height="40" rx="0" fill="#2563d9"/>
-<rect x="368" y="236" width="29" height="40" rx="0" fill="#b8c2cc"/>
-<rect x="402" y="236" width="29" height="40" rx="0" fill="#2563d9"/>
-<rect x="436" y="236" width="29" height="40" rx="0" fill="#b8c2cc"/>
-<rect x="470" y="236" width="29" height="40" rx="0" fill="#2563d9"/>
-<rect x="504" y="236" width="29" height="40" rx="0" fill="#2563d9"/>
-<rect x="538" y="236" width="29" height="40" rx="0" fill="#b8c2cc"/>
-<rect x="572" y="236" width="29" height="40" rx="0" fill="#2563d9"/>
-<rect x="606" y="236" width="29" height="40" rx="0" fill="#2563d9"/>
-<rect x="640" y="236" width="29" height="40" rx="0" fill="#2563d9"/>
-<rect x="674" y="236" width="29" height="40" rx="0" fill="#2563d9"/>
-<rect x="708" y="236" width="29" height="40" rx="0" fill="#2563d9"/>
-<rect x="742" y="236" width="29" height="40" rx="0" fill="#b8c2cc"/>
-<rect x="776" y="236" width="29" height="40" rx="0" fill="#2563d9"/>
-<rect x="810" y="236" width="29" height="40" rx="0" fill="#2563d9"/>
-<rect x="844" y="236" width="29" height="40" rx="0" fill="#b8c2cc"/>
-<rect x="878" y="236" width="29" height="40" rx="0" fill="#b8c2cc"/>
-<rect x="912" y="236" width="29" height="40" rx="0" fill="#b8c2cc"/>
-<rect x="946" y="236" width="29" height="40" rx="0" fill="#2563d9"/>
-<rect x="980" y="236" width="29" height="40" rx="0" fill="#b8c2cc"/>
-<rect x="1014" y="236" width="29" height="40" rx="0" fill="#2563d9"/>
-<rect x="1048" y="236" width="29" height="40" rx="0" fill="#b8c2cc"/>
-<rect x="1082" y="236" width="29" height="40" rx="0" fill="#2563d9"/>
-<text x="314" y="308" font-size="24" font-weight="400" fill="#d64545" text-anchor="middle">✗</text>
-<text x="382" y="308" font-size="24" font-weight="400" fill="#d64545" text-anchor="middle">✗</text>
-<text x="416" y="308" font-size="24" font-weight="400" fill="#d64545" text-anchor="middle">✗</text>
-<text x="450" y="308" font-size="24" font-weight="400" fill="#d64545" text-anchor="middle">✗</text>
-<text x="484" y="308" font-size="24" font-weight="400" fill="#d64545" text-anchor="middle">✗</text>
-<text x="552" y="308" font-size="24" font-weight="400" fill="#d64545" text-anchor="middle">✗</text>
-<text x="586" y="308" font-size="24" font-weight="400" fill="#d64545" text-anchor="middle">✗</text>
-<text x="756" y="308" font-size="24" font-weight="400" fill="#d64545" text-anchor="middle">✗</text>
-<text x="790" y="308" font-size="24" font-weight="400" fill="#d64545" text-anchor="middle">✗</text>
-<text x="858" y="308" font-size="24" font-weight="400" fill="#d64545" text-anchor="middle">✗</text>
-<text x="960" y="308" font-size="24" font-weight="400" fill="#d64545" text-anchor="middle">✗</text>
-<text x="994" y="308" font-size="24" font-weight="400" fill="#d64545" text-anchor="middle">✗</text>
-<text x="1028" y="308" font-size="24" font-weight="400" fill="#d64545" text-anchor="middle">✗</text>
-<text x="1062" y="308" font-size="24" font-weight="400" fill="#d64545" text-anchor="middle">✗</text>
-<text x="1096" y="308" font-size="24" font-weight="400" fill="#d64545" text-anchor="middle">✗</text>
-<text x="50" y="414" font-size="30" font-weight="700" fill="#1f2933" text-anchor="start">Переход,</text>
-<text x="50" y="450" font-size="24" font-weight="400" fill="#64748b" text-anchor="start">отсортировано</text>
-<text x="1150" y="418" font-size="38" font-weight="700" fill="#1f9458" text-anchor="start">0,27 мс</text>
-<text x="1150" y="454" font-size="24" font-weight="400" fill="#64748b" text-anchor="start">ошибка на границе</text>
-<rect x="300" y="406" width="29" height="40" rx="0" fill="#b8c2cc"/>
-<rect x="334" y="406" width="29" height="40" rx="0" fill="#b8c2cc"/>
-<rect x="368" y="406" width="29" height="40" rx="0" fill="#b8c2cc"/>
-<rect x="402" y="406" width="29" height="40" rx="0" fill="#b8c2cc"/>
-<rect x="436" y="406" width="29" height="40" rx="0" fill="#b8c2cc"/>
-<rect x="470" y="406" width="29" height="40" rx="0" fill="#b8c2cc"/>
-<rect x="504" y="406" width="29" height="40" rx="0" fill="#b8c2cc"/>
-<rect x="538" y="406" width="29" height="40" rx="0" fill="#b8c2cc"/>
-<rect x="572" y="406" width="29" height="40" rx="0" fill="#b8c2cc"/>
-<rect x="606" y="406" width="29" height="40" rx="0" fill="#b8c2cc"/>
-<rect x="640" y="406" width="29" height="40" rx="0" fill="#b8c2cc"/>
-<rect x="674" y="406" width="29" height="40" rx="0" fill="#b8c2cc"/>
-<rect x="708" y="406" width="29" height="40" rx="0" fill="#2563d9"/>
-<rect x="742" y="406" width="29" height="40" rx="0" fill="#2563d9"/>
-<rect x="776" y="406" width="29" height="40" rx="0" fill="#2563d9"/>
-<rect x="810" y="406" width="29" height="40" rx="0" fill="#2563d9"/>
-<rect x="844" y="406" width="29" height="40" rx="0" fill="#2563d9"/>
-<rect x="878" y="406" width="29" height="40" rx="0" fill="#2563d9"/>
-<rect x="912" y="406" width="29" height="40" rx="0" fill="#2563d9"/>
-<rect x="946" y="406" width="29" height="40" rx="0" fill="#2563d9"/>
-<rect x="980" y="406" width="29" height="40" rx="0" fill="#2563d9"/>
-<rect x="1014" y="406" width="29" height="40" rx="0" fill="#2563d9"/>
-<rect x="1048" y="406" width="29" height="40" rx="0" fill="#2563d9"/>
-<rect x="1082" y="406" width="29" height="40" rx="0" fill="#2563d9"/>
-<text x="722" y="478" font-size="24" font-weight="400" fill="#d64545" text-anchor="middle">✗</text>
-<text x="50" y="584" font-size="30" font-weight="700" fill="#1f2933" text-anchor="start">cmov (по умолчанию),</text>
-<text x="50" y="620" font-size="24" font-weight="400" fill="#64748b" text-anchor="start">любой порядок</text>
-<text x="1150" y="588" font-size="38" font-weight="700" fill="#2563d9" text-anchor="start">0,50 мс</text>
-<text x="1150" y="624" font-size="24" font-weight="400" fill="#64748b" text-anchor="start">порядок не важен</text>
-<rect x="300" y="576" width="29" height="40" rx="0" fill="#d6e4fb"/>
-<rect x="334" y="576" width="29" height="40" rx="0" fill="#d6e4fb"/>
-<rect x="368" y="576" width="29" height="40" rx="0" fill="#eef1f6"/>
-<rect x="402" y="576" width="29" height="40" rx="0" fill="#d6e4fb"/>
-<rect x="436" y="576" width="29" height="40" rx="0" fill="#eef1f6"/>
-<rect x="470" y="576" width="29" height="40" rx="0" fill="#d6e4fb"/>
-<rect x="504" y="576" width="29" height="40" rx="0" fill="#d6e4fb"/>
-<rect x="538" y="576" width="29" height="40" rx="0" fill="#eef1f6"/>
-<rect x="572" y="576" width="29" height="40" rx="0" fill="#d6e4fb"/>
-<rect x="606" y="576" width="29" height="40" rx="0" fill="#d6e4fb"/>
-<rect x="640" y="576" width="29" height="40" rx="0" fill="#d6e4fb"/>
-<rect x="674" y="576" width="29" height="40" rx="0" fill="#d6e4fb"/>
-<rect x="708" y="576" width="29" height="40" rx="0" fill="#d6e4fb"/>
-<rect x="742" y="576" width="29" height="40" rx="0" fill="#eef1f6"/>
-<rect x="776" y="576" width="29" height="40" rx="0" fill="#d6e4fb"/>
-<rect x="810" y="576" width="29" height="40" rx="0" fill="#d6e4fb"/>
-<rect x="844" y="576" width="29" height="40" rx="0" fill="#eef1f6"/>
-<rect x="878" y="576" width="29" height="40" rx="0" fill="#eef1f6"/>
-<rect x="912" y="576" width="29" height="40" rx="0" fill="#eef1f6"/>
-<rect x="946" y="576" width="29" height="40" rx="0" fill="#d6e4fb"/>
-<rect x="980" y="576" width="29" height="40" rx="0" fill="#eef1f6"/>
-<rect x="1014" y="576" width="29" height="40" rx="0" fill="#d6e4fb"/>
-<rect x="1048" y="576" width="29" height="40" rx="0" fill="#eef1f6"/>
-<rect x="1082" y="576" width="29" height="40" rx="0" fill="#d6e4fb"/>
-<line x1="50" y1="700" x2="1550" y2="700" stroke="#d8dde3" stroke-width="3" stroke-linecap="round"/>
-<text x="50" y="756" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">✗ — ошибка предсказателя переходов: процессор выбрасывает начатую работу.</text>
-<text x="50" y="800" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">Случайный порядок против отсортированного: около 1,6 нс на элемент разницы.</text>
-<text x="50" y="844" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">Без запрета cmov порядок данных не влияет: 0,50 мс на случайных и 0,52 мс на отсортированных.</text>
-<text x="50" y="888" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">Без запрета в машинном коде цикла вместо перехода стоит csel: make asm.</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="648" viewBox="0 114 1600 648" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="114" width="1600" height="648" fill="#fff"/>
+<text x="50" y="170" font-size="40" font-weight="700" fill="#1f2933" text-anchor="start">переход</text>
+<text x="50" y="216" font-size="32" font-weight="400" fill="#64748b" text-anchor="start">случайные</text>
+<text x="1550" y="190" font-size="48" font-weight="700" fill="#d64545" text-anchor="end">2,0 мс</text>
+<rect x="360" y="150" width="28" height="50" rx="0" fill="#2563d9"/>
+<rect x="393" y="150" width="28" height="50" rx="0" fill="#2563d9"/>
+<rect x="426" y="150" width="28" height="50" rx="0" fill="#b8c2cc"/>
+<rect x="459" y="150" width="28" height="50" rx="0" fill="#2563d9"/>
+<rect x="492" y="150" width="28" height="50" rx="0" fill="#b8c2cc"/>
+<rect x="525" y="150" width="28" height="50" rx="0" fill="#2563d9"/>
+<rect x="558" y="150" width="28" height="50" rx="0" fill="#2563d9"/>
+<rect x="591" y="150" width="28" height="50" rx="0" fill="#b8c2cc"/>
+<rect x="624" y="150" width="28" height="50" rx="0" fill="#2563d9"/>
+<rect x="657" y="150" width="28" height="50" rx="0" fill="#2563d9"/>
+<rect x="690" y="150" width="28" height="50" rx="0" fill="#2563d9"/>
+<rect x="723" y="150" width="28" height="50" rx="0" fill="#2563d9"/>
+<rect x="756" y="150" width="28" height="50" rx="0" fill="#2563d9"/>
+<rect x="789" y="150" width="28" height="50" rx="0" fill="#b8c2cc"/>
+<rect x="822" y="150" width="28" height="50" rx="0" fill="#2563d9"/>
+<rect x="855" y="150" width="28" height="50" rx="0" fill="#2563d9"/>
+<rect x="888" y="150" width="28" height="50" rx="0" fill="#b8c2cc"/>
+<rect x="921" y="150" width="28" height="50" rx="0" fill="#b8c2cc"/>
+<rect x="954" y="150" width="28" height="50" rx="0" fill="#b8c2cc"/>
+<rect x="987" y="150" width="28" height="50" rx="0" fill="#2563d9"/>
+<rect x="1020" y="150" width="28" height="50" rx="0" fill="#b8c2cc"/>
+<rect x="1053" y="150" width="28" height="50" rx="0" fill="#2563d9"/>
+<rect x="1086" y="150" width="28" height="50" rx="0" fill="#b8c2cc"/>
+<rect x="1119" y="150" width="28" height="50" rx="0" fill="#2563d9"/>
+<text x="360" y="245" font-size="36" font-weight="700" fill="#d64545" text-anchor="start">ошибок предсказателя на элемент: 0,44</text>
+<text x="50" y="350" font-size="40" font-weight="700" fill="#1f2933" text-anchor="start">переход</text>
+<text x="50" y="396" font-size="32" font-weight="400" fill="#64748b" text-anchor="start">отсортированы</text>
+<text x="1550" y="370" font-size="48" font-weight="700" fill="#1f9458" text-anchor="end">0,27 мс</text>
+<rect x="360" y="330" width="28" height="50" rx="0" fill="#b8c2cc"/>
+<rect x="393" y="330" width="28" height="50" rx="0" fill="#b8c2cc"/>
+<rect x="426" y="330" width="28" height="50" rx="0" fill="#b8c2cc"/>
+<rect x="459" y="330" width="28" height="50" rx="0" fill="#b8c2cc"/>
+<rect x="492" y="330" width="28" height="50" rx="0" fill="#b8c2cc"/>
+<rect x="525" y="330" width="28" height="50" rx="0" fill="#b8c2cc"/>
+<rect x="558" y="330" width="28" height="50" rx="0" fill="#b8c2cc"/>
+<rect x="591" y="330" width="28" height="50" rx="0" fill="#b8c2cc"/>
+<rect x="624" y="330" width="28" height="50" rx="0" fill="#b8c2cc"/>
+<rect x="657" y="330" width="28" height="50" rx="0" fill="#2563d9"/>
+<rect x="690" y="330" width="28" height="50" rx="0" fill="#2563d9"/>
+<rect x="723" y="330" width="28" height="50" rx="0" fill="#2563d9"/>
+<rect x="756" y="330" width="28" height="50" rx="0" fill="#2563d9"/>
+<rect x="789" y="330" width="28" height="50" rx="0" fill="#2563d9"/>
+<rect x="822" y="330" width="28" height="50" rx="0" fill="#2563d9"/>
+<rect x="855" y="330" width="28" height="50" rx="0" fill="#2563d9"/>
+<rect x="888" y="330" width="28" height="50" rx="0" fill="#2563d9"/>
+<rect x="921" y="330" width="28" height="50" rx="0" fill="#2563d9"/>
+<rect x="954" y="330" width="28" height="50" rx="0" fill="#2563d9"/>
+<rect x="987" y="330" width="28" height="50" rx="0" fill="#2563d9"/>
+<rect x="1020" y="330" width="28" height="50" rx="0" fill="#2563d9"/>
+<rect x="1053" y="330" width="28" height="50" rx="0" fill="#2563d9"/>
+<rect x="1086" y="330" width="28" height="50" rx="0" fill="#2563d9"/>
+<rect x="1119" y="330" width="28" height="50" rx="0" fill="#2563d9"/>
+<text x="360" y="425" font-size="36" font-weight="700" fill="#1f9458" text-anchor="start">ошибок предсказателя на элемент: меньше 0,001</text>
+<text x="50" y="530" font-size="40" font-weight="700" fill="#1f2933" text-anchor="start">cmov</text>
+<text x="50" y="576" font-size="32" font-weight="400" fill="#64748b" text-anchor="start">случайные</text>
+<text x="1550" y="550" font-size="48" font-weight="700" fill="#2563d9" text-anchor="end">0,53 мс</text>
+<rect x="360" y="510" width="28" height="50" rx="0" fill="#d6e4fb"/>
+<rect x="393" y="510" width="28" height="50" rx="0" fill="#d6e4fb"/>
+<rect x="426" y="510" width="28" height="50" rx="0" fill="#eef1f6"/>
+<rect x="459" y="510" width="28" height="50" rx="0" fill="#d6e4fb"/>
+<rect x="492" y="510" width="28" height="50" rx="0" fill="#eef1f6"/>
+<rect x="525" y="510" width="28" height="50" rx="0" fill="#d6e4fb"/>
+<rect x="558" y="510" width="28" height="50" rx="0" fill="#d6e4fb"/>
+<rect x="591" y="510" width="28" height="50" rx="0" fill="#eef1f6"/>
+<rect x="624" y="510" width="28" height="50" rx="0" fill="#d6e4fb"/>
+<rect x="657" y="510" width="28" height="50" rx="0" fill="#d6e4fb"/>
+<rect x="690" y="510" width="28" height="50" rx="0" fill="#d6e4fb"/>
+<rect x="723" y="510" width="28" height="50" rx="0" fill="#d6e4fb"/>
+<rect x="756" y="510" width="28" height="50" rx="0" fill="#d6e4fb"/>
+<rect x="789" y="510" width="28" height="50" rx="0" fill="#eef1f6"/>
+<rect x="822" y="510" width="28" height="50" rx="0" fill="#d6e4fb"/>
+<rect x="855" y="510" width="28" height="50" rx="0" fill="#d6e4fb"/>
+<rect x="888" y="510" width="28" height="50" rx="0" fill="#eef1f6"/>
+<rect x="921" y="510" width="28" height="50" rx="0" fill="#eef1f6"/>
+<rect x="954" y="510" width="28" height="50" rx="0" fill="#eef1f6"/>
+<rect x="987" y="510" width="28" height="50" rx="0" fill="#d6e4fb"/>
+<rect x="1020" y="510" width="28" height="50" rx="0" fill="#eef1f6"/>
+<rect x="1053" y="510" width="28" height="50" rx="0" fill="#d6e4fb"/>
+<rect x="1086" y="510" width="28" height="50" rx="0" fill="#eef1f6"/>
+<rect x="1119" y="510" width="28" height="50" rx="0" fill="#d6e4fb"/>
+<text x="360" y="605" font-size="36" font-weight="700" fill="#2563d9" text-anchor="start">ошибок предсказателя на элемент: меньше 0,001</text>
+<text x="360" y="645" font-size="28" font-weight="400" fill="#64748b" text-anchor="start">перехода по значению элемента нет</text>
+<text x="50" y="690" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">квадрат — элемент</text>
+<rect x="400" y="668" width="34" height="22" rx="0" fill="#2563d9"/>
+<text x="448" y="690" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">условие истинно</text>
+<rect x="760" y="668" width="34" height="22" rx="0" fill="#b8c2cc"/>
+<text x="808" y="690" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">ложно</text>
+<text x="50" y="746" font-size="24" fill="#64748b">Квадраты — схема. Время: JMH, OpenJDK 25. Ошибки переходов в пользовательском режиме: make probe-branches. Apple M3</text>
 </svg>

@@ -1,7 +1,7 @@
 'use strict';
-// Act 3 for Node.js: every Nth element. An int takes 4 bytes, so 16 numbers fit into 64 bytes.
-//
-// Run from the project root:  node node/act3-stride.js       (needs 1 GB of free memory)
+// Memory, Node.js: every Nth element. An int takes 4 bytes, so 16 numbers fit into 64 bytes.
+
+// Run from the project root:  node node/stride.js       (needs 1 GB of free memory)
 const STRIDES = [1, 2, 4, 8, 16, 32, 64, 128];
 
 // A separate function per step: the step is written in the code as a number, like in the Java version
@@ -38,5 +38,5 @@ if (process.argv[2] === undefined) {
 } else if (process.argv[2] === 'small') {
   run(8 * 1024, 'мкс', 1e3);            // 32 KB: fits into the cache
 } else {
-  run(128 * 1024 * 1024, 'мс', 1e6);    // 512 MB: fits into no cache
+  run(128 * 1024 * 1024, 'мс', 1e6);    // 512 MB: far larger than the L2 caches of the measured machine
 }

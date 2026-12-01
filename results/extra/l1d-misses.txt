@@ -1,5 +1,5 @@
-  single                          838858800 iterations     9180291555 cycles      810421363 load misses
-  neighbour-every-64              838858800 iterations     6319313679 cycles      815669123 load misses
-  same-block                      838858800 iterations    11616535066 cycles     1519851427 load misses
-  neighbour                       838858800 iterations     5549119127 cycles     1251990386 load misses
-  step64                         1677717600 iterations     6738802832 cycles     1489739225 load misses
+  single                          838858800 iterations     8600410683 cycles      836191464 load misses
+  neighbour-every-64              838858800 iterations     6331196617 cycles      841576933 load misses
+  same-block                      838858800 iterations    11852949051 cycles     1563293014 load misses
+  neighbour                       838858800 iterations     6371741879 cycles     1602003073 load misses
+  step64                         1677717600 iterations     6459121473 cycles     1535122710 load misses

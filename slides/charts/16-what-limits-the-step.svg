@@ -1,38 +1,32 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="972" viewBox="0 0 1600 972" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
-<rect x="0" y="0" width="1600" height="972" fill="#fff"/>
-<text x="50" y="68" font-size="40" font-weight="700" fill="#1f2933" text-anchor="start">Шаг 1: 4,19 и 4,26 нс на 128 байт, у шагов 4 и 8 на 512 МБ больше</text>
-<text x="50" y="114" font-size="25" font-weight="400" fill="#64748b" text-anchor="start">Время на 128 байт массива, нс. JMH, OpenJDK 25, Apple M3</text>
-<rect x="100" y="212" width="28" height="18" rx="0" fill="#2563d9"/>
-<text x="140" y="230" font-size="24" font-weight="400" fill="#1f2933" text-anchor="start">массив 32 КБ</text>
-<rect x="100" y="248" width="28" height="18" rx="0" fill="#64707d"/>
-<text x="140" y="266" font-size="24" font-weight="400" fill="#1f2933" text-anchor="start">массив 512 МБ</text>
-<line x1="96" y1="690" x2="1504" y2="690" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
-<rect x="140" y="335.48350878061177" width="130" height="354.51649121938823" rx="0" fill="#2563d9"/>
-<text x="205" y="321.48350878061177" font-size="30" font-weight="700" fill="#2563d9" text-anchor="middle">4,19</text>
-<rect x="280" y="330" width="130" height="360" rx="0" fill="#64707d"/>
-<text x="345" y="316" font-size="30" font-weight="700" fill="#64707d" text-anchor="middle">4,26</text>
-<text x="275" y="728" font-size="26" font-weight="400" fill="#1f2933" text-anchor="middle">шаг 1</text>
-<text x="275" y="764" font-size="22" font-weight="400" fill="#64748b" text-anchor="middle"></text>
-<rect x="490" y="514.6500056898917" width="130" height="175.34999431010831" rx="0" fill="#2563d9"/>
-<text x="555" y="500.6500056898917" font-size="30" font-weight="700" fill="#2563d9" text-anchor="middle">2,07</text>
-<rect x="630" y="500.71095394668976" width="130" height="189.28904605331027" rx="0" fill="#64707d"/>
-<text x="695" y="486.71095394668976" font-size="30" font-weight="700" fill="#64707d" text-anchor="middle">2,24</text>
-<text x="625" y="728" font-size="26" font-weight="400" fill="#1f2933" text-anchor="middle">шаг 2</text>
-<text x="625" y="764" font-size="22" font-weight="400" fill="#64748b" text-anchor="middle"></text>
-<rect x="840" y="601.8827983195625" width="130" height="88.11720168043747" rx="0" fill="#2563d9"/>
-<text x="905" y="587.8827983195625" font-size="30" font-weight="700" fill="#2563d9" text-anchor="middle">1,04</text>
-<rect x="980" y="519.0901508378146" width="130" height="170.90984916218545" rx="0" fill="#64707d"/>
-<text x="1045" y="505.0901508378146" font-size="30" font-weight="700" fill="#64707d" text-anchor="middle">2,02</text>
-<text x="975" y="728" font-size="26" font-weight="400" fill="#1f2933" text-anchor="middle">шаг 4</text>
-<text x="975" y="764" font-size="22" font-weight="400" fill="#64748b" text-anchor="middle"></text>
-<rect x="1190" y="650.4202745335086" width="130" height="39.57972546649135" rx="0" fill="#2563d9"/>
-<text x="1255" y="636.4202745335086" font-size="30" font-weight="700" fill="#2563d9" text-anchor="middle">0,47</text>
-<rect x="1330" y="526.0122093947871" width="130" height="163.98779060521287" rx="0" fill="#64707d"/>
-<text x="1395" y="512.0122093947871" font-size="30" font-weight="700" fill="#64707d" text-anchor="middle">1,94</text>
-<text x="1325" y="728" font-size="26" font-weight="400" fill="#1f2933" text-anchor="middle">шаг 8</text>
-<text x="1325" y="764" font-size="22" font-weight="400" fill="#64748b" text-anchor="middle"></text>
-<text x="50" y="800" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">Одна сумма, нс на элемент: 0,25 на 64 КБ и 0,25 на 512 МБ.</text>
-<text x="50" y="844" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">С лишней операцией в цепочке: 0,49 и 0,49. С двумя независимыми суммами: 0,13 и 0,14.</text>
-<text x="50" y="888" font-size="26" font-weight="700" fill="#2563d9" text-anchor="start">Время шага 1 задаёт цепочка сложений: каждое ждёт результат предыдущего.</text>
-<text x="50" y="932" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">Шаги 4 и 8 на 512 МБ: объём массива, делённый на время прохода, 63 и 66 ГБ/с.</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="750" viewBox="0 102 1600 750" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="102" width="1600" height="750" fill="#fff"/>
+<rect x="60" y="128" width="34" height="22" rx="0" fill="#2563d9"/>
+<text x="108" y="150" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">массив 32 КБ</text>
+<rect x="480" y="128" width="34" height="22" rx="0" fill="#64707d"/>
+<text x="528" y="150" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">массив 512 МБ</text>
+<line x1="56" y1="580" x2="1564" y2="580" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
+<rect x="92.5" y="235.3668926232" width="150" height="344.6331073768" rx="0" fill="#2563d9"/>
+<text x="167.5" y="219.3668926232" font-size="40" font-weight="700" fill="#2563d9" text-anchor="middle">4,20</text>
+<rect x="252.5" y="230" width="150" height="350" rx="0" fill="#64707d"/>
+<text x="327.5" y="214" font-size="40" font-weight="700" fill="#64707d" text-anchor="middle">4,26</text>
+<text x="247.5" y="628" font-size="36" font-weight="700" fill="#1f2933" text-anchor="middle">шаг 1</text>
+<rect x="467.5" y="410.28230758743973" width="150" height="169.71769241256027" rx="0" fill="#2563d9"/>
+<text x="542.5" y="394.28230758743973" font-size="40" font-weight="700" fill="#2563d9" text-anchor="middle">2,07</text>
+<rect x="627.5" y="402.58222025681255" width="150" height="177.41777974318745" rx="0" fill="#64707d"/>
+<text x="702.5" y="386.58222025681255" font-size="40" font-weight="700" fill="#64707d" text-anchor="middle">2,16</text>
+<text x="622.5" y="628" font-size="36" font-weight="700" fill="#1f2933" text-anchor="middle">шаг 2</text>
+<rect x="842.5" y="497.869558719593" width="150" height="82.13044128040703" rx="0" fill="#2563d9"/>
+<text x="917.5" y="481.869558719593" font-size="40" font-weight="700" fill="#2563d9" text-anchor="middle">1,00</text>
+<rect x="1002.5" y="421.32735122360896" width="150" height="158.67264877639104" rx="0" fill="#64707d"/>
+<text x="1077.5" y="405.32735122360896" font-size="40" font-weight="700" fill="#64707d" text-anchor="middle">1,93</text>
+<text x="997.5" y="628" font-size="36" font-weight="700" fill="#1f2933" text-anchor="middle">шаг 4</text>
+<rect x="1217.5" y="541.556700626607" width="150" height="38.44329937339297" rx="0" fill="#2563d9"/>
+<text x="1292.5" y="525.556700626607" font-size="40" font-weight="700" fill="#2563d9" text-anchor="middle">0,47</text>
+<rect x="1377.5" y="420.8721793706305" width="150" height="159.12782062936952" rx="0" fill="#64707d"/>
+<text x="1452.5" y="404.8721793706305" font-size="40" font-weight="700" fill="#64707d" text-anchor="middle">1,94</text>
+<text x="1372.5" y="628" font-size="36" font-weight="700" fill="#1f2933" text-anchor="middle">шаг 8</text>
+<text x="50" y="680" font-size="30" font-weight="400" fill="#1f2933" text-anchor="start">Одна сумма, нс на элемент: 0,26 на 64 КБ и 0,27 на 512 МБ.</text>
+<text x="50" y="730" font-size="30" font-weight="400" fill="#1f2933" text-anchor="start">С xor после каждого сложения в сумму: 0,49 и 0,53. С двумя независимыми суммами: 0,13 и 0,14.</text>
+<text x="50" y="780" font-size="30" font-weight="400" fill="#1f2933" text-anchor="start">Шаги 4 и 8 на 512 МБ: объём массива, делённый на время прохода, 66 и 66 млрд байт/с.</text>
+<text x="50" y="836" font-size="24" fill="#64748b">Столбцы: нс на 128 байт, JMH, OpenJDK 25. Строки о суммах: нс на элемент, проба CacheProbe. Apple M3</text>
 </svg>

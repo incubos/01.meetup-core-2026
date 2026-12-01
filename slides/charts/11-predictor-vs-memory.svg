@@ -1,17 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="814" viewBox="0 0 1600 814" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
-<rect x="0" y="0" width="1600" height="814" fill="#fff"/>
-<text x="50" y="68" font-size="40" font-weight="700" fill="#1f2933" text-anchor="start">Разброс по памяти дороже непредсказуемого if</text>
-<text x="50" y="114" font-size="25" font-weight="400" fill="#64748b" text-anchor="start">ArrayList&lt;Long&gt; на 10 млн, сумма элементов больше порога, cmov запрещён, мс. JMH, OpenJDK 25, Apple M3</text>
-<text x="540" y="305" font-size="26" font-weight="400" fill="#1f2933" text-anchor="end">В порядке добавления:</text>
-<text x="540" y="339" font-size="26" font-weight="400" fill="#1f2933" text-anchor="end">if непредсказуем,</text>
-<text x="540" y="373" font-size="26" font-weight="400" fill="#1f2933" text-anchor="end">объекты подряд</text>
-<rect x="560" y="290" width="535.1926520322545" height="80" rx="0" fill="#64707d"/>
-<text x="1111.1926520322545" y="342" font-size="34" font-weight="700" fill="#1f2933" text-anchor="start">35,2</text>
-<text x="540" y="495" font-size="26" font-weight="400" fill="#1f2933" text-anchor="end">После сортировки:</text>
-<text x="540" y="529" font-size="26" font-weight="400" fill="#1f2933" text-anchor="end">if предсказуем,</text>
-<text x="540" y="563" font-size="26" font-weight="400" fill="#1f2933" text-anchor="end">объекты по всей памяти</text>
-<rect x="560" y="480" width="860" height="80" rx="0" fill="#d64545"/>
-<text x="1436" y="532" font-size="34" font-weight="700" fill="#1f2933" text-anchor="start">56,6</text>
-<text x="50" y="730" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">Тот же обход без условия, объекты лежат подряд: 4,2 мс.</text>
-<text x="50" y="774" font-size="26" font-weight="700" fill="#d64545" text-anchor="start">С условием: 35 мс в порядке добавления, 57 мс после сортировки.</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="498" viewBox="0 164 1600 498" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="164" width="1600" height="498" fill="#fff"/>
+<text x="576" y="225" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">в порядке</text>
+<text x="576" y="269" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">добавления</text>
+<rect x="600" y="180" width="485.01702357569127" height="110" rx="0" fill="#64707d"/>
+<text x="1105.0170235756914" y="251" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">35,2</text>
+<text x="576" y="425" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">после</text>
+<text x="576" y="469" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">сортировки</text>
+<rect x="600" y="380" width="780" height="110" rx="0" fill="#d64545"/>
+<text x="1400" y="451" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">56,6</text>
+<text x="50" y="590" font-size="34" font-weight="400" fill="#64748b" text-anchor="start">Для сравнения: без условия, в порядке добавления — 4,3 мс.</text>
+<text x="50" y="646" font-size="24" fill="#64748b">Список на 10 млн, условие v &gt;= порог, ConditionalMoveLimit=0, мс. JMH, OpenJDK 25, Apple M3</text>
 </svg>

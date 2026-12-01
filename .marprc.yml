@@ -1,2 +1,2 @@
-# The slides use a few HTML elements: the score badge and the boxes with advice
+# The slides use a few HTML elements, such as the boxes with advice and the hints with commands
 html: true

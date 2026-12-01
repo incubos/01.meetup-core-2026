@@ -5,13 +5,17 @@ import java.util.SplittableRandom;
 /**
  * Measures the caches of the processor and what switches on the fast mode of the step of 128 bytes.
  *
- * <p>The groups are the latency of a read by the size of the array, the line of the first level cache,
- * how long the fast mode lives after the last extra read, whether a burst of extra reads at the start keeps the gain
- * to the end of a pass, whether the gain stays when reads of other lines of the array are added, how far from the
- * stream the extra read can be, which second read in every iteration speeds the stream up, how a second read of a
- * block of the same parity behind or ahead of the stream slows it down, how much any other extra work in an
- * iteration costs, whether the alignment of the stream matters, an extra read from another array, the content of the
- * array, a chain of dependent reads with an extra read and reads of random blocks that do not wait for each other.
+ * <p>For the latency of dependent reads the probe walks a random cycle on arrays of several sizes
+ * and then a random cycle with a second read in the same 128-byte block.
+ * It also walks a chain with a step of 128 bytes and reads one more element at one of several distances,
+ * in every hop or in every 64th hop.
+ * For comparison, the probe writes a random order of the 128-byte blocks to a table and then reads them in this order.
+ * The next index comes from the table and does not depend on the data read.
+ *
+ * <p>The probe also times a stream with a step of 128 bytes and varies the extra reads:
+ * their period, their distance from the stream, a burst of them at the start of a pass and reads of random blocks.
+ * Other groups add a second read or other work to every iteration, shift the stream,
+ * read another array and change the content of the array.
  *
  * <p>The last two groups sum all elements of an array of 64 KB and of an array of 512 MB and walk from 1 to 48 chains
  * of dependent reads at once.
@@ -24,17 +28,15 @@ import java.util.SplittableRandom;
  * 128-byte blocks of the array. The cost of a read is the time of a pass divided by the number of reads.
  *
  * <p>Run with {@code make probe-cache}.
- * With the argument {@code sums} only the group of the sums runs: {@code make asm} prints the machine code of its loops
- * in such a run.
+ * The target {@code asm} passes the argument {@code sums} to run only the sums and print the code of their methods.
  */
 public final class CacheProbe {
 
     private static final int PASSES = 9;
 
     /**
-     * How many times a loop runs on a small array before its measured passes. A measured pass is a regular call of
-     * a method that already ran this many times. A distance that does not fit the small array leaves the loop with no
-     * iterations there, so such a row runs on the code that the earlier rows of the method compiled.
+     * How many times a method runs on a small array before its measured passes, which are regular calls of it.
+     * For a distance that does not fit the small array these warmup calls have no iterations.
      */
     private static final int WARMUP_CALLS = 30_000;
 
@@ -200,7 +202,7 @@ public final class CacheProbe {
                 "then a read at +32 B",
                 twoReads(
                         next,
-                        // The same 64-byte block: 32 bytes are 4 longs
+                        // 32 bytes further, which is 4 longs
                         4),
                 2 * blocks);
     }
@@ -535,7 +537,8 @@ public final class CacheProbe {
     private static void independentReads(
             long[] small,
             long[] large) {
-        System.out.println("one read of every 128-byte block in random order, no read waits for another");
+        String title = "one read of every 128-byte block in random order, no address depends on a value of the array";
+        System.out.println(title);
         int blocks = large.length / BLOCK_LONGS;
         int[] next = cycle(
                 blocks,

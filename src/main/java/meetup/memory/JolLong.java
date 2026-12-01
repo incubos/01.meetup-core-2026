@@ -3,7 +3,7 @@ package meetup.memory;
 import org.openjdk.jol.info.ClassLayout;
 
 /**
- * Prints the layout of a {@link Long} object in memory with JOL, as {@code make howto} shows for a slide of act 2.
+ * Prints the layout of a {@link Long} object with JOL for {@code make howto}.
  */
 public final class JolLong {
 

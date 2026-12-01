@@ -1,12 +1,11 @@
 'use strict';
-// Act 2 for Node.js: the Stack Overflow classic. In Node sorting speeds up a loop with a condition.
-//
-// Run from the project root:  node node/act2-branch.js
+// Processor, Node.js: compares how sorting affects a loop with `if` and a loop with a mask
+
+// Run from the project root:  node node/branch.js
 const { execFileSync } = require('node:child_process');
 
 function withBranch(a)    { let s = 0; for (let i = 0; i < a.length; i++) { if (a[i] >= 128) s += a[i]; } return s; }
-// The same condition without a branch. (v >= 128) gives true or false, and the minus turns that into -1 or 0.
-// Then & keeps v or 0.
+// The same condition as a mask: the minus turns true into -1 and false into 0, so & gives v or zero
 function withoutBranch(a) {
   let s = 0;
   for (let i = 0; i < a.length; i++) { const v = a[i]; s += v & -(v >= 128); }

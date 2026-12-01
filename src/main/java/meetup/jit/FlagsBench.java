@@ -17,16 +17,15 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Act 1, "where this is in your code": the same disabled flag stored in five places.
+ * Compiler: a disabled flag in four places and a numeric weight in a field.
  *
  * <p>Expectation with the flag disabled:
  * <ul>
- *   <li>staticFinalFlag and plainField take under a nanosecond per call at any size because the loop
- *       disappears. The JIT reads a plain boolean field once before the loop because nothing in the loop
- *       changes it.
+ *   <li>staticFinalFlag and plainField take under a nanosecond per call at both sizes,
+ *       so the call does not walk the array.
  *   <li>volatileField keeps the loop and re-reads the field on every step.
  *   <li>mapLookup keeps the loop and looks the flag up in a ConcurrentHashMap on every step.
- *   <li>numericField keeps the weight 0 in a plain field and does all the work.
+ *   <li>numericField keeps the weight 0 in a plain field, and its time still grows with the size of the array.
  * </ul>
  *
  * <p>Run with {@code java -jar build/libs/benchmarks.jar FlagsBench}.

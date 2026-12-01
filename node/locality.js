@@ -1,8 +1,8 @@
 'use strict';
-// Act 2 for Node.js: sorting an array of objects breaks the order in memory.
-// Garbage collection restores the order only while the objects are still in the young generation.
-//
-// Run from the project root:  node node/act2-locality.js     (needs about 2 GB of free memory)
+// Memory, Node.js: the time to walk an array of objects as created, after a sort and after a young collection.
+// The script measures all three with the default young generation and with a large one.
+
+// Run from the project root:  node node/locality.js     (needs about 2 GB of free memory)
 const { execFileSync } = require('node:child_process');
 
 function sumObjects(arr) { let s = 0; for (let i = 0; i < arr.length; i++) s += arr[i].v; return s; }
@@ -36,9 +36,9 @@ if (process.argv[2] === undefined) {
   for (let i = 0; i < n; i++) { const v = (Math.random() * 2 ** 20) | 0; objects[i] = { v }; numbers[i] = v; }
   console.log('  числа в Float64Array        ', time(sumNumbers, numbers));
   console.log('  объекты в порядке создания  ', time(sumObjects, objects));
-  // Only the references are permuted. The objects stay in place.
+  // The sort permutes the references
   objects.sort((a, b) => a.v - b.v);
   console.log('  объекты после сортировки    ', time(sumObjects, objects));
-  global.gc({ type: 'minor' });                                // One young generation collection
+  global.gc({ type: 'minor' });
   console.log('  после сборки мусора         ', time(sumObjects, objects));
 }

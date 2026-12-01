@@ -68,7 +68,7 @@
 +0x10c: b.lt #+0xb0
 +0x110: ldr x14, [x28, #0x30]  ; ImmutableOopMap {r13=Oop }
     ;*goto {reexecute=1 rethrow=0 return_oop=0}
-    ; - (reexecute) meetup.jit.Scoring::score@40 (line 30)
+    ; - (reexecute) meetup.jit.Scoring::score@40 (line 27)
 +0x114: ldr wzr, [x14]  ;   {poll}
 +0x118: cmp w12, w10
 +0x11c: b.lt #+0x94
@@ -102,7 +102,7 @@
 +0x18c: str w15, [sp, #0xc]
 +0x190: bl #<outside>  ; ImmutableOopMap {[0]=Oop }
     ;*if_icmpge {reexecute=1 rethrow=0 return_oop=0}
-    ; - (reexecute) meetup.jit.Scoring::score@17 (line 30)
+    ; - (reexecute) meetup.jit.Scoring::score@17 (line 27)
     ;   {runtime_call UncommonTrapBlob}
 +0x194: nop  ;   {post_call_nop}
 +0x198: movk xzr, #0x28c
@@ -110,7 +110,7 @@
 +0x1a0: mov w1, #-0xa
 +0x1a4: bl #<outside>  ; ImmutableOopMap {}
     ;*arraylength {reexecute=0 rethrow=0 return_oop=0}
-    ; - meetup.jit.Scoring::score@7 (line 30)
+    ; - meetup.jit.Scoring::score@7 (line 27)
     ;   {runtime_call UncommonTrapBlob}
 +0x1a8: nop  ;   {post_call_nop}
 +0x1ac: movk xzr, #0x2a0
@@ -118,8 +118,8 @@
 +0x1b4: adr x8, #+0x168  ;   {internal_word}
 +0x1b8: str x8, [x28, #0x4c0]
 +0x1bc: b #<outside>  ;   {runtime_call SafepointBlob}
-+0x1c0: mov x8, #0xc180  ;   {runtime_call Stub::method_entry_barrier}
-+0x1c4: movk x8, #0x1804, lsl #16
++0x1c0: mov x8, #0x180  ;   {runtime_call Stub::method_entry_barrier}
++0x1c4: movk x8, #0x1be2, lsl #16
 +0x1c8: movk x8, #1, lsl #32
 +0x1cc: blr x8
 +0x1d0: b #+0x24

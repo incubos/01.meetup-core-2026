@@ -3,8 +3,9 @@ package meetup.jit;
 /**
  * A numeric feature read once when the class is initialized.
  *
- * <p>For C2 a static final field is a trusted constant: the value is compiled into the machine code,
- * and everything that depends on it folds at compile time. For javac it is an ordinary field.
+ * <p>C2 treats this static final field as a constant: the value is compiled into the machine code,
+ * and C2 can simplify the expressions that use it.
+ * For javac WEIGHT is not a compile-time constant because its initializer calls Long.getLong.
  * The value is known only at run time. A static compiler does not know it unless the class is initialized
  * while the image is built.
  */

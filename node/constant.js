@@ -1,7 +1,7 @@
 'use strict';
-// Act 1 for Node.js: V8 knows the value of the constant but the loop still runs
-//
-// Run from the project root:  MASK=0 node node/act1-constant.js
+// Compiler, Node.js: V8 keeps the loop even when the mask is the literal 0
+
+// Run from the project root:  MASK=0 node node/constant.js
 
 const MASK = Number(process.env.MASK ?? 0) | 0;   // A numeric feature from the environment: 0 means off
 const config = { mask: MASK };                    // A settings object: nobody changes the field
@@ -28,7 +28,7 @@ for (let i = 0; i < N; i++) big[i] = (Math.random() * 2 ** 31) | 0;
 const small = big.slice(0, 2000);
 
 function measure(name, f, arg) {
-  // Warm up with many short calls so V8 compiles the function before the timed runs
+  // Many short calls warm the function up before the timed runs
   for (let r = 0; r < 20000; r++) f(small, arg);
   let best = Infinity, sink = 0;
   for (let k = 0; k < 9; k++) {

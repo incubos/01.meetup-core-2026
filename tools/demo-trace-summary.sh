@@ -110,7 +110,7 @@ awk -v addresses="$addresses" '
   }' "$dir/osr.log" "$dir/tiered.log"
 
 # The moments when a call of scoreDynamic was set to the interpreter, each with the address of the call.
-# The last one starts the slow window.
+# The summary takes the last one as the start of the slow window.
 bounds=$({ grep "'scoreDynamic'" "$dir/inlinecache.log" || true; } | { grep 'set to interpreter' || true; } \
     | sed -E 's/^\[([0-9.]+)s\] DC@0x([0-9a-f]+):.*/\1=\2/' | tr '\n' ' ')
 if [ -z "$bounds" ]; then

@@ -1,7 +1,7 @@
-32   44    b  3       meetup.jit.AsmGuard::score (24 bytes)
-32   45    b  4       meetup.jit.AsmGuard::score (24 bytes)
-32   44       3       meetup.jit.AsmGuard::score (24 bytes)   made not entrant: not used
+27   44    b  3       meetup.jit.AsmGuard::score (24 bytes)
+27   45    b  4       meetup.jit.AsmGuard::score (24 bytes)
+27   44       3       meetup.jit.AsmGuard::score (24 bytes)   made not entrant: not used
 warm 95000000
-39   45       4       meetup.jit.AsmGuard::score (24 bytes)   made not entrant: uncommon trap
+34   45       4       meetup.jit.AsmGuard::score (24 bytes)   made not entrant: uncommon trap
 call with 42: -1
-40   85    b  3       meetup.jit.AsmGuard::score (24 bytes)
+35   86    b  3       meetup.jit.AsmGuard::score (24 bytes)

@@ -16,15 +16,15 @@ import java.util.Arrays;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Act 2, part 1: the Stack Overflow classic. Sorting speeds up code with a condition
- * because the branch predictor stops making mistakes.
+ * Processor: sorting speeds up a loop whose branch tests {@code v >= Data.THRESHOLD},
+ * because after the sort the outcome of this condition changes only once in a pass.
  *
  * <p>sumIfLarge is left to C2. C2 may compile the condition to a branch or to cmov.
- * With cmov the difference between sorted and random data disappears. That is also a slide.
+ * With cmov sorting does not speed the loop up.
  *
- * <p>sumIfLargeBranchy is the same code with cmov forbidden, so the classic effect is expected.
+ * <p>sumIfLargeBranchy is the same code with ConditionalMoveLimit=0, so C2 does not replace the if with cmov.
  *
- * <p>sumIfLargeMixed adds mix(v) instead of v when the value reaches the threshold. It runs with the default flags.
+ * <p>sumIfLargeMixed adds halfMix(v) instead of v when the value reaches the threshold. It runs with the default flags.
  *
  * <p>Run with {@code java -jar build/libs/benchmarks.jar BranchBench}.
  */

@@ -1,26 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="910" viewBox="0 0 1600 910" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
-<rect x="0" y="0" width="1600" height="910" fill="#fff"/>
-<text x="50" y="68" font-size="40" font-weight="700" fill="#1f2933" text-anchor="start">Node.js: delete замедляет чтение соседнего поля в 6 раз</text>
-<text x="50" y="114" font-size="25" font-weight="400" fill="#64748b" text-anchor="start">Чтение arr[i].x, нс на объект. Node 26, Apple M3</text>
-<line x1="76" y1="690" x2="864" y2="690" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
-<rect x="151.5" y="620.0700934579439" width="117" height="69.92990654205607" rx="0" fill="#2563d9"/>
-<text x="210" y="604.0700934579439" font-size="32" font-weight="700" fill="#1f2933" text-anchor="middle">0,73</text>
-<text x="210" y="726" font-size="28" font-weight="400" fill="#1f2933" text-anchor="middle">все поля</text>
-<text x="210" y="760" font-size="28" font-weight="400" fill="#1f2933" text-anchor="middle">заданы сразу</text>
-<rect x="411.5" y="610.4906542056075" width="117" height="79.50934579439252" rx="0" fill="#64707d"/>
-<text x="470" y="594.4906542056075" font-size="32" font-weight="700" fill="#1f2933" text-anchor="middle">0,83</text>
-<text x="470" y="726" font-size="28" font-weight="400" fill="#1f2933" text-anchor="middle">поле добавлено</text>
-<text x="470" y="760" font-size="28" font-weight="400" fill="#1f2933" text-anchor="middle">позже</text>
-<rect x="671.5" y="280" width="117" height="410" rx="0" fill="#d64545"/>
-<text x="730" y="264" font-size="32" font-weight="700" fill="#1f2933" text-anchor="middle">4,28</text>
-<text x="730" y="726" font-size="28" font-weight="400" fill="#1f2933" text-anchor="middle">поле удалено</text>
-<text x="730" y="760" font-size="28" font-weight="400" fill="#1f2933" text-anchor="middle">через delete</text>
-<text x="980" y="300" font-size="28" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">{ x, y, z: undefined }</text>
-<text x="980" y="338" font-size="24" font-weight="400" fill="#64748b" text-anchor="start">одна форма у всех</text>
-<text x="980" y="420" font-size="28" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">if (cond) o.z = 0</text>
-<text x="980" y="458" font-size="24" font-weight="400" fill="#64748b" text-anchor="start">у части объектов форма другая</text>
-<text x="980" y="540" font-size="28" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">delete o.y</text>
-<text x="980" y="578" font-size="24" font-weight="400" fill="#64748b" text-anchor="start">объект становится «словарём»</text>
-<text x="50" y="826" font-size="26" font-weight="700" fill="#2563d9" text-anchor="start">Задавайте все поля при создании, даже пустые.</text>
-<text x="50" y="870" font-size="26" font-weight="400" fill="#1f2933" text-anchor="start">Если поле можно оставить, не удаляйте его через delete: чтение соседнего поля станет медленнее.</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="626" viewBox="0 154 1600 626" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="154" width="1600" height="626" fill="#fff"/>
+<line x1="36" y1="620" x2="964" y2="620" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
+<rect x="116.66666666666667" y="551.007371007371" width="153.33333333333334" height="68.992628992629" rx="0" fill="#2563d9"/>
+<text x="193.33333333333334" y="533.007371007371" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">0,72</text>
+<text x="193.33333333333334" y="666" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">все поля</text>
+<text x="193.33333333333334" y="708" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">сразу</text>
+<rect x="423.3333333333333" y="538.5503685503686" width="153.33333333333334" height="81.44963144963144" rx="0" fill="#64707d"/>
+<text x="500" y="520.5503685503686" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">0,85</text>
+<text x="500" y="666" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">поле</text>
+<text x="500" y="708" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">позже</text>
+<rect x="730.0000000000001" y="230" width="153.33333333333334" height="390" rx="0" fill="#d64545"/>
+<text x="806.6666666666667" y="212" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">4,07</text>
+<text x="806.6666666666667" y="666" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">delete</text>
+<text x="1020" y="280" font-size="34" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">{ x, y, z: undefined }</text>
+<text x="1020" y="330" font-size="30" font-weight="400" fill="#64748b" text-anchor="start">одна форма у всех</text>
+<text x="1020" y="420" font-size="34" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">if (cond) o.z = 0</text>
+<text x="1020" y="470" font-size="30" font-weight="400" fill="#64748b" text-anchor="start">у части объектов другая</text>
+<text x="1020" y="560" font-size="34" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">if (cond) delete o.y</text>
+<text x="1020" y="610" font-size="30" font-weight="400" fill="#64748b" text-anchor="start">V8 хранит их свойства в словаре</text>
+<text x="50" y="764" font-size="24" fill="#64748b">Суммирование полей arr[i].x у 1000 объектов, нс на объект. Node 26, Apple M3</text>
 </svg>

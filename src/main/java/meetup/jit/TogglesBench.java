@@ -17,7 +17,7 @@ import java.util.SplittableRandom;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Act 1. The same numeric feature stored in three ways.
+ * Compiler: the same numeric feature stored in three ways.
  *
  * <p>Expectation: with weight=0 staticFinal and mutableCallSite take under a nanosecond at any size
  * because the loop is removed, while beanField grows linearly with size.

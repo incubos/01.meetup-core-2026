@@ -8,7 +8,7 @@ repositories {
 
 val jmhVersion = "1.37"
 
-// JOL prints the layout of an object in memory for a slide of act 2
+// JOL prints the size and the fields of a Long object
 val jolVersion = "0.17"
 
 dependencies {
@@ -16,10 +16,21 @@ dependencies {
     // The JMH annotation processor generates the benchmark code and the list that org.openjdk.jmh.Main reads
     annotationProcessor("org.openjdk.jmh:jmh-generator-annprocess:$jmhVersion")
     implementation("org.openjdk.jol:jol-core:$jolVersion")
+    // The annotation marks the methods that a test calls, and the jar does not need it
+    compileOnly("org.jetbrains:annotations:26.0.1")
+    testImplementation(platform("org.junit:junit-bom:6.0.3"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+tasks.test {
+    useJUnitPlatform()
+    // The test of MissProbe runs a pass over its array of 256 MB
+    maxHeapSize = "1g"
 }
 
 tasks.withType<JavaCompile>().configureEach {
-    options.release = 21
+    options.release = 25
     options.encoding = "UTF-8"
 }
 

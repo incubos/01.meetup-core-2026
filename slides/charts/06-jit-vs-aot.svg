@@ -1,41 +1,30 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="724" viewBox="0 76 1600 724" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
-<rect x="0" y="76" width="1600" height="724" fill="#fff"/>
-
-<text x="50" y="114" font-size="25" font-weight="400" fill="#64748b" text-anchor="start">Кто знает вес в момент компиляции</text>
-<text x="490" y="175" font-size="28" font-weight="700" fill="#1f2933" text-anchor="middle">Сборка</text>
-<text x="890" y="175" font-size="28" font-weight="700" fill="#1f2933" text-anchor="middle">Запуск с -Dfeature.weight=0</text>
-<text x="1290" y="175" font-size="28" font-weight="700" fill="#1f2933" text-anchor="middle">Работа</text>
-<line x1="300" y1="200" x2="1488.8" y2="200" stroke="#b8c2cc" stroke-width="3" stroke-linecap="round"/>
-<path d="M1500 200 L1485.3 193.8 L1485.3 206.2 z" fill="#b8c2cc"/>
-<text x="60" y="300" font-size="36" font-weight="700" fill="#1f2933" text-anchor="start">AOT</text>
-<text x="60" y="338" font-size="24" font-weight="400" fill="#64748b" text-anchor="start">Native Image</text>
-<rect x="300" y="245" width="380" height="110" rx="12" fill="#fad9d7"/>
-<text x="490" y="295" font-size="28" font-weight="700" fill="#d64545" text-anchor="middle">компилирует код</text>
-<text x="490" y="333" font-size="24" font-weight="400" fill="#64748b" text-anchor="middle">значение ещё неизвестно</text>
-<rect x="700" y="245" width="380" height="110" rx="12" fill="#eef1f6"/>
-<text x="890" y="295" font-size="28" font-weight="700" fill="#1f2933" text-anchor="middle">читает значение</text>
-<text x="890" y="333" font-size="24" font-weight="400" fill="#64748b" text-anchor="middle">код уже готов</text>
-<rect x="1100" y="245" width="380" height="110" rx="12" fill="#fad9d7"/>
-<text x="1290" y="295" font-size="28" font-weight="700" fill="#d64545" text-anchor="middle">цикл крутится</text>
-<text x="1290" y="333" font-size="24" font-weight="400" fill="#64748b" text-anchor="middle">на каждом вызове</text>
-<text x="300" y="395" font-size="24" font-weight="400" fill="#64748b" text-anchor="start">Или зашить значение при сборке: цикл исчезнет, но менять значение при запуске уже нельзя</text>
-<line x1="60" y1="430" x2="1500" y2="430" stroke="#d8dde3" stroke-width="3" stroke-linecap="round"/>
-<text x="60" y="530" font-size="36" font-weight="700" fill="#1f2933" text-anchor="start">JIT</text>
-<text x="60" y="568" font-size="24" font-weight="400" fill="#64748b" text-anchor="start">HotSpot C2</text>
-<rect x="300" y="475" width="380" height="110" rx="12" fill="#eef1f6"/>
-<text x="490" y="525" font-size="28" font-weight="700" fill="#1f2933" text-anchor="middle">только байткод</text>
-<text x="490" y="563" font-size="24" font-weight="400" fill="#64748b" text-anchor="middle">машинного кода ещё нет</text>
-<rect x="700" y="475" width="380" height="110" rx="12" fill="#eef1f6"/>
-<text x="890" y="525" font-size="28" font-weight="700" fill="#1f2933" text-anchor="middle">читает значение</text>
-<text x="890" y="563" font-size="24" font-weight="400" fill="#64748b" text-anchor="middle">в static final</text>
-<rect x="1100" y="475" width="380" height="110" rx="12" fill="#d6efe1"/>
-<text x="1290" y="525" font-size="28" font-weight="700" fill="#1f9458" text-anchor="middle">компилирует, зная вес</text>
-<text x="1290" y="563" font-size="24" font-weight="400" fill="#64748b" text-anchor="middle">цикла нет</text>
-<line x1="1290" y1="590" x2="1290" y2="638.8" stroke="#1f9458" stroke-width="4" stroke-linecap="round"/>
-<path d="M1290 650 L1296.2 635.3 L1283.8 635.3 z" fill="#1f9458"/>
-<rect x="700" y="660" width="780" height="100" rx="12" fill="#fff" stroke="#1f9458" stroke-width="2"/>
-<text x="1090" y="706" font-size="28" font-weight="700" fill="#1f2933" text-anchor="middle">значение в MutableCallSite изменилось</text>
-<text x="1090" y="742" font-size="24" font-weight="400" fill="#64748b" text-anchor="middle">деоптимизация → новая компиляция с новым значением</text>
-<text x="60" y="700" font-size="24" font-weight="400" fill="#64748b" text-anchor="start">страховка JIT:</text>
-<text x="60" y="732" font-size="24" font-weight="400" fill="#64748b" text-anchor="start">ошибся — откатился</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="541" viewBox="0 96 1600 541" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="96" width="1600" height="541" fill="#fff"/>
+<text x="560" y="150" font-size="38" font-weight="700" fill="#1f2933" text-anchor="middle">Сборка</text>
+<text x="960" y="150" font-size="38" font-weight="700" fill="#1f2933" text-anchor="middle">Запуск</text>
+<text x="1360" y="150" font-size="38" font-weight="700" fill="#1f2933" text-anchor="middle">Работа</text>
+<line x1="370" y1="180" x2="1537.4" y2="180" stroke="#b8c2cc" stroke-width="4" stroke-linecap="round"/>
+<path d="M1550 180 L1533.4 173.0 L1533.4 187.0 z" fill="#b8c2cc"/>
+<text x="60" y="290" font-size="52" font-weight="700" fill="#1f2933" text-anchor="start">AOT</text>
+<rect x="370" y="215" width="380" height="140" rx="14" fill="#eef1f6"/>
+<text x="560" y="277" font-size="36" font-weight="700" fill="#1f2933" text-anchor="middle">компилирует</text>
+<text x="560" y="327" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">веса ещё нет</text>
+<rect x="770" y="215" width="380" height="140" rx="14" fill="#eef1f6"/>
+<text x="960" y="277" font-size="32" font-weight="700" fill="#1f2933" text-anchor="middle">вес читает программа</text>
+<text x="960" y="327" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">код уже готов</text>
+<rect x="1170" y="215" width="380" height="140" rx="14" fill="#fad9d7"/>
+<text x="1360" y="277" font-size="36" font-weight="700" fill="#d64545" text-anchor="middle">цикл остался</text>
+<text x="1360" y="327" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">время растёт с массивом</text>
+<line x1="60" y1="390" x2="1550" y2="390" stroke="#d8dde3" stroke-width="3" stroke-linecap="round"/>
+<text x="60" y="500" font-size="52" font-weight="700" fill="#1f2933" text-anchor="start">JIT</text>
+<rect x="370" y="425" width="380" height="140" rx="14" fill="#eef1f6"/>
+<text x="560" y="487" font-size="36" font-weight="700" fill="#1f2933" text-anchor="middle">только байткод</text>
+<text x="560" y="537" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">машинного кода нет</text>
+<rect x="770" y="425" width="380" height="140" rx="14" fill="#eef1f6"/>
+<text x="960" y="487" font-size="32" font-weight="700" fill="#1f2933" text-anchor="middle">вес читает программа</text>
+<text x="960" y="537" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">в static final</text>
+<rect x="1170" y="425" width="380" height="140" rx="14" fill="#d6efe1"/>
+<text x="1360" y="487" font-size="36" font-weight="700" fill="#1f9458" text-anchor="middle">цикла нет</text>
+<text x="1360" y="537" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">компилирует, зная вес</text>
+<text x="50" y="621" font-size="24" fill="#64748b">Вес 0 передан при запуске: -Dfeature.weight=0. AOT: GraalVM Native Image, JIT: HotSpot C2</text>
 </svg>

@@ -3,12 +3,12 @@ package meetup.memory;
 import java.util.SplittableRandom;
 
 /**
- * Shared data for act 2: the same values for long[] and for ArrayList<Long>.
+ * Shared data of the sorting benchmarks: the same values for long[] and for {@code ArrayList<Long>}.
  */
 final class Data {
 
     /**
-     * Above 127, so Long.valueOf cannot take an object from its cache and every element gets its own Long.
+     * Outside the Long.valueOf cache of the measured JDK, -128 to 127, so every element gets its own Long.
      */
     static final long MIN = 1_000;
     static final int RANGE = 1 << 20;

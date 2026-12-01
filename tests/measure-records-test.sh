@@ -1,0 +1,151 @@
+#!/bin/bash
+# Runs the measurement targets in a copy of the repository with stub programs.
+# A failed run keeps the earlier record, and a failed full measurement keeps make charts from drawing.
+# Needs Node.js, as the targets do. A JDK and Xcode are not needed.
+set -u -o pipefail
+root=$(cd "$(dirname "$0")/.." && pwd) || exit 1
+# Without a directory of its own the test would overwrite the records of the repository, so every step must succeed
+here=$(mktemp -d "${TMPDIR:-/tmp}/measure-records-test.XXXXXX") || exit 1
+trap 'rm -rf "$here"' EXIT
+(cd "$root" && tar -cf - --exclude ./build --exclude ./.gradle --exclude ./.git .) | tar -xf - -C "$here" || exit 1
+cd "$here" || exit 1
+unset FAIL
+
+failed=0
+fail() {
+  echo "FAIL $1" >&2
+  failed=1
+}
+
+# Checks that the file holds the line and nothing else
+holds() {
+  printf '%s\n' "$2" | cmp -s - "$1" || fail "$1 holds «$(head -c 80 "$1")», expected the line «${2}»"
+}
+
+# The records of the machine of the repository would stop a partial measurement on another machine
+rm results/machine.txt results/node/version.txt
+
+# Writes the files of the options -rff and a file jit.log, then fails for the benchmark Bad or when FAIL is set
+cat > fake-java <<'JAVA'
+#!/bin/bash
+bench=
+while [ $# -gt 0 ]; do
+  case $1 in
+    -rff) printf '[ { "jvm" : "/path/java", "new" : true } ]\n' > "$2"; shift ;;
+    Good|Bad) bench=$1 ;;
+  esac
+  shift
+done
+echo 'new output'
+echo 'scoreDynamic new event' > jit.log
+if [ "$bench" = Bad ] || [ -n "${FAIL:-}" ]; then
+  echo 'fake-java fails' >&2
+  exit 1
+fi
+JAVA
+chmod +x fake-java
+# A stub of Gradle stands for the build of the jar, which some targets run
+printf '#!/bin/sh\nexit 0\n' > gradlew
+make_fake() {
+  make -s JAVA="$here/fake-java" "$@" > make.log 2>&1
+}
+
+# The first script of Node passes, and the second one prints a line and fails
+printf "console.log('new constant, MASK ' + process.env.MASK);\n" > node/constant.js
+printf "console.log('partial'); process.exit(1);\n" > node/stride.js
+echo old > results/node/constant.txt
+echo old > results/node/stride.txt
+# The recipes set the mask of the loops themselves
+MASK=7 make_fake measure-node NODE_SCRIPTS='constant stride' && fail "measure-node passes with a failing script"
+holds results/node/constant.txt 'new constant, MASK 0'
+holds results/node/stride.txt old
+MASK=7 make_fake node-constant || fail "node-constant: $(cat make.log)"
+grep -q '^new constant, MASK 0$' make.log || fail "node-constant passes another mask: $(cat make.log)"
+
+echo old > results/jmh/Good.json
+echo old > results/jmh/Bad.json
+make_fake measure-jmh BENCHES='Good Bad' && fail "measure-jmh passes with a failing benchmark"
+holds results/jmh/Good.json '[ { "jvm" : "java", "new" : true } ]'
+holds results/jmh/Bad.json old
+
+echo old > results/live/toggle.txt
+echo old > results/live/jit.txt
+FAIL=1 make_fake measure-live && fail "measure-live passes with a failing demo"
+holds results/live/toggle.txt old
+holds results/live/jit.txt old
+make_fake measure-live || fail "measure-live: $(cat make.log)"
+holds results/live/toggle.txt 'new output'
+holds results/live/jit.txt 'scoreDynamic new event'
+
+# The test skips the prerequisites of measure-extra and writes their files itself.
+# Fake counters of branches fail, so make must keep their earlier record. Counters that pass replace it.
+# A fake Native Image stands for the compiler.
+# The images that an earlier compiler built are newer than the jar, and the measurement builds them anew.
+mkdir -p build/trace build/libs
+echo 'new summary' > build/trace/summary.txt
+echo 'new layout' > build/gc-layout.txt
+touch -t 202001010000 build/libs/benchmarks.jar
+for image in build/toggles-native build/toggles-native-baked; do
+  printf '#!/bin/sh\necho old image\n' > "$image"
+  chmod +x "$image"
+done
+# Writes at the path of the option -o an image that prints a line
+cat > fake-native-image <<'IMAGE'
+#!/bin/sh
+while [ $# -gt 0 ]; do
+  [ "$1" = -o ] && image=$2
+  shift
+done
+printf '#!/bin/sh\necho new image\n' > "$image"
+chmod +x "$image"
+IMAGE
+chmod +x fake-native-image
+cat > tools/xctrace-counts.sh <<'COUNTS'
+#!/bin/sh
+echo "counts of $1"
+[ "$1" != branches ] || [ -n "${BRANCHES_PASS:-}" ]
+COUNTS
+mkdir sysctl-stub
+printf '#!/bin/sh\necho "$*"\n' > sysctl-stub/sysctl
+chmod +x sysctl-stub/sysctl
+echo old > results/extra/branch-misses.txt
+rm results/machine.txt
+PATH="$here/sysctl-stub:$PATH" make_fake -o check-tools -o demo-trace -o probe-gc measure-extra \
+  NATIVE_IMAGE="$here/fake-native-image" && fail "measure-extra passes with failing counters"
+holds results/extra/native.txt 'new image'
+holds results/extra/l1d-misses.txt 'counts of l1d'
+holds results/extra/branch-misses.txt old
+BRANCHES_PASS=1 PATH="$here/sysctl-stub:$PATH" make_fake -o check-tools -o demo-trace -o probe-gc measure-extra \
+  NATIVE_IMAGE="$here/fake-native-image" || fail "measure-extra with passing counters: $(cat make.log)"
+holds results/extra/branch-misses.txt 'counts of branches'
+rm results/machine.txt
+
+# A full measurement checks its tools before the first of its parts runs
+mkdir tool-stubs
+printf '#!/bin/sh\nexit 0\n' > tool-stubs/xcrun
+printf '#!/bin/sh\necho "$*"\n' > tool-stubs/sysctl
+printf '#!/bin/sh\nexit 0\n' > image
+chmod +x tool-stubs/xcrun tool-stubs/sysctl image
+tools() {
+  PATH="$here/tool-stubs:$PATH" make_fake -o check-full -o check-quiet measure MAKE=true NATIVE_IMAGE="$here/image" "$@"
+}
+tools || fail "measure with every tool: $(cat make.log)"
+tools NATIVE_IMAGE="$here/no-image" && fail "measure starts without native-image"
+grep -q 'Нет native-image' make.log || fail "measure without native-image: $(cat make.log)"
+[ ! -e results/incomplete ] || fail "a measure without its tools starts"
+
+# The checks of the machine of a full measurement are left out
+full() {
+  make_fake -o check-full -o check-tools -o check-quiet measure "$@"
+}
+FAIL=1 full && fail "measure passes with a failing benchmark"
+grep -q 'fake-java fails' make.log || fail "measure fails before its benchmarks: $(cat make.log)"
+[ -e results/incomplete ] || fail "a failed measure leaves no results/incomplete: $(cat make.log)"
+make -s charts > charts.log 2>&1 && fail "charts are drawn after a failed measure"
+grep -q 'Полный замер не закончен' charts.log || fail "charts after a failed measure: $(head -c 300 charts.log)"
+# The parts of the full measurement are replaced with a program that passes
+full MAKE=true || fail "measure: $(cat make.log)"
+[ ! -e results/incomplete ] || fail "a passed measure leaves results/incomplete"
+
+[ "$failed" -eq 0 ] || exit 1
+echo "Замеры сохраняют прежние записи при отказе"

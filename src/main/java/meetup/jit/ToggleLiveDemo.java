@@ -17,7 +17,10 @@ import java.util.SplittableRandom;
  *   tail -F jit.log | grep --line-buffered scoreDynamic
  * </pre>
  *
- * <p>With weight=0 the call has no loop left, so the demo shows almost only the cost of System.nanoTime().
+ * <p>For every half second the demo prints the time of the window divided by the number of calls in it.
+ * That time includes the call of System.nanoTime() after every call of scoreDynamic.
+ * So once the code for weight=0 runs and has no loop, the printed time is about the cost of System.nanoTime().
+ * Right after a switch to weight=0 a call may still run the loop.
  *
  * <p>Arguments: the array size (100 000 by default) and the duration in seconds (30).
  */
@@ -86,8 +89,7 @@ public final class ToggleLiveDemo {
     /**
      * The cost of one System.nanoTime() call in nanoseconds.
      *
-     * <p>With weight=0 a call of scoreDynamic has no loop left, so the demo compares its time with this number.
-     * The first rounds warm the loop up and only the last one is reported.
+     * <p>The first rounds warm the loop up and only the last one is reported.
      */
     private static double nanoTimeCost() {
         int calls = 5_000_000;

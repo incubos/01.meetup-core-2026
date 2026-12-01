@@ -1,18 +1,20 @@
 package meetup.cpu;
 
+import org.jetbrains.annotations.VisibleForTesting;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.SplittableRandom;
 
 /**
- * Runs one variant of the stride loop or of the dependent chain for long enough that an external counter can count
- * the misses of the first level data cache of the whole process. The loops are those of {@link CacheProbe}.
+ * Runs the given number of passes of one variant of the stride loop or of the dependent chain,
+ * so that an external tool can count the load misses of the first level data cache across the whole process.
+ * The probe has its own loops, written like the loops of {@link CacheProbe}.
  *
- * <p>The first argument is the name of the variant, the second one is the number of passes over the array,
- * the third one is a file. The program writes the number of iterations of the measured passes into the file.
- * A counter divides its total by that number. The standard output is not used: a recording that takes it over
- * can grow without a limit.
+ * <p>The arguments are the name of the variant, the number of passes over the array and a file.
+ * The program writes the number of iterations of the measured passes into the file,
+ * and {@code tools/xctrace-counts.sh} reads it after the recording ends.
  *
  * <p>Run with {@code make probe-misses}.
  */
@@ -21,6 +23,13 @@ public final class MissProbe {
     private static final int BLOCK_LONGS = 16;
 
     private static final int NEIGHBOUR = 8;
+
+    private static final int STREAM_START = BLOCK_LONGS;
+
+    /**
+     * The loops stop this many longs before the end of the array, so an extra read stays inside it.
+     */
+    private static final int TAIL_LONGS = 4 * BLOCK_LONGS;
 
     private static final int NEVER = 1 << 30;
 
@@ -46,6 +55,10 @@ public final class MissProbe {
     public static void main(String[] args) throws IOException {
         String variant = args[0];
         int passes = Integer.parseInt(args[1]);
+        if (passes < 1) {
+            throw new IllegalArgumentException("The number of passes must be positive: " + passes);
+        }
+
         boolean chain = variant.startsWith("chain");
         long[] small = prepare(
                 SMALL_LONGS,
@@ -75,14 +88,21 @@ public final class MissProbe {
     /**
      * The iterations of one pass: the steps of a stream or the hops of a chain.
      */
-    private static int iterations(
+    @VisibleForTesting
+    static int iterations(
             String variant,
             int length) {
+        if (variant.startsWith("chain")) {
+            // A chain starts at the first element, so its count does not subtract STREAM_START
+            return (length - TAIL_LONGS + BLOCK_LONGS - 1) / BLOCK_LONGS;
+        }
+
         int step = variant.equals("step64") ? NEIGHBOUR : BLOCK_LONGS;
-        return (length - 5 * BLOCK_LONGS + step - 1) / step;
+        return (length - TAIL_LONGS - STREAM_START + step - 1) / step;
     }
 
-    private static long[] prepare(
+    @VisibleForTesting
+    static long[] prepare(
             int longs,
             boolean chain) {
         long[] a = new long[longs];
@@ -99,7 +119,8 @@ public final class MissProbe {
         return a;
     }
 
-    private static long run(
+    @VisibleForTesting
+    static long run(
             String variant,
             long[] a) {
         return switch (variant) {
@@ -155,7 +176,7 @@ public final class MissProbe {
             int period) {
         long s = 0;
         int mask = period - 1;
-        for (int i = BLOCK_LONGS, k = 1; i < a.length - 4 * BLOCK_LONGS; i += step, k++) {
+        for (int i = STREAM_START, k = 1; i < a.length - TAIL_LONGS; i += step, k++) {
             s += a[i];
             if ((k & mask) == 0) {
                 s += a[i + delta];
@@ -176,7 +197,7 @@ public final class MissProbe {
         long hops = 1;
         long s = 0;
         int mask = period - 1;
-        while (i < a.length - 4 * BLOCK_LONGS) {
+        while (i < a.length - TAIL_LONGS) {
             i = (int) a[i];
             if ((hops & mask) == 0) {
                 s += a[i + delta];

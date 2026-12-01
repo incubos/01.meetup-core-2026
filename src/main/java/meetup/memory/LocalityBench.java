@@ -19,30 +19,32 @@ import java.util.Collections;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Act 2, part 2: the same trick (sorting) applied to ArrayList<Long> has the opposite effect.
+ * Memory: sorting an {@code ArrayList<Long>} makes the plain sum of its elements slower.
  *
  * <p>The order parameter:
  * <ul>
- *   <li>ALLOCATION is the list in insertion order. The Long objects lie in memory one after another.
+ *   <li>ALLOCATION is the list in insertion order. The Long objects lie in memory mostly one after another.
  *   <li>SORTED has the references permuted by value while the objects stay in place.
  *       The traversal jumps around the heap.
- *   <li>SORTED_THEN_YOUNG_GC is the sorted list after one young collection. The copying collector lays
- *       the objects out in array order, and locality comes back.
+ *   <li>SORTED_THEN_YOUNG_GC is the sorted list after a young collection.
+ *       In the recorded GcLayout run with the same flags, adjacent list elements then refer to adjacent objects.
  * </ul>
  *
  * <p>The benchmarks:
  * <ul>
- *   <li>sum is a plain traversal, so only locality matters.
+ *   <li>sum is a plain traversal without a condition.
  *   <li>sumIfLarge is a traversal with a condition under the default C2 flags.
- *   <li>sumIfLargeBranchy is the same with cmov forbidden. Sorting helps the branch predictor and hurts
- *       locality at the same time. The question for the audience is which one wins.
- *   <li>primitiveSum is the same amount of data in a long[]: the baseline without boxing.
+ *   <li>sumIfLargeBranchy is the same with ConditionalMoveLimit=0, so C2 does not replace the if with cmov.
+ *       In the order SORTED the outcome of the condition changes once in a pass, but the objects are scattered.
+ *       The question for the audience is which of the two matters more.
+ *   <li>primitiveSum sums as many values as sum does and reads them from a long[]: the baseline without boxing.
  * </ul>
  *
  * <p>JVM flags:
  * <ul>
  *   <li>Serial GC: a young collection copies objects in the order it traverses the references.
- *   <li>A large young generation: no collection happens during setup and measurement (check with -Xlog:gc).
+ *   <li>A large young generation, chosen so that the collection forced by SORTED_THEN_YOUNG_GC is the only one
+ *       (check with -Xlog:gc).
  * </ul>
  *
  * <p>Run with {@code java -jar build/libs/benchmarks.jar LocalityBench}.
@@ -61,8 +63,8 @@ public class LocalityBench {
     public enum Order { ALLOCATION, SORTED, SORTED_THEN_YOUNG_GC }
 
     /**
-     * 10 thousand elements fit into the cache, where the effect is much smaller.
-     * 10 million elements are far larger than the last-level cache.
+     * 10 thousand elements fit into the cache, where the effect is smaller.
+     * 10 million elements are far larger than the L2 caches of the measured machine.
      */
     @Param({"10000", "10000000"})
     public int size;
@@ -81,7 +83,7 @@ public class LocalityBench {
         long[] values = Data.randomValues(size);
         list = new ArrayList<>(size);
         for (long v : values) {
-            list.add(v); // Long.valueOf places the objects in the TLAB one after another in insertion order
+            list.add(v); // The new Long objects go into the TLAB mostly one after another in insertion order
         }
         primitives = values.clone();
         if (order != Order.ALLOCATION) {
@@ -116,10 +118,6 @@ public class LocalityBench {
         return s;
     }
 
-    /**
-     * The same with cmov forbidden. The branch stays a branch, and sorting helps the predictor.
-     * This is where it shows which is stronger: branch prediction or locality.
-     */
     @Benchmark
     @Fork(value = 2, jvmArgsAppend = {
             "-XX:+UseSerialGC", "-Xms3g", "-Xmx3g", "-Xmn2g", "-XX:SurvivorRatio=2", "-XX:+AlwaysPreTouch",

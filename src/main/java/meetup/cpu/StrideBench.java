@@ -16,13 +16,13 @@ import java.util.SplittableRandom;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Act 3: reading every 8th element is 8 times less work but not 8 times faster.
+ * Memory: step 8 reads 8 times fewer elements than step 1, and the gain in time depends on the size of the array.
  *
- * <p>A cache line on x86 is 64 bytes, which is 8 longs. Steps 1 to 8 read the same cache lines,
- * so on a large array step 8 is far less than 8 times faster than step 1.
- * On a small array that fits into the cache the time follows the number of elements read.
- * On Apple Silicon sysctl hw.cachelinesize reports 128 bytes. The measurement shows where the plateau of
- * steps ends.
+ * <p>A cache line on common x86-64 is 64 bytes, which is 8 longs,
+ * so steps 1 to 8 read almost the same cache lines there.
+ * Step 8 can miss the last line when the elements do not start at a line boundary.
+ *
+ * <p>The benchmark measures full passes at several steps and array sizes. The measured Mac has 128-byte L2 lines.
  *
  * <p>The step is a literal in every method and not a @Param, so every loop has a compile-time constant step.
  *
@@ -40,7 +40,7 @@ import java.util.concurrent.TimeUnit;
 public class StrideBench {
 
     /**
-     * 32 KB fits into L1, 2 MB into L2, and 512 MB is far larger than any last-level cache.
+     * 32 KB fits into L1, 2 MB into L2, and 512 MB is far larger than the L2 caches of the measured machine.
      */
     @Param({"4096", "262144", "67108864"})
     public int size;

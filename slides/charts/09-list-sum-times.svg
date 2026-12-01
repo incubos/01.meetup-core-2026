@@ -1,16 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="760" viewBox="0 0 1600 760" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
-<rect x="0" y="0" width="1600" height="760" fill="#fff"/>
-<text x="50" y="68" font-size="40" font-weight="700" fill="#1f2933" text-anchor="start">Сумма 10 млн чисел: отсортированный список в 13 раз медленнее</text>
-<text x="50" y="114" font-size="25" font-weight="400" fill="#64748b" text-anchor="start">Время одного прохода, мс. JMH, OpenJDK 25, Serial GC, Apple M3</text>
-<text x="540" y="304" font-size="26" font-weight="400" fill="#1f2933" text-anchor="end">long[]</text>
-<rect x="560" y="250" width="40.66904021945788" height="90" rx="0" fill="#b8c2cc"/>
-<text x="616.6690402194579" y="307" font-size="34" font-weight="700" fill="#1f2933" text-anchor="start">2,7</text>
-<text x="540" y="477" font-size="26" font-weight="400" fill="#1f2933" text-anchor="end">ArrayList&lt;Long&gt;</text>
-<text x="540" y="511" font-size="26" font-weight="400" fill="#1f2933" text-anchor="end">в порядке добавления</text>
-<rect x="560" y="440" width="64.75153356132093" height="90" rx="0" fill="#64707d"/>
-<text x="640.7515335613209" y="497" font-size="34" font-weight="700" fill="#1f2933" text-anchor="start">4,2</text>
-<text x="540" y="667" font-size="26" font-weight="400" fill="#1f2933" text-anchor="end">ArrayList&lt;Long&gt;</text>
-<text x="540" y="701" font-size="26" font-weight="400" fill="#1f2933" text-anchor="end">после сортировки</text>
-<rect x="560" y="630" width="860" height="90" rx="0" fill="#d64545"/>
-<text x="1436" y="687" font-size="34" font-weight="700" fill="#1f2933" text-anchor="start">56,3</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="528" viewBox="0 164 1600 528" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="164" width="1600" height="528" fill="#fff"/>
+<text x="576" y="242" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">long[]</text>
+<rect x="600" y="180" width="36.984850559305876" height="100" rx="0" fill="#b8c2cc"/>
+<text x="656.9848505593059" y="246" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">2,7</text>
+<text x="576" y="390" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">список</text>
+<text x="576" y="434" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">в порядке добавления</text>
+<rect x="600" y="350" width="59.2286900924906" height="100" rx="0" fill="#64707d"/>
+<text x="679.2286900924906" y="416" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">4,3</text>
+<text x="576" y="560" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">список</text>
+<text x="576" y="604" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">после сортировки</text>
+<rect x="600" y="520" width="780" height="100" rx="0" fill="#d64545"/>
+<text x="1400" y="586" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">56,2</text>
+<text x="50" y="676" font-size="24" fill="#64748b">Сумма 10 млн чисел, время прохода, мс. JMH, OpenJDK 25, Serial GC, Apple M3</text>
 </svg>

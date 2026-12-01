@@ -5,11 +5,13 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MutableCallSite;
 
 /**
- * A numeric feature that can change at run time while the JIT still treats it as a constant.
+ * A numeric weight that the program changes at run time.
  *
  * <p>C2 compiles the current target of a MutableCallSite, reached through a static final handle,
- * into the code as a constant. setTarget() invalidates the dependent code. The code is made not entrant
- * ("made not entrant" in -XX:+PrintCompilation) and recompiled with the new value.
+ * into the code as a constant. setTarget() invalidates the dependent code.
+ * In the recorded demo each switch makes the standard C2 version of scoreDynamic not entrant
+ * ("made not entrant" in -XX:+PrintCompilation), and C2 compiles a new one.
+ * The OSR version does not depend on the target.
  *
  * <p>A SwitchPoint behaves as if it were implemented on top of a MutableCallSite.
  */

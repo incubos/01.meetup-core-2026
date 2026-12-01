@@ -1,7 +1,7 @@
 'use strict';
-// Act 1 for Node.js: the same field read gets slower as the number of object shapes grows
-//
-// Run from the project root:  node node/act1-shapes.js
+// Compiler, Node.js: a loop that reads a field of objects of 1, 4 and 8 shapes
+
+// Run from the project root:  node node/shapes.js
 const { execFileSync } = require('node:child_process');
 
 function sumX(arr) { let s = 0; for (let i = 0; i < arr.length; i++) s += arr[i].x; return s; }
@@ -14,7 +14,7 @@ const makers = [
 
 if (process.argv[2] === undefined) {
   // Every variant runs in its own process because V8 remembers which shapes it has seen at this place in the code
-  console.log('1000 объектов, время чтения поля x на один объект');
+  console.log('Суммируем x у 1000 объектов. Время в расчёте на объект:');
   for (const kinds of [1, 4, 8]) execFileSync(process.execPath, [__filename, String(kinds)], { stdio: 'inherit' });
 } else {
   const kinds = Number(process.argv[2]);

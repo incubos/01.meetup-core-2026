@@ -14,7 +14,7 @@
 +0x34: add x12, x11, #1
 +0x38: and x12, x12, #0xfffffffffffffffe
 +0x3c: sxtw x12, w12
-+0x40: mov x15, #0x6430  ;   {oop(a 'java/lang/Class'{0x0000007080566430} = 'meetup/cpu/CacheProbe')}
++0x40: mov x15, #0x6490  ;   {oop(a 'java/lang/Class'{0x0000007080566490} = 'meetup/cpu/CacheProbe')}
 +0x44: movk x15, #0x8056, lsl #16
 +0x48: movk x15, #0x70, lsl #32
 +0x4c: sub x13, x12, #2
@@ -75,7 +75,7 @@
 +0x128: b.lt #+0xc0
 +0x12c: ldr x15, [x28, #0x30]  ; ImmutableOopMap {r14=Oop }
     ;*goto {reexecute=1 rethrow=0 return_oop=0}
-    ; - (reexecute) meetup.cpu.CacheProbe::sumXorOutside@39 (line 943)
+    ; - (reexecute) meetup.cpu.CacheProbe::sumXorOutside@39 (line 946)
 +0x130: ldr wzr, [x15]  ;   {poll}
 +0x134: cmp w11, w13
 +0x138: b.lt #+0xa0
@@ -104,7 +104,7 @@
 +0x194: str w10, [sp, #8]
 +0x198: bl #<outside>  ; ImmutableOopMap {rfp=Oop }
     ;*if_icmpge {reexecute=1 rethrow=0 return_oop=0}
-    ; - (reexecute) meetup.cpu.CacheProbe::sumXorOutside@13 (line 943)
+    ; - (reexecute) meetup.cpu.CacheProbe::sumXorOutside@13 (line 946)
     ;   {runtime_call UncommonTrapBlob}
 +0x19c: nop  ;   {post_call_nop}
 +0x1a0: movk xzr, #0x294
@@ -115,7 +115,7 @@
 +0x1b4: str w10, [sp, #8]
 +0x1b8: bl #<outside>  ; ImmutableOopMap {rfp=Oop }
     ;*if_icmpge {reexecute=1 rethrow=0 return_oop=0}
-    ; - (reexecute) meetup.cpu.CacheProbe::sumXorOutside@13 (line 943)
+    ; - (reexecute) meetup.cpu.CacheProbe::sumXorOutside@13 (line 946)
     ;   {runtime_call UncommonTrapBlob}
 +0x1bc: nop  ;   {post_call_nop}
 +0x1c0: movk xzr, #0x2b4
@@ -123,7 +123,7 @@
 +0x1c8: mov w1, #-0xa
 +0x1cc: bl #<outside>  ; ImmutableOopMap {}
     ;*arraylength {reexecute=0 rethrow=0 return_oop=0}
-    ; - meetup.cpu.CacheProbe::sumXorOutside@12 (line 943)
+    ; - meetup.cpu.CacheProbe::sumXorOutside@12 (line 946)
     ;   {runtime_call UncommonTrapBlob}
 +0x1d0: nop  ;   {post_call_nop}
 +0x1d4: movk xzr, #0x2c8
@@ -131,8 +131,8 @@
 +0x1dc: adr x8, #+0x170  ;   {internal_word}
 +0x1e0: str x8, [x28, #0x4c0]
 +0x1e4: b #<outside>  ;   {runtime_call SafepointBlob}
-+0x1e8: mov x8, #0x4180  ;   {runtime_call Stub::method_entry_barrier}
-+0x1ec: movk x8, #0x1b87, lsl #16
++0x1e8: mov x8, #0xc180  ;   {runtime_call Stub::method_entry_barrier}
++0x1ec: movk x8, #0x1b8e, lsl #16
 +0x1f0: movk x8, #1, lsl #32
 +0x1f4: blr x8
 +0x1f8: b #+0x24

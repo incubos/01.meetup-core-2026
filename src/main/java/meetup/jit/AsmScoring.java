@@ -3,8 +3,8 @@ package meetup.jit;
 import java.util.SplittableRandom;
 
 /**
- * Calls the two versions of the scoring loop many times, so that {@code make asm} can capture their machine code. The
- * weight is 0, as in the questions of act 1.
+ * Calls the two versions of the scoring loop many times, so that {@code make asm} can capture their machine code.
+ * {@code make asm} passes {@code -Dfeature.weight=0} for the static field, and this class passes 0 to the other loop.
  */
 public final class AsmScoring {
 

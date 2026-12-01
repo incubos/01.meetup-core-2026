@@ -20,9 +20,6 @@ public final class Scoring {
         return v ^ (v >>> 33);
     }
 
-    /**
-     * The weight comes as a parameter, for example from a Spring bean field. For the JIT it is just a number.
-     */
     public static long score(
             long[] data,
             long weight) {
@@ -46,7 +43,7 @@ public final class Scoring {
     }
 
     /**
-     * The weight comes from a MutableCallSite. It is a constant for the JIT but can change at run time.
+     * The weight comes from a MutableCallSite.
      */
     public static long scoreDynamic(long[] data) {
         long w = DynamicFlags.weight();

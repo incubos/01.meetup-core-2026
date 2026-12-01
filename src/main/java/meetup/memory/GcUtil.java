@@ -38,7 +38,7 @@ final class GcUtil {
     }
 
     /**
-     * Triggers one young collection by allocating garbage until the eden space overflows.
+     * Allocates garbage until a young collection runs.
      *
      * <p>A full collection must not run during the call: that is a different collection from the one
      * that the caller asks for. The method throws IllegalStateException if one did.

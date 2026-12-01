@@ -1,0 +1,8 @@
+  branch-random                  2000000000 iterations    15240872616 cycles      889996580 branch misses
+  branch-random                  4000000000 iterations    30328954976 cycles     1778556404 branch misses
+  branch-sorted                  2000000000 iterations     2619993520 cycles        9020170 branch misses
+  branch-sorted                  4000000000 iterations     4626331535 cycles        9197803 branch misses
+  cmov-random                    2000000000 iterations     4192632633 cycles        1855954 branch misses
+  cmov-random                    4000000000 iterations     8220313462 cycles        2177492 branch misses
+  cmov-sorted                    2000000000 iterations     4575839610 cycles        8780749 branch misses
+  cmov-sorted                    4000000000 iterations     8610342391 cycles        9068099 branch misses
