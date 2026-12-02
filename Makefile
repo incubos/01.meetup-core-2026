@@ -436,7 +436,7 @@ node-asm: ## Компилятор, Node: машинный код циклов V8
 
 # The listings, the log of the optimizations and the times come from one version of Node, and the log names it.
 # Every order of the data runs in its own process, as node/branch.js does without an argument.
-node-branch-asm: ## Процессор, Node: машинный код циклов с if и с маской и их времена в results/extra/
+node-branch-asm: ## Процессор, Node: машинный код циклов с if и с маской, журнал V8 и время прохода в results/extra/
 	@test "$$(node -p process.arch)" = arm64 || \
 		{ echo "Листинги записаны для ARM64, Node здесь $$(node -p process.arch)" >&2; exit 1; }
 	@mkdir -p build/v8 results/extra

@@ -11,7 +11,8 @@
 - `make node-constant` сам задаёт `MASK=0`, поэтому значение `MASK` из окружения на эту команду не действует
 - Вместо `tools/l1d-misses.sh <jar>` нужна команда `tools/xctrace-counts.sh l1d <jar>`
 - Новая команда `make probe-branches` считает ошибки предсказателя переходов
-- Новая команда `make node-branch-asm` снимает машинный код циклов `node/branch.js`, журнал их оптимизаций и времена
+- Новая команда `make node-branch-asm` снимает машинный код циклов `node/branch.js`, журнал их оптимизаций и время
+  одного прохода каждого цикла
 - `make howto` записывает в `results/extra/howto-node-ic.txt` состояния места чтения `arr[i].x` при 4 и 8 формах
 - `make asm` снимает и листинг `TrustBench.staticFinalDouble` в `results/extra/asm-trust-double.s`
 - `make gc-default` явно выбирает G1 и показывает обход в порядке добавления, после сортировки и после молодой сборки

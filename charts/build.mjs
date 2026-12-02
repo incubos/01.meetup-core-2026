@@ -1311,8 +1311,8 @@ charts['11-predictor-vs-memory'] = () => {
   const together = ms('sumIfLargeBranchy', 'SORTED_THEN_YOUNG_GC');
   const slower = 'с запретом cmov проход после сортировки дольше, чем в порядке добавления';
   expect('11', sorted > inOrder, slower, sorted, inOrder);
-  expect('11', inOrder > together * 3, 'непредсказуемый if больше чем втрое дольше, чем память подряд и предсказуемый if',
-    inOrder, together);
+  const apart = 'непредсказуемый if больше чем втрое дольше, чем память подряд и предсказуемый if';
+  expect('11', inOrder > together * 3, apart, inOrder, together);
   return frame(
     `Список на 10 млн, условие v >= порог, ConditionalMoveLimit=0, мс. JMH, ${jdk('LocalityBench')}, ${machine()}`,
     hbars({
@@ -1924,7 +1924,7 @@ function voteAnswers() {
       fitting('## Каждое восьмое число: насколько быстрее?', q5)],
     [`## На 512 МБ шаг 8 быстрее шага 1 лишь ${times(q6)}`,
       fitting('## Тот же код на 512 МБ: насколько быстрее теперь?', q6)],
-    [`## Один цикл, два ответа: в Java ничего, в Node.js ${times(nodeBranch[1] / nodeBranch[0])} быстрее`,
+    [`## Один цикл, два ответа: в Java не быстрее, в Node.js ${times(nodeBranch[1] / nodeBranch[0])} быстрее`,
       `${sortedIf('Java', branchBench('sumIfLarge', true) / branchBench('sumIfLarge', false))},`
         + ` ${sortedIf('Node.js', nodeBranch[0] / nodeBranch[1])}`],
     // The options: the list before the sort is slower, the list after the sort is slower, or neither
@@ -2056,22 +2056,24 @@ function slideLines() {
   expect('slides', perNumber[1] < perNumber[0] * 1.1,
     'на 512 МБ время на число у шага 1 превышает время в L1 меньше чем на 10 %', ...perNumber);
   return [
-    `Массив целиком в самом быстром кэше (L1): чисел в 8 раз меньше, времени ${q5} меньше.`,
-    `Шаги 4 и 8 стоят почти одинаково, ${short(inMemory[2] / 1e6)} и ${short(inMemory[3] / 1e6)} мс, хотя чисел`
-      + ' вдвое меньше.',
+    `Массив помещается в самый быстрый кэш (L1): шаг 8 читает в 8 раз меньше чисел, а времени тратит ${q5} меньше.`,
+    `Шаги 4 и 8 стоят почти одинаково, ${short(inMemory[2] / 1e6)} и ${short(inMemory[3] / 1e6)} мс, хотя шаг 8`
+      + ' читает вдвое меньше чисел.',
     `${ru(perNumber[0], 2)} нс на число на 32 КБ и ${ru(perNumber[1], 2)} на 512 МБ: ждём не память, а предыдущее`
       + ' сложение.',
     `После сортировки и молодой сборки Serial память снова подряд, а ответы \`if\` те же: ${ru(branchy[0], 1)} мс.`,
     `Native Image, вес 0, 10 млн элементов: прочитан при запуске — ${ru(native.big.staticFinal / 1e6, 1)} мс на вызов,`
       + ` зашит при сборке — ${ru(baked.big.staticFinal, 1)} нс.`,
-    `Похожий цикл: в Java ${ru(javaZero, 1)} нс, в Node.js ${ru(nodeZero, 2)} мс. Почему V8 оставил работу, не установили.`,
-    `Здравый смысл трижды ошибся: сортировка замедлила обход **${times(q3)}**, в 8 раз меньше чтений дали ускорение лишь`
-      + ` **${q6}**, а целый цикл **исчез**.`,
+    `Похожий цикл: в Java ${ru(javaZero, 1)} нс, в Node.js ${ru(nodeZero, 2)} мс.`
+      + ' Почему V8 оставил работу, не установили.',
+    `Здравый смысл трижды ошибся: сортировка замедлила обход **${times(q3)}**, в 8 раз меньше чтений дали`
+      + ` ускорение лишь **${q6}**, а целый цикл **исчез**.`,
     `Список на 10 тыс. объектов занимает около ${listBytes / 1000} КБ и умещается в кэш L2, на 10 млн — около`
       + ` ${listBytes / 1000} МБ. На каком объёме вы проверите свой цикл?`,
     `## Обход отсортированного списка стал ${times(q3)} медленнее`,
     `В Node.js похоже: обход 5 млн объектов после сортировки — ${nodeLocality[1]} мс вместо ${nodeLocality[0]}.`,
-    `Объекты переехали, код не менялся. С G1 по умолчанию вернулась только часть: ${g.sorted} → ${g.afterGc} мс.`,
+    `Объекты переехали, код не менялся. С G1 по умолчанию: ${g.allocation} мс до сортировки, ${g.sorted} после,`
+      + ` ${g.afterGc} после сборки.`,
     `**Совет.** Число \`long\` в массиве занимает 8 байт, а объект \`Long\` здесь ${longBytes}, и на него нужна ещё`
       + ' ссылка. Проверяйте свои объекты через JOL.',
     `- **Сортировка переставила только ссылки,** и обход списка стал ${times(q3)} медленнее`,
@@ -2079,7 +2081,7 @@ function slideLines() {
     '- **Данные идут в кэш целыми линиями:** шаг 8 читает в 8 раз меньше чисел, но почти те же линии',
     '- **Перехода может и не быть:** в Java C2 заменил `if`, а в Node.js он остался, и сортировка ускорила цикл'
       + ` ${times(nodeBranch[0] / nodeBranch[1])}`,
-    `- **Память весит больше:** с непредсказуемым \`if\` ${q4[1]} мс, с объектами вразброс ${q4[0]} мс`,
+    `- **Порядок объектов значил больше:** с непредсказуемым \`if\` ${q4[1]} мс, с объектами вразброс ${q4[0]} мс`,
     ...answers,
     `## На 512 МБ шаг 8 быстрее шага 1 лишь ${q6}`,
     // The diagram of the lines reads every eighth long
@@ -2525,9 +2527,10 @@ function branchSlideLines() {
   };
   const [random, sorted] = ['branch-random', 'branch-sorted'].map(counts);
   const dearer = random.cycles - sorted.cycles;
-  const perMiss = Math.round(dearer / (random.misses - sorted.misses));
+  const exactPerMiss = dearer / (random.misses - sorted.misses);
+  const perMiss = Math.round(exactPerMiss);
   // So many sorted elements take as many cycles as one misprediction
-  const perElement = Math.round(perMiss / sorted.cycles);
+  const perElement = Math.round(exactPerMiss / sorted.cycles);
   return [
     `**Вывод.** В Java одна лишняя ошибка — около ${perMiss} ${plural(perMiss, 'такта', 'тактов', 'тактов')}, как`
       + ` ${perElement} ${plural(perElement, 'элемент', 'элемента', 'элементов')} без ошибок.`,
@@ -2949,7 +2952,8 @@ function v8BranchClaims() {
     expect('v8', optimized.length === 2, `TurboFan оптимизировал ${name} в обоих порядках данных`, optimized.length);
   }
   expect('v8', !log.some(row => /deoptimiz/.test(row)), 'в журнале циклов с if и с маской нет деоптимизации');
-  const ms = label => Number(log.map(row => row.match(/^(.+?) {2,}([\d.]+) мс$/)).find(match => match?.[1] === label)?.[2]);
+  const ms = label => Number(log.map(row => row.match(/^(.+?) {2,}([\d.]+) мс$/))
+    .find(match => match?.[1] === label)?.[2]);
   const times = ['случайный, с if', 'отсортированный, с if', 'случайный, без if', 'отсортированный, без if'].map(ms);
   expect('v8', times[0] > times[1] * 2 && Math.max(times[2], times[3]) < Math.min(times[2], times[3]) * 1.25,
     'в журнале циклов с if и с маской сортировка ускорила больше чем вдвое только цикл с переходом', ...times);
