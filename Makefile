@@ -359,9 +359,9 @@ asm: $(JAR) ## Все части: машинный код циклов и лов
 	done; \
 	grep -E '^(sums of all longs|  .* ms +[0-9.,]+ ns per read$$)' build/asm/sums.txt > build/asm/asm-sums-log.txt; \
 	test "$$(grep -c 'ns per read' build/asm/asm-sums-log.txt)" -eq 14
-	cp build/asm/asm-*.s build/asm/asm-guard-log.txt build/asm/asm-sums-log.txt results/extra/
+	mv build/asm/asm-*.s build/asm/asm-guard-log.txt build/asm/asm-sums-log.txt results/extra/
 
-# make howto checks that every one of these records is written before it copies any of them
+# make howto checks that every one of these records is written before it moves any of them
 HOWTO_RECORDS := java-gc jol node-gc node-trace-opt node-same-map node-dictionary node-ic
 
 howto: $(JAR) ## Память и компилятор: примеры вывода флагов диагностики JVM и Node в results/extra/howto-*
@@ -388,7 +388,7 @@ howto: $(JAR) ## Память и компилятор: примеры вывод
 	grep sumX build/howto/node-trace-opt.txt | sed -n 1,3p \
 		| sed -E 's/ \(sfi = 0x[0-9a-f]+\)//; s/ 0x[0-9a-f]+//g' > build/howto/howto-node-trace-opt.txt; \
 	for file in $(HOWTO_RECORDS); do test -s build/howto/howto-$$file.txt; done; \
-	for file in $(HOWTO_RECORDS); do cp build/howto/howto-$$file.txt results/extra/; done
+	for file in $(HOWTO_RECORDS); do mv build/howto/howto-$$file.txt results/extra/; done
 
 steady: $(JAR) ## Компилятор: замер на HotSpot без JMH, вес в static final и в параметре
 	"$(JAVA)" -Dfeature.weight=0 -cp $(JAR) meetup.jit.ToggleSteadyMain
@@ -415,7 +415,7 @@ node-constant: ## Компилятор, Node: цикл остаётся даже
 # The log of the optimizations is made by a separate run with OSR.
 # The log has no addresses and no times, and the order of its lines depends on the concurrent compilation.
 # The listings are for ARM64: the tool counts 4 bytes for an instruction.
-# The files are made in build/v8 and copied to results/extra/ only when all of them are made.
+# The files are made in build/v8 and moved to results/extra/ only when all of them are made.
 node-asm: ## Компилятор, Node: машинный код циклов V8 и журнал оптимизаций в results/extra/
 	@test "$$(node -p process.arch)" = arm64 || \
 		{ echo "Листинги записаны для ARM64, Node здесь $$(node -p process.arch)" >&2; exit 1; }
@@ -430,12 +430,12 @@ node-asm: ## Компилятор, Node: машинный код циклов V8
 	MASK=0 node --trace-opt --trace-deopt node/constant.js \
 		| grep -E 'literalZero|emptyLoop|fromParam' | sed -E 's/0x[0-9a-f]+/ADDR/g; s/ - took [^]]*//' \
 		> build/v8/trace-opt.txt; \
-	cp build/v8/asm-v8-literal-zero.s build/v8/asm-v8-empty-loop.s build/v8/asm-v8-from-param.s results/extra/; \
-	cp build/v8/trace-opt.txt results/extra/v8-trace-opt.txt; \
-	cp build/v8/version.txt results/extra/v8-node-version.txt
+	mv build/v8/asm-v8-literal-zero.s build/v8/asm-v8-empty-loop.s build/v8/asm-v8-from-param.s results/extra/; \
+	mv build/v8/trace-opt.txt results/extra/v8-trace-opt.txt; \
+	mv build/v8/version.txt results/extra/v8-node-version.txt
 
 # The listings, the log of the optimizations and the times come from one version of Node, and the log names it.
-# Every order of the data runs in its own process, as node/branch.js does without an argument.
+# For the log the recipe runs node/branch.js once for every order of the data, so every order gets its own process.
 node-branch-asm: ## Процессор, Node: машинный код циклов с if и с маской, журнал V8 и время прохода в results/extra/
 	@test "$$(node -p process.arch)" = arm64 || \
 		{ echo "Листинги записаны для ARM64, Node здесь $$(node -p process.arch)" >&2; exit 1; }
@@ -452,8 +452,8 @@ node-branch-asm: ## Процессор, Node: машинный код цикло
 			| grep -E 'withBranch|withoutBranch| мс$$' | sed -E 's/0x[0-9a-f]+/ADDR/g; s/ - took [^]]*//' \
 			>> build/v8/branch-log.txt; \
 	done; \
-	cp build/v8/asm-v8-with-branch.s build/v8/asm-v8-without-branch.s results/extra/; \
-	cp build/v8/branch-log.txt results/extra/v8-branch-log.txt
+	mv build/v8/asm-v8-with-branch.s build/v8/asm-v8-without-branch.s results/extra/; \
+	mv build/v8/branch-log.txt results/extra/v8-branch-log.txt
 
 node-shapes: ## Компилятор, Node: чем больше форм объектов, тем медленнее обход с чтением поля
 	node node/shapes.js

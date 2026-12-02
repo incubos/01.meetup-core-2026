@@ -64,7 +64,7 @@ const fasterSorted = text => {
   return JSON.stringify(rows, null, 4);
 };
 
-// The record where the score of one row is the given number of times as long
+// The record where the time of one row is multiplied by the factor, and its error keeps the same share of the time
 const longer = (benchmark, params, factor) => text => {
   const rows = JSON.parse(text);
   const { primaryMetric } = rows.find(row => row.benchmark.endsWith(`.${benchmark}`)
@@ -182,7 +182,7 @@ const cases = [
     expected: 'состояния места чтения записаны той же версией Node.js', args: ['19'] },
   { file: 'results/jmh/LocalityBench.json',
     changes: [longer('sumIfLargeBranchy', { order: 'SORTED_THEN_YOUNG_GC', size: '10000000' }, 5)],
-    expected: 'непредсказуемый if больше чем втрое дольше', args: ['11'] },
+    expected: 'в порядке добавления обход больше чем втрое дольше', args: ['11'] },
   { file: 'results/jmh/StrideBench.json', changes: [longer('stride4', { size: '67108864' }, 1.1)],
     expected: 'на 512 МБ времена шагов 4 и 8 различаются меньше чем на 5 %' },
   // A listing of a slide, the shift of compressed references, the version of V8 and a chart that is missing

@@ -13,7 +13,8 @@
 - Новая команда `make probe-branches` считает ошибки предсказателя переходов
 - Новая команда `make node-branch-asm` снимает машинный код циклов `node/branch.js`, журнал их оптимизаций и время
   одного прохода каждого цикла
-- `make howto` записывает в `results/extra/howto-node-ic.txt` состояния места чтения `arr[i].x` при 4 и 8 формах
+- `make howto` записывает в `results/extra/howto-node-ic.txt`, как меняется состояние кэша V8 у чтения `arr[i].x` при
+  4 и 8 формах
 - `make asm` снимает и листинг `TrustBench.staticFinalDouble` в `results/extra/asm-trust-double.s`
 - `make gc-default` явно выбирает G1 и показывает обход в порядке добавления, после сортировки и после молодой сборки
 - Новая команда `make test` проверяет генератор графиков, скрипты и пробы счётчиков

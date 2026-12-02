@@ -536,7 +536,7 @@ const charts = {};
 charts['01-three-floors'] = () => {
   const floors = [
     ['Компилятор', 'JIT или AOT: что останется от кода?', 'акт 3', C.blueBg, C.blue],
-    ['Процессор', 'какой путь выберет if?', 'акт 2', '#fdeec4', '#c78a00'],
+    ['Процессор', 'какой переход он предскажет?', 'акт 2', '#fdeec4', '#c78a00'],
     ['Память', 'сколько ждать, пока придут данные?', 'акт 1', C.greenBg, C.green],
   ].map(([title, question, part, fill, accent]) => ({ title, question, part, fill, accent }));
   const floorTop = index => 250 + index * 160;
@@ -1311,7 +1311,7 @@ charts['11-predictor-vs-memory'] = () => {
   const together = ms('sumIfLargeBranchy', 'SORTED_THEN_YOUNG_GC');
   const slower = 'с запретом cmov проход после сортировки дольше, чем в порядке добавления';
   expect('11', sorted > inOrder, slower, sorted, inOrder);
-  const apart = 'непредсказуемый if больше чем втрое дольше, чем память подряд и предсказуемый if';
+  const apart = 'в порядке добавления обход больше чем втрое дольше, чем после сортировки и молодой сборки';
   expect('11', inOrder > together * 3, apart, inOrder, together);
   return frame(
     `Список на 10 млн, условие v >= порог, ConditionalMoveLimit=0, мс. JMH, ${jdk('LocalityBench')}, ${machine()}`,
@@ -1927,7 +1927,7 @@ function voteAnswers() {
     [`## Один цикл, два ответа: в Java не быстрее, в Node.js ${times(nodeBranch[1] / nodeBranch[0])} быстрее`,
       `${sortedIf('Java', branchBench('sumIfLarge', true) / branchBench('sumIfLarge', false))},`
         + ` ${sortedIf('Node.js', nodeBranch[0] / nodeBranch[1])}`],
-    // The options: the list before the sort is slower, the list after the sort is slower, or neither
+    // The options: the list before the sort is slower, the list after the sort is slower or neither
     ['## Сортировка списка замедлила и цикл с if', change(
       '## Такой же список, теперь с if. Когда обход медленнее?',
       list('sumIfLargeBranchy', 'SORTED') / list('sumIfLargeBranchy', 'ALLOCATION'), 1.25,
@@ -2066,14 +2066,14 @@ function slideLines() {
       + ` зашит при сборке — ${ru(baked.big.staticFinal, 1)} нс.`,
     `Похожий цикл: в Java ${ru(javaZero, 1)} нс, в Node.js ${ru(nodeZero, 2)} мс.`
       + ' Почему V8 оставил работу, не установили.',
-    `Здравый смысл трижды ошибся: сортировка замедлила обход **${times(q3)}**, в 8 раз меньше чтений дали`
-      + ` ускорение лишь **${q6}**, а целый цикл **исчез**.`,
+    `Здравый смысл трижды ошибся: сортировка замедлила обход **${times(q3)}**, в 8 раз меньше чтений на 512 МБ`
+      + ` дали ускорение лишь **${q6}**, а целый цикл **исчез**.`,
     `Список на 10 тыс. объектов занимает около ${listBytes / 1000} КБ и умещается в кэш L2, на 10 млн — около`
       + ` ${listBytes / 1000} МБ. На каком объёме вы проверите свой цикл?`,
     `## Обход отсортированного списка стал ${times(q3)} медленнее`,
     `В Node.js похоже: обход 5 млн объектов после сортировки — ${nodeLocality[1]} мс вместо ${nodeLocality[0]}.`,
-    `Объекты переехали, код не менялся. С G1 по умолчанию: ${g.allocation} мс до сортировки, ${g.sorted} после,`
-      + ` ${g.afterGc} после сборки.`,
+    `Объекты переехали, код не менялся. С G1 и молодым поколением по умолчанию: ${g.allocation} мс до сортировки,`
+      + ` ${g.sorted} после, ${g.afterGc} после сборки.`,
     `**Совет.** Число \`long\` в массиве занимает 8 байт, а объект \`Long\` здесь ${longBytes}, и на него нужна ещё`
       + ' ссылка. Проверяйте свои объекты через JOL.',
     `- **Сортировка переставила только ссылки,** и обход списка стал ${times(q3)} медленнее`,
@@ -2532,10 +2532,11 @@ function branchSlideLines() {
   // So many sorted elements take as many cycles as one misprediction
   const perElement = Math.round(exactPerMiss / sorted.cycles);
   return [
-    `**Вывод.** В Java одна лишняя ошибка — около ${perMiss} ${plural(perMiss, 'такта', 'тактов', 'тактов')}, как`
-      + ` ${perElement} ${plural(perElement, 'элемент', 'элемента', 'элементов')} без ошибок.`,
-    `- **Процессор угадывает переход:** одна лишняя ошибка стоила около ${perMiss}`
-      + ` ${plural(perMiss, 'такта', 'тактов', 'тактов')}`,
+    `**Вывод.** В опыте на Java на каждую дополнительную ошибку пришлось около ${perMiss} лишних`
+      + ` ${plural(perMiss, 'такта', 'тактов', 'тактов')}: столько занимают ${perElement}`
+      + ` ${plural(perElement, 'элемент', 'элемента', 'элементов')} отсортированных данных.`,
+    `- **Процессор угадывает переход:** в опыте на Java на дополнительную ошибку пришлось около ${perMiss}`
+      + ` лишних ${plural(perMiss, 'такта', 'тактов', 'тактов')}`,
     '## Без cmov на случайных данных: около одной ошибки предсказания на два элемента',
     [
       '| Настройка C2 | Данные | Ошибок на элемент | Тактов на элемент |',
@@ -2925,7 +2926,7 @@ function misses(rows, to, miss) {
 }
 
 // Claims of the slides about the machine code that TurboFan made of the loops of node/branch.js and about their times.
-// make node-branch-asm makes them on one version of Node, which may differ from the version of the other records.
+// The listings and the log come from make node-branch-asm, and the log names the version of Node that made them.
 function v8BranchClaims() {
   // The main loop is the code from the target of the first conditional jump back to that jump
   const loop = name => {
