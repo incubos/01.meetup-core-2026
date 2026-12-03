@@ -199,6 +199,8 @@ const cases = [
     expected: 'в цикле Node.js с маской за сравнением элемента стоит cset вместо перехода' },
   { file: 'results/extra/v8-branch-log.txt', changes: [after(/(отсортированный, с if +)[\d.]+/, '2.90')],
     expected: 'сортировка ускорила больше чем вдвое только цикл с переходом' },
+  { file: 'results/extra/v8-branch-log.txt', changes: [[/^Node v[\d.]+$/m, 'Node v0.0.1']],
+    expected: 'журнал циклов с if и с маской снят той же версией Node' },
   { file: 'results/extra/gc-layout.txt', changes: [['3-bit shift', '4-bit shift']],
     expected: 'сдвиг сжатых ссылок' },
   { file: 'results/extra/v8-node-version.txt', changes: [[/^v[\d.]+$/m, 'v0.0.1']],

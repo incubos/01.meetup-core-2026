@@ -373,13 +373,12 @@ howto: $(JAR) ## Память и компилятор: примеры вывод
 	node --trace-opt --trace-deopt node/shapes.js 4 > build/howto/node-trace-opt.txt; \
 	node --allow-natives-syntax node/howto-same-map.js > build/howto/howto-node-same-map.txt; \
 	node --allow-natives-syntax node/howto-dictionary.js > build/howto/howto-node-dictionary.txt; \
-	line=$$(grep -n 'function sumX' node/shapes.js | cut -d: -f1); \
 	node --version | sed 's/^/Node /' > build/howto/howto-node-ic.txt; \
 	for kinds in 4 8; do \
 		node --log-ic --no-logfile-per-isolate --logfile=build/howto/ic-$$kinds.log node/shapes.js $$kinds > /dev/null; \
 		echo "форм объектов: $$kinds" >> build/howto/howto-node-ic.txt; \
-		awk -F, -v line="$$line" '$$1 == "LoadIC" && $$4 == line && $$9 == "x" \
-			{ print "  arr[i].x: " $$6 " -> " $$7 }' build/howto/ic-$$kinds.log >> build/howto/howto-node-ic.txt; \
+		awk -v script="$$(pwd -P)/node/shapes.js" -f tools/v8-load-ic.awk build/howto/ic-$$kinds.log \
+			>> build/howto/howto-node-ic.txt; \
 	done; \
 	test "$$(grep -c '^  arr\[i\]\.x: ' build/howto/howto-node-ic.txt)" -eq 12; \
 	grep '^\[.*\]\[info\]\[gc\]' build/howto/java-gc.txt | sed -n 1,8p > build/howto/howto-java-gc.txt; \
@@ -388,7 +387,7 @@ howto: $(JAR) ## Память и компилятор: примеры вывод
 	grep sumX build/howto/node-trace-opt.txt | sed -n 1,3p \
 		| sed -E 's/ \(sfi = 0x[0-9a-f]+\)//; s/ 0x[0-9a-f]+//g' > build/howto/howto-node-trace-opt.txt; \
 	for file in $(HOWTO_RECORDS); do test -s build/howto/howto-$$file.txt; done; \
-	for file in $(HOWTO_RECORDS); do mv build/howto/howto-$$file.txt results/extra/; done
+	mv $(HOWTO_RECORDS:%=build/howto/howto-%.txt) results/extra/
 
 steady: $(JAR) ## Компилятор: замер на HotSpot без JMH, вес в static final и в параметре
 	"$(JAVA)" -Dfeature.weight=0 -cp $(JAR) meetup.jit.ToggleSteadyMain
@@ -415,13 +414,13 @@ node-constant: ## Компилятор, Node: цикл остаётся даже
 # The log of the optimizations is made by a separate run with OSR.
 # The log has no addresses and no times, and the order of its lines depends on the concurrent compilation.
 # The listings are for ARM64: the tool counts 4 bytes for an instruction.
-# The files are made in build/v8 and moved to results/extra/ only when all of them are made.
+# The recipe moves the files from build/v8 to results/extra/ at its end, so a failed step keeps the earlier records.
 node-asm: ## Компилятор, Node: машинный код циклов V8 и журнал оптимизаций в results/extra/
 	@test "$$(node -p process.arch)" = arm64 || \
 		{ echo "Листинги записаны для ARM64, Node здесь $$(node -p process.arch)" >&2; exit 1; }
 	@mkdir -p build/v8 results/extra
 	@set -e -o pipefail; \
-	node --version > build/v8/version.txt; \
+	node --version > build/v8/v8-node-version.txt; \
 	for loop in literalZero:literal-zero emptyLoop:empty-loop fromParam:from-param; do \
 		MASK=0 node --no-use-osr --print-opt-code --print-opt-code-filter=$${loop%%:*} node/constant.js \
 			> build/v8/$${loop#*:}.txt; \
@@ -429,10 +428,9 @@ node-asm: ## Компилятор, Node: машинный код циклов V8
 	done; \
 	MASK=0 node --trace-opt --trace-deopt node/constant.js \
 		| grep -E 'literalZero|emptyLoop|fromParam' | sed -E 's/0x[0-9a-f]+/ADDR/g; s/ - took [^]]*//' \
-		> build/v8/trace-opt.txt; \
-	mv build/v8/asm-v8-literal-zero.s build/v8/asm-v8-empty-loop.s build/v8/asm-v8-from-param.s results/extra/; \
-	mv build/v8/trace-opt.txt results/extra/v8-trace-opt.txt; \
-	mv build/v8/version.txt results/extra/v8-node-version.txt
+		> build/v8/v8-trace-opt.txt; \
+	mv build/v8/asm-v8-literal-zero.s build/v8/asm-v8-empty-loop.s build/v8/asm-v8-from-param.s \
+		build/v8/v8-trace-opt.txt build/v8/v8-node-version.txt results/extra/
 
 # The listings, the log of the optimizations and the times come from one version of Node, and the log names it.
 # For the log the recipe runs node/branch.js once for every order of the data, so every order gets its own process.
@@ -446,14 +444,13 @@ node-branch-asm: ## Процессор, Node: машинный код цикло
 			> build/v8/$${loop#*:}.txt; \
 		tools/v8-listing.sh $${loop%%:*} < build/v8/$${loop#*:}.txt > build/v8/asm-v8-$${loop#*:}.s; \
 	done; \
-	node --version | sed 's/^/Node /' > build/v8/branch-log.txt; \
+	node --version | sed 's/^/Node /' > build/v8/v8-branch-log.txt; \
 	for order in случайный отсортированный; do \
 		node --trace-opt --trace-deopt node/branch.js $$order \
 			| grep -E 'withBranch|withoutBranch| мс$$' | sed -E 's/0x[0-9a-f]+/ADDR/g; s/ - took [^]]*//' \
-			>> build/v8/branch-log.txt; \
+			>> build/v8/v8-branch-log.txt; \
 	done; \
-	mv build/v8/asm-v8-with-branch.s build/v8/asm-v8-without-branch.s results/extra/; \
-	mv build/v8/branch-log.txt results/extra/v8-branch-log.txt
+	mv build/v8/asm-v8-with-branch.s build/v8/asm-v8-without-branch.s build/v8/v8-branch-log.txt results/extra/
 
 node-shapes: ## Компилятор, Node: чем больше форм объектов, тем медленнее обход с чтением поля
 	node node/shapes.js
