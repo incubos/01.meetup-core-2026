@@ -544,7 +544,7 @@ for (int i = 0; i < a.length; i += 4) {                         // четыре 
 
 ## Четыре суммы в машинном коде
 
-После `;` — то же на Java. `x0`, `x16`… — регистры процессора.
+После `;` — то же на Java: `s` — сумма, `t` — промежуточный результат.
 
 <style scoped>
 section { font-size: 25px; }
@@ -559,14 +559,14 @@ pre { font-size: 15px; }
 
 <!-- listing: results/extra/asm-sum-one.s -->
 ```armasm
-ldp   x16, x17, [x2, #0x10]    ; x16 = a[i]; x17 = a[i+1];
-add   x16, x0, x16             ; x16 = x0 + x16;  // s + a[i]
-ldr   x0, [x2, #0x20]          ; x0 = a[i+2];
-add   x16, x16, x17            ; x16 += x17;  // ждёт строку выше
-ldr   x17, [x2, #0x28]         ; x17 = a[i+3];
-add   x16, x16, x0             ; x16 += x0;  // снова ждёт
+ldp   x16, x17, [x2, #0x10]    ; читает a[i] и a[i+1]
+add   x16, x0, x16             ; t = s + a[i];
+ldr   x0, [x2, #0x20]          ; читает a[i+2]
+add   x16, x16, x17            ; t += a[i+1];  // ждёт строку выше
+ldr   x17, [x2, #0x28]         ; читает a[i+3]
+add   x16, x16, x0             ; t += a[i+2];  // снова ждёт
 …                              ; … и так 16 раз
-add   x0, x16, x1              ; x0 = x16 + x1;  // новая s
+add   x0, x16, x1              ; s = t + …;  // новая s
 ```
 
 </div>
@@ -577,16 +577,16 @@ add   x0, x16, x1              ; x0 = x16 + x1;  // новая s
 
 <!-- listing: results/extra/asm-sum-four.s -->
 ```armasm
-add   x15, x20, x15      ; x15 = x20 + x15;  // s3 + a[i+3]
-add   x12, x5, x12       ; x12 = x5 + x12;  // s0 + a[i]
-ldr   x11, [x11, #0x40]  ; x11 = a[i+6];
-add   x14, x19, x14      ; x14 = x19 + x14;  // s2 + a[i+2]
-add   x13, x7, x13       ; x13 = x7 + x13;  // s1 + a[i+1]
-add   w2, w2, #8         ; w2 += 8;  // i += 8
-add   x20, x15, x16      ; x20 = x15 + x16;  // s3 + a[i+7]
-add   x5, x12, x3        ; x5 = x12 + x3;  // s0 + a[i+4]
-add   x19, x14, x11      ; x19 = x14 + x11;  // s2 + a[i+6]
-add   x7, x13, x4        ; x7 = x13 + x4;  // s1 + a[i+5]
+add   x15, x20, x15      ; s3 += a[i+3];
+add   x12, x5, x12       ; s0 += a[i];
+ldr   x11, [x11, #0x40]  ; читает a[i+6]
+add   x14, x19, x14      ; s2 += a[i+2];
+add   x13, x7, x13       ; s1 += a[i+1];
+add   w2, w2, #8         ; i += 8;
+add   x20, x15, x16      ; s3 += a[i+7];
+add   x5, x12, x3        ; s0 += a[i+4];
+add   x19, x14, x11      ; s2 += a[i+6];
+add   x7, x13, x4        ; s1 += a[i+5];
 ```
 
 </div>
@@ -787,11 +787,11 @@ if (v >= THRESHOLD) s += v;
 
 <!-- listing: results/extra/asm-sum-if.s -->
 ```armasm
-ldr   x11, [x11, #0x10]   ; x11 = data[i];  // v
-…                         ; x8 = порог
-cmp   x11, x8             ; сравнить x11 и x8
-b.lt  дальше              ; if (x11 < x8) goto дальше;
-add   x0, x0, x11         ; x0 += x11;  // s += v
+ldr   x11, [x11, #0x10]   ; v = data[i];
+…                         ; загрузка THRESHOLD
+cmp   x11, x8             ; ┐ if (v < THRESHOLD)
+b.lt  дальше              ; ┘     goto дальше;
+add   x0, x0, x11         ; s += v;
 дальше:
 ```
 
@@ -807,12 +807,12 @@ long t = s + v;  s = v >= THRESHOLD ? t : s;
 
 <!-- listing: results/extra/asm-sum-cmov.s -->
 ```armasm
-ldr   x12, [x12, #0x10]   ; x12 = data[i];  // v
-add   x13, x0, x12        ; x13 = x0 + x12;  // s + v, всегда
-…                         ; x8 = порог
-cmp   x12, x8             ; сравнить x12 и x8
+ldr   x12, [x12, #0x10]   ; v = data[i];
+add   x13, x0, x12        ; t = s + v;  // всегда
+…                         ; загрузка THRESHOLD
+cmp   x12, x8             ; сравнить v и THRESHOLD
 …
-csel  x0, x0, x13, lt     ; x0 = x12 < x8 ? x0 : x13;
+csel  x0, x0, x13, lt     ; s = v < THRESHOLD ? s : t;
 ```
 
 </div>
@@ -1076,11 +1076,11 @@ for (long v : data) s += mix(v) * WEIGHT;
 
 <!-- listing: results/extra/asm-score-static.s -->
 ```armasm
-ldr   w10, [x1, #0xc]          ; читает data.length: проверка data на null
+ldr   w10, [x1, #0xc]          ; len = data.length;
 …
-mov   x0, xzr                  ; x0 = 0;  // результат
+mov   x0, xzr                  ; s = 0;
 …
-ret                            ; return x0;
+ret                            ; return s;
 ```
 
 <div data-marpit-fragment>
@@ -1356,12 +1356,12 @@ static int score(int x) {
 
 <!-- listing: results/extra/asm-guard.s -->
 ```armasm
-cmp   w1, #0x2a            ; сравнить w1 и 42
-b.eq  ловушка              ; if (w1 == 42) goto ловушка;
-add   w10, w1, w1, lsl #1  ; w10 = w1 + (w1 << 1);  // x * 3
-add   w0, w10, #1          ; w0 = w10 + 1;
+cmp   w1, #0x2a            ; ┐ if (x == 42)
+b.eq  ловушка              ; ┘     goto ловушка;
+add   w10, w1, w1, lsl #1  ; t = x * 3;  // x + (x << 1)
+add   w0, w10, #1          ; t = t + 1;
 …
-ret                        ; return w0;
+ret                        ; return t;
 ```
 
 </div>
@@ -1463,12 +1463,12 @@ TurboFan, старший оптимизирующий компилятор V8, �
 
 <!-- listing: results/extra/asm-v8-literal-zero.s -->
 ```armasm
-ldr   w9, [x10, x9, lsl #2]    ; w9 = data[i];
-eor   w9, w9, w9, lsr #16      ; w9 ^= w9 >>> 16;     // начало mix
-mul   w9, w9, w7               ; w9 *= 0x85ebca6b;
-eor   w9, w9, w9, lsr #13      ; w9 ^= w9 >>> 13;
-mul   w9, w9, w8               ; w9 *= 0xc2b2ae35;
-eor   w9, w9, w9, lsr #16      ; w9 ^= w9 >>> 16;     // конец mix
+ldr   w9, [x10, x9, lsl #2]    ; v = data[i];
+eor   w9, w9, w9, lsr #16      ; mix: v ^= v >>> 16;
+mul   w9, w9, w7               ; mix: v *= 0x85ebca6b;
+eor   w9, w9, w9, lsr #13      ; mix: v ^= v >>> 13;
+mul   w9, w9, w8               ; mix: v *= 0xc2b2ae35;
+eor   w9, w9, w9, lsr #16      ; mix: v ^= v >>> 16;
 ```
 
 <div data-marpit-fragment>
@@ -1953,7 +1953,7 @@ b.lt  начало_цикла             ; да: следующая итера�
 
 ## Вес 0 в static final: цикла в машинном коде нет
 
-Основной путь `scoreStatic` после C2: от загрузки длины массива до возврата. Листинг сделан `hsdis`.
+- Метод `scoreStatic` после C2, вес 0: весь путь до `ret`. Справа то же на Java
 
 <style scoped>
 pre { font-size: 16px; }
@@ -1962,22 +1962,19 @@ section { font-size: 24px; }
 
 <!-- listing: results/extra/asm-score-static.s -->
 ```armasm
-ldr   w10, [x1, #0xc]          ; читает data.length: проверка data на null
-cbz   w10, …                   ; if (w10 == 0) goto результат;
-cbz   w10, …                   ; if (w10 == 0) goto ловушка;  // сюда не доходит
-sub   w12, w10, #1             ; w12 = w10 - 1;
-cmp   w12, w10                 ; сравнить w12 и w10 без знака
-b.hs  …                        ; if (w12 >= w10) goto ловушка;  // не бывает
-mov   x0, xzr                  ; x0 = 0;  // результат
-ldp   x29, x30, [sp, #0x20]    ; восстановить регистры из кадра
-add   sp, sp, #0x30
-ldr   x8, [x28, #0x28]
-cmp   sp, x8
-b.hi  …
-ret                            ; return x0;
+ldr   w10, [x1, #0xc]          ; len = data.length;
+cbz   w10, …                   ; if (len == 0) return 0;      // cbz: переход, если регистр равен 0
+cbz   w10, …                   ; if (len == 0) goto ловушка;  // len здесь уже не 0: не срабатывает
+sub   w12, w10, #1             ; last = len - 1;              // индекс последнего элемента
+cmp   w12, w10                 ; ┐ if (last >= len) goto ловушка;
+b.hs  …                        ; ┘ b.hs: переход, если больше или равно (без знака)
+mov   x0, xzr                  ; s = 0;
+…                              ; выход из метода: снять кадр стека, проверить safepoint
+ret                            ; return s;
 ```
 
-До `ret` нет умножений и переходов назад: цикла не осталось. `cmp` и `b.hs` проверяют, что последний индекс меньше длины: проверка границ массива осталась без самого цикла.
+- Нет умножений и переходов назад: цикла нет
+- От цикла остались проверки: длина массива и выход последнего индекса за границы
 
 <div class="run">make asm → results/extra/asm-score-static.s (macOS ARM64, нужна hsdis)</div>
 

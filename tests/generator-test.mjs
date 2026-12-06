@@ -192,8 +192,8 @@ const cases = [
     expected: 'на 512 МБ времена шагов 4 и 8 различаются меньше чем на 5 %' },
   // A listing of a slide, the shift of compressed references, the version of V8 and a chart that is missing
   { file: slides,
-    changes: [['mov   x0, xzr                  ; x0 = 0;  // результат',
-      'mov   x0, x1                   ; x0 = 0;  // результат']],
+    changes: [['mov   x0, xzr                  ; s = 0;',
+      'mov   x0, x1                   ; s = 0;']],
     expected: 'не повторяет results/extra/asm-score-static.s' },
   { file: 'results/extra/asm-trust-double.s', changes: [[/(fmul\s+d\d+, d\d+, )d\d+/g, '$1d31']],
     expected: 'в staticFinalDouble умножение на константу 0.0 осталось в цикле' },
