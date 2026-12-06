@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="736" viewBox="0 116 1600 736" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="116" width="1600" height="736" fill="#fff"/>
+<text x="60" y="170" font-size="38" font-weight="700" fill="#1f2933" text-anchor="start">1 цепочка: следующее чтение ждёт предыдущего</text>
+<rect x="60" y="200" width="280" height="70" rx="10" fill="#64707d"/>
+<text x="200" y="247" font-size="32" font-weight="700" fill="#fff" text-anchor="middle">чтение</text>
+<line x1="342" y1="235" x2="365.4" y2="235" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+<path d="M378 235 L361.4 228.0 L361.4 242.0 z" fill="#1f2933"/>
+<rect x="380" y="200" width="280" height="70" rx="10" fill="#64707d"/>
+<text x="520" y="247" font-size="32" font-weight="700" fill="#fff" text-anchor="middle">чтение</text>
+<line x1="662" y1="235" x2="685.4" y2="235" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+<path d="M698 235 L681.4 228.0 L681.4 242.0 z" fill="#1f2933"/>
+<rect x="700" y="200" width="280" height="70" rx="10" fill="#64707d"/>
+<text x="840" y="247" font-size="32" font-weight="700" fill="#fff" text-anchor="middle">чтение</text>
+<line x1="982" y1="235" x2="1005.4" y2="235" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+<path d="M1018 235 L1001.4 228.0 L1001.4 242.0 z" fill="#1f2933"/>
+<rect x="1020" y="200" width="280" height="70" rx="10" fill="#64707d"/>
+<text x="1160" y="247" font-size="32" font-weight="700" fill="#fff" text-anchor="middle">чтение</text>
+<text x="1380" y="248" font-size="40" font-weight="700" fill="#1f2933" text-anchor="start">4 чтения</text>
+<text x="60" y="360" font-size="38" font-weight="700" fill="#1f2933" text-anchor="start">4 цепочки: чтения идут одновременно</text>
+<rect x="60" y="390" width="280" height="62" rx="10" fill="#2563d9"/>
+<text x="200" y="433" font-size="32" font-weight="700" fill="#fff" text-anchor="middle">чтение</text>
+<line x1="342" y1="421" x2="365.4" y2="421" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+<path d="M378 421 L361.4 414.0 L361.4 428.0 z" fill="#1f2933"/>
+<rect x="380" y="390" width="280" height="62" rx="10" fill="#2563d9"/>
+<text x="520" y="433" font-size="32" font-weight="700" fill="#fff" text-anchor="middle">чтение</text>
+<line x1="662" y1="421" x2="685.4" y2="421" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+<path d="M698 421 L681.4 414.0 L681.4 428.0 z" fill="#1f2933"/>
+<rect x="700" y="390" width="280" height="62" rx="10" fill="#2563d9"/>
+<text x="840" y="433" font-size="32" font-weight="700" fill="#fff" text-anchor="middle">чтение</text>
+<line x1="982" y1="421" x2="1005.4" y2="421" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+<path d="M1018 421 L1001.4 414.0 L1001.4 428.0 z" fill="#1f2933"/>
+<rect x="1020" y="390" width="280" height="62" rx="10" fill="#2563d9"/>
+<text x="1160" y="433" font-size="32" font-weight="700" fill="#fff" text-anchor="middle">чтение</text>
+<rect x="60" y="466" width="280" height="62" rx="10" fill="#2563d9"/>
+<text x="200" y="509" font-size="32" font-weight="700" fill="#fff" text-anchor="middle">чтение</text>
+<line x1="342" y1="497" x2="365.4" y2="497" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+<path d="M378 497 L361.4 490.0 L361.4 504.0 z" fill="#1f2933"/>
+<rect x="380" y="466" width="280" height="62" rx="10" fill="#2563d9"/>
+<text x="520" y="509" font-size="32" font-weight="700" fill="#fff" text-anchor="middle">чтение</text>
+<line x1="662" y1="497" x2="685.4" y2="497" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+<path d="M698 497 L681.4 490.0 L681.4 504.0 z" fill="#1f2933"/>
+<rect x="700" y="466" width="280" height="62" rx="10" fill="#2563d9"/>
+<text x="840" y="509" font-size="32" font-weight="700" fill="#fff" text-anchor="middle">чтение</text>
+<line x1="982" y1="497" x2="1005.4" y2="497" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+<path d="M1018 497 L1001.4 490.0 L1001.4 504.0 z" fill="#1f2933"/>
+<rect x="1020" y="466" width="280" height="62" rx="10" fill="#2563d9"/>
+<text x="1160" y="509" font-size="32" font-weight="700" fill="#fff" text-anchor="middle">чтение</text>
+<rect x="60" y="542" width="280" height="62" rx="10" fill="#2563d9"/>
+<text x="200" y="585" font-size="32" font-weight="700" fill="#fff" text-anchor="middle">чтение</text>
+<line x1="342" y1="573" x2="365.4" y2="573" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+<path d="M378 573 L361.4 566.0 L361.4 580.0 z" fill="#1f2933"/>
+<rect x="380" y="542" width="280" height="62" rx="10" fill="#2563d9"/>
+<text x="520" y="585" font-size="32" font-weight="700" fill="#fff" text-anchor="middle">чтение</text>
+<line x1="662" y1="573" x2="685.4" y2="573" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+<path d="M698 573 L681.4 566.0 L681.4 580.0 z" fill="#1f2933"/>
+<rect x="700" y="542" width="280" height="62" rx="10" fill="#2563d9"/>
+<text x="840" y="585" font-size="32" font-weight="700" fill="#fff" text-anchor="middle">чтение</text>
+<line x1="982" y1="573" x2="1005.4" y2="573" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+<path d="M1018 573 L1001.4 566.0 L1001.4 580.0 z" fill="#1f2933"/>
+<rect x="1020" y="542" width="280" height="62" rx="10" fill="#2563d9"/>
+<text x="1160" y="585" font-size="32" font-weight="700" fill="#fff" text-anchor="middle">чтение</text>
+<rect x="60" y="618" width="280" height="62" rx="10" fill="#2563d9"/>
+<text x="200" y="661" font-size="32" font-weight="700" fill="#fff" text-anchor="middle">чтение</text>
+<line x1="342" y1="649" x2="365.4" y2="649" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+<path d="M378 649 L361.4 642.0 L361.4 656.0 z" fill="#1f2933"/>
+<rect x="380" y="618" width="280" height="62" rx="10" fill="#2563d9"/>
+<text x="520" y="661" font-size="32" font-weight="700" fill="#fff" text-anchor="middle">чтение</text>
+<line x1="662" y1="649" x2="685.4" y2="649" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+<path d="M698 649 L681.4 642.0 L681.4 656.0 z" fill="#1f2933"/>
+<rect x="700" y="618" width="280" height="62" rx="10" fill="#2563d9"/>
+<text x="840" y="661" font-size="32" font-weight="700" fill="#fff" text-anchor="middle">чтение</text>
+<line x1="982" y1="649" x2="1005.4" y2="649" stroke="#1f2933" stroke-width="4" stroke-linecap="round"/>
+<path d="M1018 649 L1001.4 642.0 L1001.4 656.0 z" fill="#1f2933"/>
+<rect x="1020" y="618" width="280" height="62" rx="10" fill="#2563d9"/>
+<text x="1160" y="661" font-size="32" font-weight="700" fill="#fff" text-anchor="middle">чтение</text>
+<text x="1380" y="540" font-size="40" font-weight="700" fill="#2563d9" text-anchor="start">16 чтений</text>
+<line x1="60" y1="730" x2="1327.4" y2="730" stroke="#b8c2cc" stroke-width="4" stroke-linecap="round"/>
+<path d="M1340 730 L1323.4 723.0 L1323.4 737.0 z" fill="#b8c2cc"/>
+<text x="700" y="772" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">время</text>
+<text x="50" y="836" font-size="32" fill="#64748b">Схема. Замер: 4 цепочки читают вчетверо быстрее одной</text>
+</svg>

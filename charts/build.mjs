@@ -1712,6 +1712,32 @@ function parallelChains() {
   });
 }
 
+// What a chain of dependent reads is: one chain waits for every read, four chains read at the same time
+charts['28-chains-idea'] = () => {
+  const ns = parallelChains();
+  expect('28', Math.abs(ns[1] * 4 / ns[0] - 1) < 0.05, 'четыре цепочки читают вчетверо быстрее одной, в пределах 5 %',
+    ns[0], ns[1]);
+  const row = (y, color, height) => [0, 1, 2, 3].map(k => [
+    rect(60 + k * 320, y, 280, height, color, { radius: 10 }),
+    text(200 + k * 320, y + height / 2 + 12, 'чтение', { size: 32, weight: 700, anchor: 'middle', fill: '#fff' }),
+    k < 3 ? arrow(342 + k * 320, y + height / 2, 378 + k * 320, y + height / 2, C.ink, 4) : [],
+  ]);
+  return frame(
+    'Схема. Замер: 4 цепочки читают вчетверо быстрее одной',
+    text(60, 170, '1 цепочка: следующее чтение ждёт предыдущего', { size: 38, weight: 700 }),
+    row(200, C.dark, 70),
+    text(1380, 248, '4 чтения', { size: 40, weight: 700 }),
+    step(
+      1,
+      text(60, 360, '4 цепочки: чтения идут одновременно', { size: 38, weight: 700 }),
+      [0, 1, 2, 3].map(chain => row(390 + chain * 76, C.blue, 62)),
+      text(1380, 540, '16 чтений', { size: 40, weight: 700, fill: C.blue }),
+    ),
+    arrow(60, 730, 1340, 730, C.bar, 4),
+    text(700, 772, 'время', { size: 30, fill: C.muted, anchor: 'middle' }),
+  );
+};
+
 charts['17-parallel-chains'] = () => {
   const ns = parallelChains();
   const [one, four, , sixteen, thirtyTwo, fortyEight] = ns;
@@ -1750,12 +1776,8 @@ charts['17-parallel-chains'] = () => {
     }),
     notes(
       810,
-      [`Одна цепочка: чтение за ${short(one)} нс. С 16 цепочками одно чтение завершается в среднем каждые`
-        + ` ${short(sixteen)} нс,`, { size: 30 }],
-      [short(thirtyTwo) === short(fortyEight)
-        ? `а с 32 и с 48 цепочками примерно каждые ${short(thirtyTwo)} нс.`
-        : `а с 32 и 48 цепочками каждые ${short(thirtyTwo)} и ${short(fortyEight)} нс.`, { size: 30 }],
-      [`Обход, где индекс блока берётся из таблицы: ${short(independent)} нс на блок.`, { size: 30 }],
+      [`1 цепочка: одно чтение за ${short(one)} нс`, { size: 34 }],
+      [`32 цепочки: одно чтение каждые ${short(thirtyTwo)} нс`, { size: 34 }],
     ),
   );
 };
@@ -2232,8 +2254,7 @@ function slideLines() {
     `- Вызов с нулём: Java ${ru(javaZero, 1)} нс, Node.js ${ru(nodeZero, 2)} мс`
       + '\n- V8 убрал `& 0`, но оставил чтения и умножения',
     `- Node.js, 5 млн объектов: после сортировки ${nodeLocality[1]} мс вместо ${nodeLocality[0]}`,
-    `**Совет.** Число \`long\` в массиве занимает 8 байт, а объект \`Long\` здесь ${longBytes}, и на него нужна ещё`
-      + ' ссылка. Проверяйте свои объекты через JOL.',
+    `**Итог.** \`long\` в массиве: 8 байт. Объект \`Long\`: ${longBytes} и ещё ссылка на него.`,
     `* **Сортировка переставила только ссылки,** и обход списка стал ${times(q3)} медленнее`,
     `* **Молодая сборка переложила объекты:** обход ${serialGc.join(' → ')} мс (Serial GC, молодое поколение 2 ГБ)`,
     '* **Данные идут в кэш целыми линиями:** шаг 8 читает в 8 раз меньше чисел, но те же линии',

@@ -128,7 +128,7 @@ const cases = [
   { file: 'results/extra/howto-node-dictionary.txt', changes: [[/(delete [^\n]*из них без y )500/, '$10']],
     expected: 'в режиме словаря только объекты после delete', args: ['24'] },
   { file: 'results/extra/howto-jol.txt', changes: [after(/(Instance size: )\d+/, '32')],
-    expected: 'объект `Long` здесь 32 байта' },
+    expected: 'Объект `Long`: 32 байта' },
   { file: 'results/extra/asm-stride1.s', fixture: 'tests/fixtures/asm-stride1.s',
     changes: [['ldr w29, [x1, #0x10]', 'ldr w29, [x2, #0x10]']],
     expected: 'в x1». Значения: x2#0x10' },

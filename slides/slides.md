@@ -446,7 +446,7 @@ for (int i = 0; i < a.length; i += 8) s += a[i];   // каждое восьмо�
 
 <div class="tip" data-marpit-fragment>
 
-**Совет.** Горячие числа держите подряд: `long[]` в Java, `Float64Array` в Node.js. Считайте кэш-линии, а не операции.
+**Совет.** Горячие числа держите подряд: `long[]` в Java, типизированные массивы в Node.js.
 
 </div>
 
@@ -1747,7 +1747,7 @@ Instance size: 24 bytes
 
 <div class="tip">
 
-**Совет.** Число `long` в массиве занимает 8 байт, а объект `Long` здесь 24 байта, и на него нужна ещё ссылка. Проверяйте свои объекты через JOL.
+**Итог.** `long` в массиве: 8 байт. Объект `Long`: 24 байта и ещё ссылка на него.
 
 </div>
 
@@ -1794,7 +1794,10 @@ pre { font-size: 16px; margin: 26px 0 6px; padding: 10px 16px; }
 
 <div class="tip">
 
-**Совет.** Если время на элемент растёт вместе с размером массива, проверьте счётчиками промахи цикла на элемент: по одной длительности прохода не видно, выросло ли их число.
+- **Когда нужно:** время на элемент растёт вместе с размером массива
+- **Что покажут счётчики:** выросло ли число промахов кэша на элемент
+- **Весь процесс:** `perf stat -e cache-misses,instructions -- <команда>`
+- **Только цикл:** два запуска с разным числом проходов, разность счётчиков делим на добавленные итерации
 
 </div>
 
@@ -1804,23 +1807,13 @@ pre { font-size: 16px; margin: 26px 0 6px; padding: 10px 16px; }
 
 ## Как увидеть: размер кэш-линии
 
-<style scoped>
-section { font-size: 25px; }
-</style>
+- **macOS:** `sysctl hw.cachelinesize`. На этом M3: 128 байт, это линия кэша L2
+- **Linux:** `cat /sys/devices/system/cpu/cpu0/cache/index*/coherency_line_size`
 
-На этом M3 `sysctl hw.cachelinesize` вернул 128 байт: в XNU это размер линии кэша L2, а размер линии L1D `sysctl` не показывает. Ниже процессор и размер линии L2, как их напечатала команда `sysctl -n machdep.cpu.brand_string hw.cachelinesize`:
-
-<!-- listing: results/machine.txt -->
-```text
-Apple M3
-128
-```
-
-<div class="tip">
-
-**Совет.** `perf stat -e cache-misses,instructions -- <команда>` считает весь процесс. Цикл можно оценить по двум запускам с разным числом проходов: разность счётчиков разделить на число дополнительных итераций. Различия запусков JVM в оценку тоже попадут. Размеры линий кэшей на Linux лежат в `/sys/devices/system/cpu/cpu0/cache/index*/coherency_line_size`.
-
-</div>
+<!--
+Сказать: в XNU hw.cachelinesize — размер линии кэша L2, размер линии L1D sysctl не показывает.
+Значение записано в results/machine.txt командой `sysctl -n machdep.cpu.brand_string hw.cachelinesize`.
+-->
 
 ---
 
@@ -2080,7 +2073,9 @@ pre { font-size: 15px; }
 
 <div class="tip">
 
-**Совет.** Смотрите на уровень (3 — C1, 4 — C2), на `%` (компиляция посреди работающего цикла, OSR) и на `made not entrant`: в эту версию новые вызовы не входят, а работающий кадр может остаться.
+- **Уровень:** 3 — C1, 4 — C2
+- **`%`:** компиляция посреди работающего цикла (OSR)
+- **`made not entrant`:** новые вызовы в эту версию не входят
 
 </div>
 
@@ -2110,7 +2105,9 @@ make asm        # листинги HotSpot со слайдов пишутся в
 
 <div class="tip">
 
-**Совет.** Чтобы `PrintAssembly` печатал мнемоники, нужна библиотека `hsdis`: на macOS её собирают из исходников JDK (шаги в README). В `results/extra` слева от инструкций стоят смещения от входа в метод. Эта же библиотека нужна JMH с `-prof perfasm` на Linux.
+- `PrintAssembly` печатает мнемоники только с библиотекой `hsdis`
+- macOS: `hsdis` собирают из исходников JDK, шаги в README
+- В `results/extra` слева от инструкций стоят смещения от входа в метод
 
 </div>
 
@@ -2135,7 +2132,8 @@ pre { font-size: 17px; }
 
 <div class="tip">
 
-**Совет.** Запускайте так: `node --trace-opt --trace-deopt node/shapes.js 4`. Ищите имя своей функции и слова `deoptimizing`, `bailout`.
+- **Запуск:** `node --trace-opt --trace-deopt node/shapes.js 4`
+- **Что искать:** имя своей функции, `deoptimizing`, `bailout`
 
 </div>
 
@@ -2225,11 +2223,47 @@ a и c: false
 
 ## Одна цепочка чтений и несколько одновременно
 
-![](charts/17-parallel-chains.svg)
+<style scoped>
+pre { font-size: 22px; margin: 0.2em 0; }
+</style>
 
-В прочитанном элементе лежит индекс следующего, поэтому цепочка ждёт каждое чтение.
+```java
+i = a[i];   // цепочка: индекс следующего чтения лежит в прочитанном элементе
+```
+
+<p class="steps">
+<img data-marpit-fragment src="charts/28-chains-idea.1.svg">
+<img data-marpit-fragment src="charts/28-chains-idea.svg">
+</p>
 
 <div class="run">make probe-cache</div>
+
+<!--
+Клики: код, затем одна цепочка, затем четыре.
+Переход: сколько цепочек процессор ведёт одновременно?
+-->
+
+---
+
+<!-- _class: memory -->
+
+## Сколько цепочек чтений идёт одновременно
+
+![](charts/17-parallel-chains.svg)
+
+<div data-marpit-fragment>
+
+**Вывод.** Независимые чтения из памяти идут одновременно: темп растёт до 32 цепочек.
+
+</div>
+
+<div class="run">make probe-cache</div>
+
+<!--
+Клики: вывод под графиком.
+Сказать: до 32 цепочек темп чтений растёт, дальше нет. Обход, где адрес блока не зависит от прочитанного, тоже есть
+в записи пробы.
+-->
 
 ---
 
