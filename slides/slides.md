@@ -1919,7 +1919,8 @@ long score(long[] data, long weight) {     // вес из обычного по�
 
 ## Вес — параметр: цикл в машинном коде
 
-Метод `score` после компиляции C2. Основной цикл берёт по два элемента за итерацию, ниже его хвост: по одному.
+- Метод `score` после C2: одна итерация цикла
+- Справа: строка Java, которую выполняет инструкция
 
 <style scoped>
 pre { font-size: 17px; }
@@ -1928,20 +1929,20 @@ section { font-size: 26px; }
 
 <!-- listing: results/extra/asm-score.s -->
 ```armasm
-add   x10, x13, w12, sxtw #3   ; x10 = x13 + 8 * w12;  // адрес data[i]
-ldr   x10, [x10, #0x10]        ; x10 = data[i];  // v
-lsr   x11, x10, #0x21          ; x11 = x10 >>> 33;
-eor   x10, x11, x10            ; x10 ^= x11;
-mul   x10, x10, x3             ; x10 *= x3;  // константа
-lsr   x11, x10, #0x21          ; x11 = x10 >>> 33;
-eor   x10, x11, x10            ; x10 ^= x11;
-mul   x10, x10, x1             ; x10 *= x1;  // константа
-lsr   x11, x10, #0x21          ; x11 = x10 >>> 33;
-eor   x10, x11, x10            ; x10 ^= x11;
-add   w12, w12, #1             ; w12++;  // i++
-madd  x0, x10, x2, x0          ; x0 += x10 * x2;  // s += v * weight
-cmp   w12, w15                 ; сравнить w12 и w15  // i и длина
-b.lt  начало_цикла             ; if (w12 < w15) goto начало_цикла;
+add   x10, x13, w12, sxtw #3   ; адрес data[i]
+ldr   x10, [x10, #0x10]        ; v = data[i];
+lsr   x11, x10, #0x21          ; ┐ mix: v ^= v >>> 33;
+eor   x10, x11, x10            ; ┘
+mul   x10, x10, x3             ;   mix: v *= 0xff51afd7ed558ccdL;
+lsr   x11, x10, #0x21          ; ┐ mix: v ^= v >>> 33;
+eor   x10, x11, x10            ; ┘
+mul   x10, x10, x1             ;   mix: v *= 0xc4ceb9fe1a85ec53L;
+lsr   x11, x10, #0x21          ; ┐ mix: return v ^ (v >>> 33);
+eor   x10, x11, x10            ; ┘
+add   w12, w12, #1             ; i++
+madd  x0, x10, x2, x0          ; s += mix(v) * weight;
+cmp   w12, w15                 ; i < data.length?
+b.lt  начало_цикла             ; да: следующая итерация
 ```
 
 <div class="run">make asm → results/extra/asm-score.s (macOS ARM64, нужна hsdis)</div>
