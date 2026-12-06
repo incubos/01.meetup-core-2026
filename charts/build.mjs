@@ -567,8 +567,8 @@ const charts = {};
 // The three floors diagram of the opening slide. It is a chart so its labels can be edited as text.
 charts['01-three-floors'] = () => {
   const floors = [
-    ['Компилятор', 'JIT или AOT: что останется от кода?', 'акт 3', C.blueBg, C.blue],
-    ['Процессор', 'сработает ли переход?', 'акт 2', '#fdeec4', '#c78a00'],
+    ['Компилятор', 'что компилятор оставит от кода?', 'акт 3', C.blueBg, C.blue],
+    ['Процессор', 'угадает ли процессор, куда пойдёт if?', 'акт 2', '#fdeec4', '#c78a00'],
     ['Память', 'сколько ждать, пока придут данные?', 'акт 1', C.greenBg, C.green],
   ].map(([title, question, part, fill, accent]) => ({ title, question, part, fill, accent }));
   const floorTop = index => 250 + index * 160;
@@ -594,14 +594,13 @@ charts['01-three-floors'] = () => {
 charts['03-c2-folding'] = () => {
   const steps = [
     ['вес — константа: 0', 'for (long v : data) s += mix(v) * 0;'],
-    ['умножение на 0 даёт 0', 'for (long v : data) { mix(v); s += 0; }'],
-    ['прибавлять 0 незачем', 'for (long v : data) mix(v);'],
-    ['mix(v) никому не нужен', 'for (long v : data) { }'],
+    ['x * 0 = 0: mix(v) не нужен', 'for (long v : data) s += 0;'],
+    ['прибавлять 0 незачем', 'for (long v : data) { }'],
     ['пустой цикл не нужен', 'return 0;'],
   ];
-  const rowTop = index => 230 + index * 100;
+  const rowTop = index => 250 + index * 120;
   return frame(
-    'Схема рассуждения для массива, не равного null, а не фазы компиляции C2',
+    'Это логика шагов, а не порядок работы C2. В машинном коде виден только итог',
     rect(650, 130, 900, 70, C.panel, { radius: 10 }),
     text(60, 178, 'Исходный цикл', { size: 38, weight: 700 }),
     text(676, 177, 'for (long v : data) s += mix(v) * WEIGHT;', { size: 33, mono: true }),
@@ -798,7 +797,7 @@ charts['23-java-flags'] = () => {
         row('staticFinalFlag', 'static final boolean', 'обхода нет', true),
         row('plainField', 'boolean-поле', 'обход пропущен', true, 1),
         row('volatileField', 'volatile boolean', 'чтение на каждом шаге', false, 2),
-        row('mapLookup', 'FLAGS.get(…) в цикле', 'поиск на каждом шаге', false, 3),
+        row('mapLookup', 'Map.get(…) в цикле', 'поиск на каждом шаге', false, 3),
       ],
     }),
   );
@@ -1236,8 +1235,8 @@ charts['05-live-toggle'] = () => {
     text((left + right) / 2, bottom + 86, 'секунды от старта', axis),
     text(middle, y(noLoop) - 154, 'цикла нет:', blue),
     text(middle, y(noLoop) - 116, `≈ ${short(noLoop)} нс на итерацию.`, blue),
-    text(middle, y(noLoop) - 78, 'Для сравнения: цикл', blue),
-    text(middle, y(noLoop) - 40, `с nanoTime() — ${short(nanoTime)} нс`, blue),
+    text(middle, y(noLoop) - 78, 'Для сравнения: сам вызов', blue),
+    text(middle, y(noLoop) - 40, `nanoTime() — ${short(nanoTime)} нс`, blue),
     lagging.map(window => [
       text(x(window.end) + 14, y(window.ns) + 80, 'итерация', { size: 30, fill: C.red, weight: 700 }),
       text(x(window.end) + 14, y(window.ns) + 118, 'ещё долгая', { size: 30, fill: C.red, weight: 700 }),
@@ -1287,7 +1286,7 @@ charts['07-branch-vs-cmov-times'] = () => {
       top: 280,
       base: 660,
       groups: [
-        group('по умолчанию', plain, 'в листинге: cmov', 'не ускорила', C.red),
+        group('по умолчанию', plain, 'в листинге: cmov', 'сортировка не ускорила', C.red),
         group('ConditionalMoveLimit=0', branchy, 'в листинге: переход', times(branchy[0] / branchy[1]), C.blue, 1),
         group('s += halfMix(v)', mixed, 'в листинге: переход', times(mixed[0] / mixed[1]), C.blue, 2),
       ],
@@ -1525,7 +1524,7 @@ charts['25-step-one-sums'] = () => {
   expect('25', Math.abs(four / eighth - 1) < 0.1,
     'четыре суммы по всем числам и шаг 8 различаются по времени меньше чем на 10 %', four, eighth);
   return frame(
-    `Проход по long[] в 512 МБ, мс. Все варианты за один запуск CacheProbe. ${machine()}`,
+    `Проход по long[] в 512 МБ, мс. Все варианты за один запуск пробы. ${machine()}`,
     hbars({
       digits: 1,
       step: 130,
@@ -1698,7 +1697,7 @@ charts['16-what-limits-the-step'] = () => {
     sumLine, memory[2], memory[3]);
   const gbPerSecond = [memory[2], memory[3]].map(ns => 128 / ns);
   return frame(
-    `Столбцы: нс на 128 байт, JMH, ${jdk('StrideBench')}. Суммы: нс на элемент, CacheProbe.`
+    `Столбцы: нс на 128 байт, JMH, ${jdk('StrideBench')}. Суммы: нс на элемент, проба.`
       + ` ${machine()}`,
     legend(60, 150, [[C.blue, 'массив 32 КБ'], [C.dark, 'массив 512 МБ']], { step: 420 }),
     groupedBars({
@@ -2013,7 +2012,7 @@ function voteAnswers() {
       list('sumIfLargeBranchy', 'SORTED') / list('sumIfLargeBranchy', 'ALLOCATION'), 1.25,
       ['Медленнее до сортировки', 'Примерно одинаково', 'Медленнее после сортировки'])],
     ['## Вес 0: static final и обычное поле',
-      fitting('## Фича выключена. Сколько стоит цикл?', q1)],
+      fitting('## Тот же вес в static final: насколько быстрее?', q1)],
   ];
 }
 
@@ -2137,16 +2136,17 @@ function slideLines() {
     .filter(name => /\b(v\d+\.|[qdz]\d+\b|ld1|addv)/i.test(lines(`extra/${name}`).join('\n')));
   expect('slides', vector.length === 0, 'в листингах сумм нет векторных регистров', ...vector);
   return [
-    `4096 чисел \`long\`, 32 КБ: массив в кэше L1. Чисел в 8 раз меньше, времени — ${q5}.`,
+    `4096 чисел \`long\`, 32 КБ: массив в кэше L1. Шаг 8 читает в 8 раз меньше чисел и идёт ${q5} быстрее.`,
     `Шаги 4 и 8: ${short(inMemory[2] / 1e6)} и ${short(inMemory[3] / 1e6)} мс, хотя шаг 8 читает вдвое меньше чисел.`,
-    `Векторных инструкций в листингах нет. С \`-XX:-UseSuperWord\` шаг 1 идёт те же ${ru(inMemory[0] / 1e6, 1)} мс.`,
-    `На число: ${ru(perNumber[0], 2)} нс на 32 КБ, ${ru(perNumber[1], 2)} на 512 МБ. Ждём не память, а сложение.`,
-    `После сортировки и молодой сборки Serial память снова подряд, а \`if\` по-прежнему предсказуем:`
+    `Векторных инструкций в листингах нет. Без векторизации (\`-XX:-UseSuperWord\`) время то же: ${ru(inMemory[0] / 1e6, 1)} мс.`,
+    `Одна сумма: ${ru(perNumber[0], 2)} нс на число на 32 КБ и ${ru(perNumber[1], 2)} на 512 МБ.`
+      + ' Каждое сложение ждёт предыдущего, а не память.',
+    `После сортировки и молодой сборки Serial объекты снова подряд, а \`if\` по-прежнему предсказуем:`
       + ` ${ru(branchy[0], 1)} мс.`,
-    `Native Image, вес 0, 10 млн элементов: прочитан при запуске — ${ru(native.big.staticFinal / 1e6, 1)} мс на вызов,`
+    `Native Image, 10 млн элементов: вес 0 прочитан при запуске — ${ru(native.big.staticFinal / 1e6, 1)} мс на вызов,`
       + ` зашит при сборке — ${ru(baked.big.staticFinal, 1)} нс.`,
-    `Похожий цикл: в Java ${ru(javaZero, 1)} нс, в Node.js ${ru(nodeZero, 2)} мс.`
-      + ' V8 свернул `& 0`, но оставил чтения и умножения.',
+    `Вызов с нулём: в Java ${ru(javaZero, 1)} нс, в Node.js ${ru(nodeZero, 2)} мс.`
+      + ' V8 убрал `& 0`, но оставил чтения и умножения.',
     `Здравый смысл трижды ошибся: сортировка замедлила обход **${times(q3)}**, в 8 раз меньше чисел на 512 МБ`
       + ` дали ускорение лишь **${q6}**, а целый цикл **исчез**.`,
     `10 тыс. объектов — около ${listBytes / 1000} КБ, умещаются в кэш L2. 10 млн — около ${listBytes / 1000} МБ.`
@@ -2161,16 +2161,16 @@ function slideLines() {
       + ` ${times(nodeBranch[0] / nodeBranch[1])}`,
     `**Вывод.** Одна сортировка замедлила обход: ${q4[1]} → ${q4[0]} мс.`
       + ` Сортировка и сборка ускорили: ${q4[1]} → ${ru(branchy[0], 1)} мс.`,
-    `* **Порядок объектов значил больше:** с непредсказуемым \`if\` ${q4[1]} мс, с объектами вразброс ${q4[0]} мс`,
+    `* **Объекты вразброс дороже непредсказуемого \`if\`:** ${q4[0]} мс против ${q4[1]}`,
     ...answers,
     // The diagram of the lines reads every eighth long
-    'Шаг 8: чисел в 8 раз меньше, линии те же.',
+    'Шаг 8 читает в 8 раз меньше чисел, чем шаг 1, но те же линии.',
     // A ratio and the size of its list stand in one column
     `**${times(small[1] / small[0])}**\n\n10 тыс. объектов`,
     `**${times(q3)}**\n\n10 млн объектов`,
     `- В JMH: G1, молодое поколение по умолчанию, куча 3 ГБ. Обход после сборки ${g.afterGc} мс, после сортировки`
       + ` ${g.sorted} мс, в порядке добавления ${g.allocation} мс.`,
-    `- В пробе такая сборка перенесла ${movedShare} % объектов списка, а ещё одна прошла при заполнении списка`,
+    `- В пробе такая сборка перенесла ${movedShare} % объектов списка, а ещё одна сборка прошла при заполнении списка`,
     `- С молодым поколением 2 ГБ G1 в пробе перенёс все объекты, и обход занял ${short(layout[1].collected.pass)} мс`,
     `- На каждые 128 байт массива проход с шагом 16 читает один \`long\` вместо двух, а идёт ${sixteen}`,
     `- Если изредка читать ещё и вторую 64-байтную половину этих 128 байт, проход ускоряется: с ${ru(probe[0], 1)} до`

@@ -11,6 +11,6 @@
 <text x="390" y="571.5363637689478" font-size="40" font-weight="700" fill="#2563d9" text-anchor="middle">0,53</text>
 <text x="310" y="708" font-size="36" font-weight="700" fill="#1f2933" text-anchor="middle">по умолчанию</text>
 <text x="310" y="750" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">в листинге: cmov</text>
-<text x="310" y="190" font-size="40" font-weight="700" fill="#d64545" text-anchor="middle">не ускорила</text>
+<text x="310" y="190" font-size="40" font-weight="700" fill="#d64545" text-anchor="middle">сортировка не ускорила</text>
 <text x="50" y="814" font-size="32" fill="#64748b">Проход по 1 млн long, мс. JMH, OpenJDK 25, Apple M3</text>
 </svg>

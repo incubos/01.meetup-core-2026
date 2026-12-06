@@ -11,7 +11,7 @@
 <text x="390" y="571.5363637689478" font-size="40" font-weight="700" fill="#2563d9" text-anchor="middle">0,53</text>
 <text x="310" y="708" font-size="36" font-weight="700" fill="#1f2933" text-anchor="middle">по умолчанию</text>
 <text x="310" y="750" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">в листинге: cmov</text>
-<text x="310" y="190" font-size="40" font-weight="700" fill="#d64545" text-anchor="middle">не ускорила</text>
+<text x="310" y="190" font-size="40" font-weight="700" fill="#d64545" text-anchor="middle">сортировка не ускорила</text>
 <rect x="655" y="383.361792201719" width="150" height="276.638207798281" rx="0" fill="#64707d"/>
 <text x="730" y="367.361792201719" font-size="40" font-weight="700" fill="#64707d" text-anchor="middle">2,04</text>
 <rect x="815" y="623.6356032650077" width="150" height="36.36439673499229" rx="0" fill="#2563d9"/>

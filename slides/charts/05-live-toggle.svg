@@ -55,8 +55,8 @@
 <text x="880" y="776" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">секунды от старта</text>
 <text x="712.5" y="448.41849317602714" font-size="30" font-weight="700" fill="#2563d9" text-anchor="middle">цикла нет:</text>
 <text x="712.5" y="486.41849317602714" font-size="30" font-weight="700" fill="#2563d9" text-anchor="middle">≈ 9,4 нс на итерацию.</text>
-<text x="712.5" y="524.4184931760271" font-size="30" font-weight="700" fill="#2563d9" text-anchor="middle">Для сравнения: цикл</text>
-<text x="712.5" y="562.4184931760271" font-size="30" font-weight="700" fill="#2563d9" text-anchor="middle">с nanoTime() — 9,3 нс</text>
+<text x="712.5" y="524.4184931760271" font-size="30" font-weight="700" fill="#2563d9" text-anchor="middle">Для сравнения: сам вызов</text>
+<text x="712.5" y="562.4184931760271" font-size="30" font-weight="700" fill="#2563d9" text-anchor="middle">nanoTime() — 9,3 нс</text>
 <text x="1284.8333333333333" y="336.05865378187906" font-size="30" font-weight="700" fill="#d64545" text-anchor="start">итерация</text>
 <text x="1284.8333333333333" y="374.05865378187906" font-size="30" font-weight="700" fill="#d64545" text-anchor="start">ещё долгая</text>
 <text x="50" y="840" font-size="32" fill="#64748b">scoreDynamic на 100 тыс. элементов, окна по 0,5 с. OpenJDK 25, Apple M3</text>

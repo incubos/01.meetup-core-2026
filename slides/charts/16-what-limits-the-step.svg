@@ -28,5 +28,5 @@
 <text x="50" y="680" font-size="30" font-weight="400" fill="#1f2933" text-anchor="start">Одна сумма, нс на элемент: 0,26 на 64 КБ и 0,27 на 512 МБ.</text>
 <text x="50" y="730" font-size="30" font-weight="400" fill="#1f2933" text-anchor="start">С xor после каждого сложения в сумму: 0,53 и 0,53. С двумя независимыми суммами: 0,13 и 0,14.</text>
 <text x="50" y="780" font-size="30" font-weight="400" fill="#1f2933" text-anchor="start">Шаги 4 и 8 на 512 МБ: объём массива, делённый на время прохода, 65 и 67 млрд байт/с.</text>
-<text x="50" y="844" font-size="32" fill="#64748b">Столбцы: нс на 128 байт, JMH, OpenJDK 25. Суммы: нс на элемент, CacheProbe. Apple M3</text>
+<text x="50" y="844" font-size="32" fill="#64748b">Столбцы: нс на 128 байт, JMH, OpenJDK 25. Суммы: нс на элемент, проба. Apple M3</text>
 </svg>
