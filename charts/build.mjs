@@ -1997,7 +1997,7 @@ charts['21-node-gc'] = () => {
   });
   const groups = [
     group('по умолчанию', 'объекты уже в старом поколении', defaults),
-    group('semi-space 512 МБ', 'объекты ещё в молодом поколении', young, 1),
+    group('большое молодое поколение', 'объекты ещё в молодом поколении', young, 1),
   ];
   const [oldBefore, oldAfter] = [groups[0].bars[1].value, groups[0].bars[2].value];
   const [youngBefore, youngAfter] = [groups[1].bars[1].value, groups[1].bars[2].value];

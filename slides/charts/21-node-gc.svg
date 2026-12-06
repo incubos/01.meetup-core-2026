@@ -21,7 +21,7 @@
 <text x="1185" y="225.00806451612902" font-size="40" font-weight="700" fill="#d64545" text-anchor="middle">48,2</text>
 <rect x="1265" y="575.9677419354839" width="140" height="44.03225806451613" rx="0" fill="#1f9458"/>
 <text x="1335" y="559.9677419354839" font-size="40" font-weight="700" fill="#1f9458" text-anchor="middle">5,6</text>
-<text x="1185" y="668" font-size="36" font-weight="700" fill="#1f2933" text-anchor="middle">semi-space 512 МБ</text>
+<text x="1185" y="668" font-size="36" font-weight="700" fill="#1f2933" text-anchor="middle">большое молодое поколение</text>
 <text x="1185" y="710" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">объекты ещё в молодом поколении</text>
 <text x="50" y="774" font-size="32" fill="#64748b">5 млн объектов, время прохода, мс. Node 26, Apple M3</text>
 </svg>

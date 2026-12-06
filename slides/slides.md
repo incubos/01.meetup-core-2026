@@ -1047,6 +1047,8 @@ for (long v : data) s += mix(v) * WEIGHT;
 
 ## Что C2 сделал с циклом
 
+- C2: оптимизирующий JIT-компилятор HotSpot
+
 <p class="steps">
 <img src="charts/03-c2-folding.1.svg">
 <img data-marpit-fragment src="charts/03-c2-folding.2.svg">
@@ -1309,7 +1311,7 @@ SITE.setTarget(MethodHandles.constant(long.class, 3L));                // сме
 
 <div class="with-3">
 
-Старая версия закрыта, и в ту же миллисекунду записана новая компиляция.
+- Старая версия закрыта, в ту же миллисекунду записана новая компиляция
 
 </div>
 
@@ -1969,7 +1971,7 @@ sub   w12, w10, #1             ; last = len - 1;              // last: w12, по
 cmp   w12, w10                 ; ┐ if (last >= len) goto ловушка;
 b.hs  …                        ; ┘ b.hs: переход, если больше или равно (без знака)
 mov   x0, xzr                  ; s = 0;                       // s: x0
-…                              ; выход из метода: снять кадр стека, проверить safepoint
+…                              ; выход из метода
 ret                            ; return s;
 ```
 
@@ -2076,7 +2078,7 @@ function score(data) {
 
 ## Как увидеть: что скомпилировано и отброшено (Java)
 
-Флаг `-XX:+PrintCompilation` печатает событие на каждую компиляцию.
+- `-XX:+PrintCompilation`. Колонки: время в мс, номер, уровень, метод
 
 <style scoped>
 pre { font-size: 15px; }
@@ -2094,9 +2096,9 @@ pre { font-size: 15px; }
 
 <div class="tip">
 
-- **Уровень:** 3 — C1, 4 — C2
-- **`%`:** компиляция посреди работающего цикла (OSR)
-- **`made not entrant`:** новые вызовы в эту версию не входят
+- **Уровень:** 3 — C1, быстрый компилятор; 4 — C2, оптимизирующий
+- **`%`:** OSR (On-Stack Replacement), код заменён прямо в идущем цикле
+- **`made not entrant`:** версия закрыта, новые вызовы в неё не входят
 
 </div>
 
@@ -2112,16 +2114,20 @@ pre { font-size: 15px; }
 section { font-size: 25px; }
 </style>
 
-Флаг `PrintAssembly` печатает машинный код метода вместе с номерами строк Java. Так получены листинги Java на этих слайдах.
+- `PrintAssembly`: машинный код метода с номерами строк Java
+- Так получены листинги Java на этих слайдах
 
 <style scoped>
 pre { font-size: 17px; }
 </style>
 
 ```bash
+# вручную, один метод:
 java -XX:+UnlockDiagnosticVMOptions "-XX:CompileCommand=PrintAssembly,meetup.jit.Scoring::scoreStatic" \
      -Dfeature.weight=0 -cp build/libs/benchmarks.jar meetup.jit.AsmScoring
-make asm        # листинги HotSpot со слайдов пишутся в results/extra/
+
+# или одной командой все листинги со слайдов, в results/extra/:
+make asm
 ```
 
 <div class="tip">
