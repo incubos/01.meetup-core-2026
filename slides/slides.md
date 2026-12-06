@@ -256,16 +256,20 @@ Semi-space — одна из областей молодого поколени�
 
 ## Как увидеть самим: память
 
-| Что увидеть | Java | Node.js |
-|---|---|---|
-| сборки мусора | `-Xlog:gc` | `--trace-gc` |
-| размер и поля объекта | библиотека JOL | — |
-| промахи кэша (Linux) | `perf stat -e cache-misses -- <команда>` | то же |
-| размер линии кэша L2 (macOS на M3) | `sysctl hw.cachelinesize` | то же |
+<table>
+<thead><tr><th>Что увидеть</th><th>Java</th><th>Node.js</th></tr></thead>
+<tbody>
+<tr><td>сборки мусора</td><td><code>-Xlog:gc</code></td><td><code>--trace-gc</code></td></tr>
+<tr data-marpit-fragment><td>размер и поля объекта</td><td>библиотека JOL</td><td>—</td></tr>
+<tr data-marpit-fragment><td>промахи кэша (Linux)</td><td><code>perf stat -e cache-misses -- &lt;команда&gt;</code></td><td>то же</td></tr>
+<tr data-marpit-fragment><td>размер линии кэша L2 (macOS на M3)</td><td><code>sysctl hw.cachelinesize</code></td><td>то же</td></tr>
+</tbody>
+</table>
 
 <div class="run">make howto: примеры вывода этих флагов (сборки мусора и JOL)</div>
 
 <!--
+Клики: по одной строке таблицы.
 Сказать: флаги встроены в рантаймы, perf и sysctl даёт система, а библиотеку JOL подключают отдельно.
 Что именно считает cache-misses, зависит от процессора.
 Примеры вывода и пояснения есть в бонусе.
@@ -1570,15 +1574,19 @@ eor   w9, w9, w9, lsr #16      ; w9 ^= w9 >>> 16;     // конец mix
 
 ## Как увидеть самим: компилятор
 
-| Что увидеть | Java | Node.js |
-|---|---|---|
-| что компилирует JIT | `-XX:+PrintCompilation` | `--trace-opt --trace-deopt` |
-| машинный код | `PrintAssembly` и библиотека `hsdis` | `--print-opt-code` |
-| одна ли форма у объектов | — | `%HaveSameMap` с `--allow-natives-syntax` |
+<table>
+<thead><tr><th>Что увидеть</th><th>Java</th><th>Node.js</th></tr></thead>
+<tbody>
+<tr><td>что компилирует JIT</td><td><code>-XX:+PrintCompilation</code></td><td><code>--trace-opt --trace-deopt</code></td></tr>
+<tr data-marpit-fragment><td>машинный код</td><td><code>PrintAssembly</code> и библиотека <code>hsdis</code></td><td><code>--print-opt-code</code></td></tr>
+<tr data-marpit-fragment><td>одна ли форма у объектов</td><td>—</td><td><code>%HaveSameMap</code> с <code>--allow-natives-syntax</code></td></tr>
+</tbody>
+</table>
 
 <div class="run">make howto: примеры вывода этих флагов · машинный код: make asm (Java), make node-asm (Node.js)</div>
 
 <!--
+Клики: по одной строке таблицы.
 Сказать: журнал компиляции и машинный код показывают, что сделал компилятор на самом деле.
 Команды с флагами и примеры вывода в бонусе.
 Переход: соберём, что узнали о компиляторе.
