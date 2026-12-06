@@ -23,5 +23,5 @@
 <text x="1335" y="559.9677419354839" font-size="40" font-weight="700" fill="#1f9458" text-anchor="middle">5,6</text>
 <text x="1185" y="668" font-size="36" font-weight="700" fill="#1f2933" text-anchor="middle">semi-space 512 МБ</text>
 <text x="1185" y="710" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">молодое поколение увеличено</text>
-<text x="50" y="766" font-size="24" fill="#64748b">5 млн объектов, время прохода, мс. Где после сборки лежат объекты, не проверяли. Node 26, Apple M3</text>
+<text x="50" y="766" font-size="24" fill="#64748b">5 млн объектов, проход, мс. По умолчанию объекты к сборке уже в старом поколении. Node 26, Apple M3</text>
 </svg>

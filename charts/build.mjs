@@ -1836,9 +1836,21 @@ charts['21-node-gc'] = () => {
   );
   expect('21', oldAfter > oldBefore / 2, 'по умолчанию время обхода после сборки больше половины времени до неё',
     oldBefore, oldAfter);
+  // Among every 1000th object of the array, how many V8 keeps in the young generation after the sort and after
+  // the young collection, as node/howto-young.js reports
+  const record = lines('extra/howto-node-young.txt');
+  const inYoung = ['настройки по умолчанию', 'semi-space 512 МБ']
+    .map(label => record.join('\n')
+      .match(new RegExp(
+        `^${label} +в молодом поколении после сортировки (\\d+) из 5000, после сборки (\\d+) из 5000$`, 'm'))
+      ?.slice(1).join(' и '));
+  expect('21', record[0] === `Node ${lines('node/version.txt')[0]}`,
+    'молодое поколение проверено той же версией Node.js, что и замеры', record[0]);
+  expect('21', inYoung.join(', ') === '0 и 0, 5000 и 5000',
+    'по умолчанию объекты к сборке уже в старом поколении, а с большим молодым поколением все в молодом', ...inYoung);
   const colors = [[C.dark, 'порядок создания'], [C.red, 'после сортировки'], [C.green, 'после сборки']];
   return frame(
-    `5 млн объектов, время прохода, мс. Где после сборки лежат объекты, не проверяли. ${nodeVersion()}, ${machine()}`,
+    `5 млн объектов, проход, мс. По умолчанию объекты к сборке уже в старом поколении. ${nodeVersion()}, ${machine()}`,
     legend(60, 140, colors, { step: 460 }),
     groupedBars({ digits: 1, top: 230, base: 620, width: 140, groups }),
   );
