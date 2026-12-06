@@ -1288,8 +1288,8 @@ charts['07-branch-vs-cmov-times'] = () => {
       base: 660,
       groups: [
         group('по умолчанию', plain, 'в листинге: cmov', 'не ускорила', C.red),
-        group('if без cmov', branchy, 'остался переход', times(branchy[0] / branchy[1]), C.blue, 1),
-        group('тело if тяжелее', mixed, 'в листинге: переход', times(mixed[0] / mixed[1]), C.blue, 2),
+        group('ConditionalMoveLimit=0', branchy, 'в листинге: переход', times(branchy[0] / branchy[1]), C.blue, 1),
+        group('s += halfMix(v)', mixed, 'в листинге: переход', times(mixed[0] / mixed[1]), C.blue, 2),
       ],
     }),
   );

@@ -16,14 +16,14 @@
 <text x="730" y="367.361792201719" font-size="40" font-weight="700" fill="#64707d" text-anchor="middle">2,04</text>
 <rect x="815" y="623.6356032650077" width="150" height="36.36439673499229" rx="0" fill="#2563d9"/>
 <text x="890" y="607.6356032650077" font-size="40" font-weight="700" fill="#2563d9" text-anchor="middle">0,27</text>
-<text x="810" y="708" font-size="36" font-weight="700" fill="#1f2933" text-anchor="middle">if без cmov</text>
-<text x="810" y="750" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">остался переход</text>
+<text x="810" y="708" font-size="36" font-weight="700" fill="#1f2933" text-anchor="middle">ConditionalMoveLimit=0</text>
+<text x="810" y="750" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">в листинге: переход</text>
 <text x="810" y="190" font-size="40" font-weight="700" fill="#2563d9" text-anchor="middle">в 8 раз</text>
 <rect x="1155" y="280" width="150" height="380" rx="0" fill="#64707d"/>
 <text x="1230" y="264" font-size="40" font-weight="700" fill="#64707d" text-anchor="middle">2,80</text>
 <rect x="1315" y="613.6555871112367" width="150" height="46.34441288876328" rx="0" fill="#2563d9"/>
 <text x="1390" y="597.6555871112367" font-size="40" font-weight="700" fill="#2563d9" text-anchor="middle">0,34</text>
-<text x="1310" y="708" font-size="36" font-weight="700" fill="#1f2933" text-anchor="middle">тело if тяжелее</text>
+<text x="1310" y="708" font-size="36" font-weight="700" fill="#1f2933" text-anchor="middle">s += halfMix(v)</text>
 <text x="1310" y="750" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">в листинге: переход</text>
 <text x="1310" y="190" font-size="40" font-weight="700" fill="#2563d9" text-anchor="middle">в 8 раз</text>
 <text x="50" y="814" font-size="32" fill="#64748b">Проход по 1 млн long, мс. JMH, OpenJDK 25, Apple M3</text>
