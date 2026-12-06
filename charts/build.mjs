@@ -2201,8 +2201,6 @@ function slideLines() {
     `**AOT, вес зашит при сборке:** цикла нет, ${ru(baked.big.staticFinal, 1)} нс на вызов`,
     `- Вызов с нулём: Java ${ru(javaZero, 1)} нс, Node.js ${ru(nodeZero, 2)} мс`
       + '\n- V8 убрал `& 0`, но оставил чтения и умножения',
-    `- 10 тыс. объектов: около ${listBytes / 1000} КБ, умещаются в кэш L2\n- 10 млн: около ${listBytes / 1000} МБ`
-      + '\n- На каком объёме вы проверите свой цикл?',
     `- Node.js, 5 млн объектов: после сортировки ${nodeLocality[1]} мс вместо ${nodeLocality[0]}`,
     `**Совет.** Число \`long\` в массиве занимает 8 байт, а объект \`Long\` здесь ${longBytes}, и на него нужна ещё`
       + ' ссылка. Проверяйте свои объекты через JOL.',
@@ -2218,8 +2216,10 @@ function slideLines() {
     // The diagram of the lines reads every eighth long
     '- Шаг 8: чисел в 8 раз меньше, чем у шага 1, линии те же',
     // A ratio and the size of its list stand in one column
-    `**${times(small[1] / small[0])}**\n\n10 тыс. объектов`,
-    `**${times(q3)}**\n\n10 млн объектов`,
+    `**${times(q3)}**\n\nпамять: обход списка после сортировки медленнее`,
+    `**${times(nodeBranch[0] / nodeBranch[1])}**\n\nпроцессор: цикл с \`if\` в Node.js после сортировки быстрее`,
+    `**${times(jmh('TogglesBench', 'beanField', { weight: 0, size: big }) / jmh('TogglesBench', 'staticFinal', { weight: 0, size: big })).replace(/ миллион(а|ов)?/, ' млн')}**`
+      + '\n\nкомпилятор: цикл с весом 0 в `static final` быстрее',
     `- В JMH: G1, молодое поколение по умолчанию, куча 3 ГБ. Обход после сборки ${g.afterGc} мс, после сортировки`
       + ` ${g.sorted} мс, в порядке добавления ${g.allocation} мс.`,
     `- В пробе такая сборка перенесла ${movedShare} % объектов списка, а ещё одна сборка прошла при заполнении списка`,
