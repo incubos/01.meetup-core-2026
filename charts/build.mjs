@@ -1791,13 +1791,13 @@ charts['18-node-constant'] = () => {
     hbars({
       digits: 2,
       x0: 560,
-      step: 130,
-      thick: 80,
+      step: 104,
+      thick: 64,
       rows: [
-        { label: ['маска из параметра'], value: param, color: C.dark },
-        { label: ['маска из const'], value: constant, color: C.blue, step: 1 },
+        { label: ['маска — параметр m'], value: param, color: C.dark },
+        { label: ['маска — const MASK'], value: constant, color: C.blue, step: 1 },
         { label: ['0 прямо в коде'], value: literal, color: C.red, step: 1 },
-        { label: ['пустой цикл, для сравнения'], value: empty, color: C.bar, step: 2 },
+        { label: ['пустой цикл: s ^= 0'], value: empty, color: C.bar, step: 2 },
       ],
     }),
   );

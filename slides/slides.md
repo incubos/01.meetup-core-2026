@@ -1395,8 +1395,18 @@ V8 делает так же: компилирует под увиденное и
 
 ## Node.js: ноль прямо в коде
 
+<style scoped>
+pre { font-size: 20px; margin: 0.2em 0; }
+</style>
+
+```js
+for (let i = 0; i < data.length; i++) s ^= mix(data[i]) & m;      // m = 0: параметр функции
+for (let i = 0; i < data.length; i++) s ^= mix(data[i]) & MASK;   // const MASK = 0
+for (let i = 0; i < data.length; i++) s ^= mix(data[i]) & 0;      // 0 прямо в коде
+```
+
 <p class="steps">
-<img src="charts/18-node-constant.1.svg">
+<img data-marpit-fragment src="charts/18-node-constant.1.svg">
 <img data-marpit-fragment src="charts/18-node-constant.2.svg">
 <img data-marpit-fragment src="charts/18-node-constant.svg">
 </p>
@@ -1416,7 +1426,7 @@ V8 делает так же: компилирует под увиденное и
 <div class="run">make node-constant · машинный код: make node-asm (macOS ARM64)</div>
 
 <!--
-Клики: сначала только маска из параметра, затем const и ноль в коде с подписью, затем пустой цикл и вывод.
+Клики: код трёх циклов, затем маска из параметра, затем const и ноль в коде с подписью, затем пустой цикл и вывод.
 Сказать: цикл `s ^= mix(data[i]) & 0` на 1 млн элементов, как и в Java: там static final long с весом 0.
 Код всё же другой: 32-битная маска вместо умножения long. Машинный код снят отдельным запуском (с --no-use-osr):
 TurboFan, старший оптимизирующий компилятор V8, убрал `& 0` и накопление xor, но оставил в цикле чтения массива
