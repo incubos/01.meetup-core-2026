@@ -772,7 +772,7 @@ C2 ставит cmov, только когда обе ветки не редки�
 ## Два способа перевести if в машинный код
 
 <style scoped>
-pre { font-size: 16px; }
+pre { font-size: 15px; }
 </style>
 
 <div class="cols">
@@ -812,7 +812,7 @@ add   x13, x0, x12        ; t = s + v;  // t: x13, всегда
 …                         ; THRESHOLD: x8
 cmp   x12, x8             ; сравнить v и THRESHOLD
 …
-csel  x0, x0, x13, lt     ; s = v < THRESHOLD ? s : t;  // s: x0
+csel  x0, x0, x13, lt     ; s = v < THRESHOLD ? s : t;
 ```
 
 </div>
