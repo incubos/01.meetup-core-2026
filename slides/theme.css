@@ -156,25 +156,32 @@ section strong {
   color: var(--accent);
 }
 
-/* The part of the talk is written in the corner of its slides */
+/* The part of the talk is a picture in the corner of its slides: a memory module, a processor or a gear */
 section.memory::before,
 section.cpu::before,
 section.compiler::before {
+  content: '';
   position: absolute;
-  top: 7px;
+  top: 8px;
   right: 40px;
-  padding: 0 14px;
-  border-radius: 999px;
-  font-size: 17px;
-  font-weight: 700;
-  line-height: 24px;
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 42px 42px;
+}
+
+/* A long title stops before the picture of the part */
+section:is(.memory, .cpu, .compiler) h2 {
+  padding-right: 64px;
 }
 
 /* The right option of the vote on the slide that shows the measurement, next to the part of the talk */
 section .answer {
   position: absolute;
-  top: 7px;
-  right: 210px;
+  top: 22px;
+  right: 104px;
   padding: 0 14px;
   border-radius: 999px;
   background: var(--ink);
@@ -185,21 +192,18 @@ section .answer {
 }
 
 section.memory::before {
-  content: '1 · Память';
-  background: #d8f0e1;
-  color: #146c3c;
+  background-color: #d8f0e1;
+  background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23146c3c' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><rect x='2' y='6.5' width='20' height='9' rx='1.2'/><rect x='5' y='9' width='3' height='4' fill='%23146c3c' stroke='none'/><rect x='10.5' y='9' width='3' height='4' fill='%23146c3c' stroke='none'/><rect x='16' y='9' width='3' height='4' fill='%23146c3c' stroke='none'/><path d='M4.5 15.5v3'/><path d='M7.5 15.5v3'/><path d='M10.5 15.5v3'/><path d='M13.5 15.5v3'/><path d='M16.5 15.5v3'/><path d='M19.5 15.5v3'/></svg>");
 }
 
 section.cpu::before {
-  content: '2 · Процессор';
-  background: #fdeec4;
-  color: #7a5200;
+  background-color: #fdeec4;
+  background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237a5200' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><rect x='6' y='6' width='12' height='12' rx='1.8'/><rect x='9.5' y='9.5' width='5' height='5' fill='%237a5200' stroke='none'/><path d='M9 2.5v3.5M9 18v3.5M2.5 9h3.5M18 9h3.5'/><path d='M12 2.5v3.5M12 18v3.5M2.5 12h3.5M18 12h3.5'/><path d='M15 2.5v3.5M15 18v3.5M2.5 15h3.5M18 15h3.5'/></svg>");
 }
 
 section.compiler::before {
-  content: '3 · Компилятор';
-  background: #d6e4fb;
-  color: #1a479f;
+  background-color: #d6e4fb;
+  background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231a479f' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M18.88 9.87 L21.46 10.38 L21.46 13.62 L18.88 14.13 L18.37 15.36 L19.84 17.54 L17.54 19.84 L15.36 18.37 L14.13 18.88 L13.62 21.46 L10.38 21.46 L9.87 18.88 L8.64 18.37 L6.46 19.84 L4.16 17.54 L5.63 15.36 L5.12 14.13 L2.54 13.62 L2.54 10.38 L5.12 9.87 L5.63 8.64 L4.16 6.46 L6.46 4.16 L8.64 5.63 L9.87 5.12 L10.38 2.54 L13.62 2.54 L14.13 5.12 L15.36 5.63 L17.54 4.16 L19.84 6.46 L18.37 8.64Z'/><circle cx='12' cy='12' r='3' /></svg>");
 }
 
 /* A question to the room: a short piece of code and large options to vote for */
