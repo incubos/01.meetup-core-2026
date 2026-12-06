@@ -71,7 +71,7 @@ TRACE := build/trace
 
 .DEFAULT_GOAL := help
 .PHONY: help slides pdf build bench measure check-full check-quiet measure-jmh measure-node measure-live measure-extra \
-	check-tools results/machine.txt charts test toggle trust flags demo demo-jit branch locality locality-branch gc gc-default stride-32kb stride-512mb probe steady \
+	check-tools results/machine.txt charts test toggle trust flags demo demo-jit branch locality locality-branch gc-serial gc-g1 stride-32kb stride-512mb probe steady \
 	native native-baked demo-trace asm howto slides-fit probe-cache probe-gc probe-misses probe-branches node-constant \
 	node-asm node-branch-asm node-shapes node-shapes-real node-branch node-locality node-stride clean
 
@@ -300,11 +300,11 @@ locality: $(JAR) ## Обход ArrayList<Long> на 10 млн до сортир�
 locality-branch: $(JAR) ## Тот же список с условием и запретом cmov
 	@$(SHOW) LocalityBench.sumIfLargeBranchy -p size=10000000 -p order=ALLOCATION,SORTED -tu ms $(BRIEF)
 
-gc: $(JAR) ## Память: отсортированный список до молодой сборки и после неё
+gc-serial: $(JAR) ## Память: отсортированный список до молодой сборки и после неё: Serial GC, молодое поколение 2 ГБ
 	@$(SHOW) 'LocalityBench.sum$$' -p size=10000000 -p order=SORTED,SORTED_THEN_YOUNG_GC -tu ms $(BRIEF)
 
 # The command line replaces the Serial GC and the 2 GB young generation that LocalityBench sets with annotations
-gc-default: $(JAR) ## Обход списка в порядке добавления, после сортировки и после молодой сборки: G1, куча 3 ГБ
+gc-g1: $(JAR) ## Обход списка в порядке добавления, после сортировки и после молодой сборки: G1, куча 3 ГБ
 	@$(SHOW) 'LocalityBench.sum$$' -p size=10000000 -p order=ALLOCATION,SORTED,SORTED_THEN_YOUNG_GC \
 		-jvmArgsAppend "-XX:+UseG1GC -Xms3g -Xmx3g" -tu ms $(BRIEF)
 
