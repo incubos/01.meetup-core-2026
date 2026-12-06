@@ -855,6 +855,42 @@ charts['26-jit-log'] = () => {
   );
 };
 
+// What the forced young collection of G1 moved: the share of the objects of the list that changed their address
+// and the time of the traversal after it, for the default young generation and for the one of 2 GB
+charts['27-g1-young'] = () => {
+  const runs = [
+    ['G1, молодое поколение по умолчанию', gcLayout('g1'), undefined],
+    ['G1, молодое поколение 2 ГБ', gcLayout('g1Large'), 1],
+  ];
+  const [, first] = runs[0];
+  const [x0, width] = [60, 1040];
+  return frame(
+    `Список на 10 млн, молодая сборка после сортировки. make probe-gc, ${machine()}`,
+    text(60, 160, `Обход в порядке добавления ${short(first.fill.pass)} мс, после сортировки ${short(first.sort.pass)} мс`,
+      { size: 34, fill: C.muted }),
+    runs.map(([title, run, shown], i) => {
+      const y = 250 + i * 250;
+      const share = run.collected.moved / run.objects;
+      const percent = Math.round(100 * share);
+      const before = run.afterFill - run.beforeFill;
+      return step(
+        shown,
+        text(x0, y, title, { size: 40, weight: 700 }),
+        text(x0, y + 44, before ? `при заполнении списка прошла ${before} сборка` : 'при заполнении списка сборок не было',
+          { size: 30, fill: C.muted }),
+        rect(x0, y + 70, width * share, 84, C.green),
+        text(x0 + 20, y + 124, `перенесено ${percent} %`, { size: 34, weight: 700, fill: '#fff' }),
+        share < 1 ? [
+          rect(x0 + width * share, y + 70, width * (1 - share), 84, C.bar),
+          text(x0 + width * share + 20, y + 124, `на месте ${100 - percent} %`, { size: 34, weight: 700 }),
+        ] : [],
+        text(x0 + width + 40, y + 108, 'обход', { size: 30, fill: C.muted }),
+        text(x0 + width + 40, y + 152, `${short(run.collected.pass)} мс`, { size: 46, weight: 700 }),
+      );
+    }),
+  );
+};
+
 // A time in tenths that the demo or a native image printed: one decimal digit.
 // The locale of the JVM decides how the digits are grouped, so only the digits are taken after the check.
 function tenths(text, path) {
@@ -1751,8 +1787,7 @@ charts['16-what-limits-the-step'] = () => {
     sumLine, memory[2], memory[3]);
   const gbPerSecond = [memory[2], memory[3]].map(ns => 128 / ns);
   return frame(
-    `Столбцы: нс на 128 байт, JMH, ${jdk('StrideBench')}. Суммы: нс на элемент, проба.`
-      + ` ${machine()}`,
+    `Время прохода в пересчёте на 128 байт массива, нс. JMH, ${jdk('StrideBench')}, ${machine()}`,
     legend(60, 150, [[C.blue, 'массив 32 КБ'], [C.dark, 'массив 512 МБ']], { step: 420 }),
     groupedBars({
       digits: 2,
@@ -1765,12 +1800,7 @@ charts['16-what-limits-the-step'] = () => {
     }),
     notes(
       680,
-      [`Одна сумма, нс на элемент: ${ru(sum.small.pair, 2)} на 64 КБ и ${ru(sum.large.pair, 2)} на 512 МБ.`,
-        { size: 30 }],
-      [`С xor после каждого сложения в сумму: ${ru(sum.small.xorInside, 2)} и ${ru(sum.large.xorInside, 2)}.`
-        + ` С двумя независимыми суммами: ${ru(sum.small.two, 2)} и ${ru(sum.large.two, 2)}.`, { size: 30 }],
-      [`Шаги 4 и 8 на 512 МБ: объём массива, делённый на время прохода, ${gbPerSecond.map(short).join(' и ')}`
-        + ' млрд байт/с.', { size: 30 }],
+      [`Шаги 4 и 8 на 512 МБ читают память со скоростью ${gbPerSecond.map(short).join(' и ')} ГБ/с`, { size: 34 }],
     ),
   );
 };
@@ -2220,10 +2250,6 @@ function slideLines() {
     `**${times(nodeBranch[0] / nodeBranch[1])}**\n\nпроцессор: цикл с \`if\` в Node.js после сортировки быстрее`,
     `**${times(jmh('TogglesBench', 'beanField', { weight: 0, size: big }) / jmh('TogglesBench', 'staticFinal', { weight: 0, size: big })).replace(/ миллион(а|ов)?/, ' млн')}**`
       + '\n\nкомпилятор: цикл с весом 0 в `static final` быстрее',
-    `- В JMH: G1, молодое поколение по умолчанию, куча 3 ГБ. Обход после сборки ${g.afterGc} мс, после сортировки`
-      + ` ${g.sorted} мс, в порядке добавления ${g.allocation} мс.`,
-    `- В пробе такая сборка перенесла ${movedShare} % объектов списка, а ещё одна сборка прошла при заполнении списка`,
-    `- С молодым поколением 2 ГБ G1 в пробе перенёс все объекты, и обход занял ${short(layout[1].collected.pass)} мс`,
     `- На каждые 128 байт массива проход с шагом 16 читает один \`long\` вместо двух, а идёт ${sixteen}`,
     `- Если изредка читать ещё и вторую 64-байтную половину этих 128 байт, проход ускоряется: с ${ru(probe[0], 1)} до`
       + ` ${ru(probe[1], 1)} мс`
@@ -2252,7 +2278,7 @@ function slideLines() {
       + ` C2 собрал эту версию на отметке`
       + ` ${ru(traced.trace.entered[0].at, 1)} с, до первого переключения. До отметки ${ru(traced.bound - 0.002, 3)} с`
       + ` событий интерпретатора для \`scoreDynamic\` за прогон было ${traced.trace.eventsBefore}.`,
-    `## G1 с молодым поколением по умолчанию в этом запуске перенёс ${movedShare} % объектов списка`,
+    `## G1 по умолчанию: сборка перенесла ${movedShare} % объектов списка`,
     ...branchSlideLines(),
   ];
 }
