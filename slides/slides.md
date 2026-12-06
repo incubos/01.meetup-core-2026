@@ -53,14 +53,14 @@ for (let i = 0; i < objs.length; i++)   // Node.js: массив из 5 млн �
 
 </div>
 
-<div class="run">Java: make q3 · Node.js: make node-locality</div>
+<div class="run">Java: make locality · Node.js: make node-locality</div>
 
 <!--
 Клики: код на Node.js, затем варианты ответа.
 Сказать: объекты добавляли в список по мере создания, затем список отсортировали по значению.
 Сортировка уже выполнена, меряем только обход. Сумма получается та же. В Node.js массив объектов тоже хранит ссылки.
 Кто за A, за B, за C?
-Живьём: `make q3`, секунды.
+Живьём: `make locality`, секунды.
 Переход: смотрим замер.
 Время: две минуты.
 -->
@@ -91,7 +91,7 @@ for (let i = 0; i < objs.length; i++)   // Node.js: массив из 5 млн �
 
 </div>
 
-<div class="run">make q3 · Node: make node-locality · long[]: make bench BENCH=LocalityBench.primitiveSum JMH="-p size=10000000"</div>
+<div class="run">make locality · Node: make node-locality · long[]: make bench BENCH=LocalityBench.primitiveSum JMH="-p size=10000000"</div>
 
 <!--
 Клики: сначала только long[], затем список в порядке добавления, список после сортировки, Node.js, контроль.
@@ -290,7 +290,7 @@ for (int i = 0; i < a.length; i += 8) s += a[i];   // каждое восьмо�
 
 </div>
 
-<div class="run">make q5 · все шаги: make bench BENCH=StrideBench JMH="-p size=4096"</div>
+<div class="run">make stride-32kb · все шаги: make bench BENCH=StrideBench JMH="-p size=4096"</div>
 
 <!--
 Клики: пояснение под графиком.
@@ -298,7 +298,7 @@ for (int i = 0; i < a.length; i += 8) s += a[i];   // каждое восьмо�
 Массив на 32 КБ, кэш данных L1 любого ядра этой машины — 64 или 128 КБ.
 Массив помещается в кэш, и время почти пропорционально количеству прочитанных элементов:
 их в 8 раз меньше, а цикл быстрее в 9 раз. Как и подсказывает здравый смысл.
-Живьём: `make q5`, секунды.
+Живьём: `make stride-32kb`, секунды.
 Переход: а если массив в кэш не помещается? Вот здесь проголосуем.
 Время: минута.
 -->
@@ -324,12 +324,12 @@ for (int i = 0; i < a.length; i += 8) s += a[i];   // каждое восьмо�
 
 </div>
 
-<div class="run">make q6</div>
+<div class="run">make stride-512mb</div>
 
 <!--
 Клики: вопрос с вариантами ответа.
 Сказать: 512 МБ в кэш не помещаются. Замер на Node.js, где цикл вместо суммы копит xor, есть в бонусе.
-Живьём: `make q6`, секунды.
+Живьём: `make stride-512mb`, секунды.
 Переход: смотрим замер на 512 МБ.
 Время: минута.
 -->
@@ -353,7 +353,7 @@ for (int i = 0; i < a.length; i += 8) s += a[i];   // каждое восьмо�
 
 </div>
 
-<div class="run">make q6 · все шаги: make bench BENCH=StrideBench JMH="-p size=67108864 -tu ms"</div>
+<div class="run">make stride-512mb · все шаги: make bench BENCH=StrideBench JMH="-p size=67108864 -tu ms"</div>
 
 <!--
 Клики: сначала только шаги 1 и 8, затем остальные шаги и подпись.
@@ -469,7 +469,7 @@ for (int i = 0; i < a.length; i += 8) s += a[i];   // каждое восьмо�
 
 </div>
 
-<div class="run">make probe-cache · 32 КБ: make q5 · машинный код: make asm → results/extra/asm-sum-one.s и asm-sum-four.s</div>
+<div class="run">make probe-cache · 32 КБ: make stride-32kb · машинный код: make asm → results/extra/asm-sum-one.s и asm-sum-four.s</div>
 
 <!--
 Клики: сначала одна сумма и шаг 8, затем четыре суммы, затем объяснение, затем вывод.
@@ -593,7 +593,7 @@ for (let i = 0; i < a.length; i++)   // Node.js: Int32Array, 1 млн чисел
 
 </div>
 
-<div class="run">Java: make q2 · Node.js: make node-branch</div>
+<div class="run">Java: make branch · Node.js: make node-branch</div>
 
 <!--
 Клики: код на Node.js, затем варианты ответа.
@@ -602,7 +602,7 @@ for (let i = 0; i < a.length; i++)   // Node.js: Int32Array, 1 млн чисел
 Многие помнят ответ: процессор угадывает переходы, и на отсортированных данных угадывает почти всегда.
 Проверим, верен ли он сегодня в Java и в Node.js.
 Голосуем дважды: кто за A, за B, за C в Java? А в Node.js?
-Живьём: `make q2` и `make node-branch`, секунды.
+Живьём: `make branch` и `make node-branch`, секунды.
 Переход: смотрим оба замера.
 Время: полторы минуты.
 -->
@@ -627,7 +627,7 @@ for (let i = 0; i < a.length; i++)   // Node.js: Int32Array, 1 млн чисел
 
 </div>
 
-<div class="run">Java: make q2 · Node.js: make node-branch · машинный код Node.js: make node-branch-asm (macOS ARM64)</div>
+<div class="run">Java: make branch · Node.js: make node-branch · машинный код Node.js: make node-branch-asm (macOS ARM64)</div>
 
 <!--
 Клики: сначала только Java, затем Node.js с if, затем Node.js без if и подпись.
@@ -669,7 +669,7 @@ C2 — JIT-компилятор Java. По умолчанию он замени�
 
 </div>
 
-<div class="run">make q2 · листинги: make asm → results/extra/: asm-sum-cmov.s, asm-sum-if.s и asm-sum-mixed.s</div>
+<div class="run">make branch · листинги: make asm → results/extra/: asm-sum-cmov.s, asm-sum-if.s и asm-sum-mixed.s</div>
 
 <!--
 Клики: сначала только настройки по умолчанию, затем if без cmov и пояснение, затем тяжёлое тело if, затем вывод.
@@ -773,7 +773,7 @@ if (v >= THRESHOLD) sum += v;      // if без замены на cmov: -XX:Cond
 
 </div>
 
-<div class="run">make q4</div>
+<div class="run">make locality-branch</div>
 
 <!--
 Клики: варианты ответа.
@@ -781,7 +781,7 @@ if (v >= THRESHOLD) sum += v;      // if без замены на cmov: -XX:Cond
 Флаг запрещает C2 заменять if на cmov: так переход остаётся, как в Node.js, и его есть смысл угадывать.
 После сортировки ответ условия меняется раз за проход, зато соседние ссылки ведут к разбросанным объектам.
 Замер только на Java.
-Живьём: `make q4`, секунды.
+Живьём: `make locality-branch`, секунды.
 Переход: смотрим замер.
 Время: полторы минуты. Можно пропустить, если не хватает времени.
 -->
@@ -812,7 +812,7 @@ if (v >= THRESHOLD) sum += v;      // if без замены на cmov: -XX:Cond
 
 </div>
 
-<div class="run">make q4 · после сборки: make bench BENCH=LocalityBench.sumIfLargeBranchy JMH="-p size=10000000 -tu ms"</div>
+<div class="run">make locality-branch · после сборки: make bench BENCH=LocalityBench.sumIfLargeBranchy JMH="-p size=10000000 -tu ms"</div>
 
 <!--
 Клики: сначала только до сортировки, затем после сортировки, затем после сборки с подписью, затем вывод.
@@ -886,7 +886,7 @@ for (long v : data) s += mix(v) * weight;   // s = 0, вес из обычног
 
 </div>
 
-<div class="run">make q1</div>
+<div class="run">make toggle</div>
 
 <!--
 Клики: вопрос с вариантами ответа.
@@ -896,7 +896,7 @@ mix — чистая функция без побочных эффектов, д
 Оба веса равны 0 и известны только во время работы. Когда HotSpot компилирует метод, поле `static final` уже
 инициализировано, поэтому об этих двух нулях компилятор знает разное.
 Похожий цикл на Node.js будет позже.
-Живьём: `make q1`, секунды.
+Живьём: `make toggle`, секунды.
 Переход: смотрим замер.
 Время: две минуты.
 -->
@@ -921,7 +921,7 @@ mix — чистая функция без побочных эффектов, д
 
 </div>
 
-<div class="run">make q1 · весь график: make bench BENCH='TogglesBench.(beanField|staticFinal)' JMH="-p weight=0"</div>
+<div class="run">make toggle · весь график: make bench BENCH='TogglesBench.(beanField|staticFinal)' JMH="-p weight=0"</div>
 
 <!--
 Клики: сначала только вес в поле объекта, затем static final, затем разница, затем пояснение про JMH.
@@ -1706,7 +1706,7 @@ Apple M3
 
 **Вывод.** Каждая лишняя ошибка предсказания стоила около 15 тактов — как обработка 14 отсортированных элементов.
 
-<div class="run">время: make q2 · ошибки: make probe-branches</div>
+<div class="run">время: make branch · ошибки: make probe-branches</div>
 
 <!--
 Для вопросов. Переход — инструкция «если так, прыгай туда». Такт — один период тактового сигнала процессора.

@@ -71,7 +71,7 @@ TRACE := build/trace
 
 .DEFAULT_GOAL := help
 .PHONY: help slides pdf build bench measure check-full check-quiet measure-jmh measure-node measure-live measure-extra \
-	check-tools results/machine.txt charts test q1 trust flags demo demo-jit q2 q3 q4 gc gc-default q5 q6 probe steady \
+	check-tools results/machine.txt charts test toggle trust flags demo demo-jit branch locality locality-branch gc gc-default stride-32kb stride-512mb probe steady \
 	native native-baked demo-trace asm howto slides-fit probe-cache probe-gc probe-misses probe-branches node-constant \
 	node-asm node-branch-asm node-shapes node-shapes-real node-branch node-locality node-stride clean
 
@@ -263,7 +263,7 @@ charts: ## Перерисовать графики в slides/charts/ по рез
 
 # --- Live show ---
 
-q1: $(JAR) ## Вес 0 в поле и в static final, массив на 10 млн
+toggle: $(JAR) ## Вес 0 в поле и в static final, массив на 10 млн
 	@$(SHOW) 'TogglesBench.(beanField|staticFinal)' -p weight=0 -p size=10000000 $(BRIEF)
 
 trust: $(JAR) ## Компилятор: что C2 считает константой
@@ -291,13 +291,13 @@ demo-trace: $(JAR) ## Компилятор: демо с журналами HotSp
 	@set -e -o pipefail; { grep -E 't= +9[.,]5 ' $(TRACE)/demo.txt; grep -E 't= +10[.,]0 ' $(TRACE)/demo.txt; \
 		tools/demo-trace-summary.sh $(TRACE); } | tee $(TRACE)/summary.txt
 
-q2: $(JAR) ## long[] на 1 млн, случайный и отсортированный, с cmov и с if
+branch: $(JAR) ## long[] на 1 млн, случайный и отсортированный, с cmov и с if
 	@$(SHOW) BranchBench -tu ms $(BRIEF)
 
-q3: $(JAR) ## Обход ArrayList<Long> на 10 млн до сортировки и после
+locality: $(JAR) ## Обход ArrayList<Long> на 10 млн до сортировки и после
 	@$(SHOW) 'LocalityBench.sum$$' -p size=10000000 -p order=ALLOCATION,SORTED -tu ms $(BRIEF)
 
-q4: $(JAR) ## Тот же список с условием и запретом cmov
+locality-branch: $(JAR) ## Тот же список с условием и запретом cmov
 	@$(SHOW) LocalityBench.sumIfLargeBranchy -p size=10000000 -p order=ALLOCATION,SORTED -tu ms $(BRIEF)
 
 gc: $(JAR) ## Память: отсортированный список до молодой сборки и после неё
@@ -308,10 +308,10 @@ gc-default: $(JAR) ## Обход списка в порядке добавлен
 	@$(SHOW) 'LocalityBench.sum$$' -p size=10000000 -p order=ALLOCATION,SORTED,SORTED_THEN_YOUNG_GC \
 		-jvmArgsAppend "-XX:+UseG1GC -Xms3g -Xmx3g" -tu ms $(BRIEF)
 
-q5: $(JAR) ## Шаг 1 и шаг 8 на массиве в 32 КБ
+stride-32kb: $(JAR) ## Шаг 1 и шаг 8 на массиве в 32 КБ
 	@$(SHOW) 'StrideBench.stride(1|8)$$' -p size=4096 $(BRIEF)
 
-q6: $(JAR) ## Шаги 1, 8 и 16 на массиве в 512 МБ
+stride-512mb: $(JAR) ## Шаги 1, 8 и 16 на массиве в 512 МБ
 	@$(SHOW) 'StrideBench.stride(1|8|16)$$' -p size=67108864 -tu ms $(BRIEF)
 
 probe: $(JAR) ## Память: время обхода 512 МБ при разных шагах и с дополнительными чтениями, секунды

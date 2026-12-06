@@ -52,7 +52,7 @@ deck "# Too tall" "" "$(lines 30)" "" "---" "" \
   "# Outside" "" '<div style="position:relative;left:-300px;width:200px">left of the slide</div>' "" "---" "" \
   "# Covered hint" "" \
   '<div style="position:absolute;bottom:0;left:0;width:900px;height:60px;background:#ddd">low</div>' "" \
-  '<div class="run">make q1</div>' "" "---" "" \
+  '<div class="run">make toggle</div>' "" "---" "" \
   "# No picture" "" "![](charts/none.svg)" "" "---" "" \
   "# Small picture" "" "![w:100](charts/whole.svg)" "" "---" "" \
   "# Clipped" "" '<div style="height:30px;overflow:hidden">one<br>two<br>three<br>four</div>' "" "---" "" \

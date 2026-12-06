@@ -324,7 +324,7 @@ section .cols > div > p {
   margin: 0;
 }
 
-/* How to repeat the experiment of a slide: <div class="run">make q1</div> */
+/* How to repeat the experiment of a slide: <div class="run">make toggle</div> */
 /* The hint is positioned absolutely, so it takes no height from the other blocks */
 section .run {
   position: absolute;
