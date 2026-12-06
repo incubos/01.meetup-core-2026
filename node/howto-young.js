@@ -14,7 +14,7 @@ if (process.argv[2] === undefined) {
   execFileSync(process.execPath, [...base, __filename, 'настройки по умолчанию'], { stdio: 'inherit' });
   execFileSync(process.execPath, [...base, ...bigYoung, __filename, 'semi-space 512 МБ'], { stdio: 'inherit' });
 } else {
-  const n = 5_000_000;
+  const n = 10_000_000;
   const step = 1000;
   const objects = new Array(n);
   const numbers = new Float64Array(n);

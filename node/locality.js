@@ -23,14 +23,14 @@ function time(f, a) {
 
 if (process.argv[2] === undefined) {
   const base = ['--expose-gc', '--max-old-space-size=1800'];
-  console.log('5 млн объектов {v}, время одного прохода\n');
+  console.log('10 млн объектов {v}, время одного прохода\n');
   console.log('Настройки по умолчанию');
   execFileSync(process.execPath, [...base, __filename, 'run'], { stdio: 'inherit' });
   const bigYoung = ['--min-semi-space-size=512', '--max-semi-space-size=512'];
   console.log('\nМолодое поколение увеличено: ' + bigYoung.join(' '));
   execFileSync(process.execPath, [...base, ...bigYoung, __filename, 'run'], { stdio: 'inherit' });
 } else {
-  const n = 5_000_000;
+  const n = 10_000_000;
   const objects = new Array(n);
   const numbers = new Float64Array(n);
   for (let i = 0; i < n; i++) { const v = (Math.random() * 2 ** 20) | 0; objects[i] = { v }; numbers[i] = v; }

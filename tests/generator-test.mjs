@@ -177,7 +177,7 @@ const cases = [
   { file: 'results/extra/howto-node-dictionary.txt', changes: [[/^Node v[\d.]+$/m, 'Node v0.0.1']],
     expected: 'режим словаря проверен той же версией Node.js', args: ['24'] },
   { file: 'results/extra/howto-node-young.txt',
-    changes: [[/(умолчанию +в молодом поколении после сортировки )0/, '$15000']],
+    changes: [[/(умолчанию +в молодом поколении после сортировки )0/, '$110000']],
     expected: 'по умолчанию объекты к сборке уже в старом поколении', args: ['21'] },
   { file: 'results/extra/howto-node-young.txt', changes: [[/^Node v[\d.]+$/m, 'Node v0.0.1']],
     expected: 'молодое поколение проверено той же версией Node.js', args: ['21'] },

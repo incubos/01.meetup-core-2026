@@ -1998,7 +1998,7 @@ charts['21-node-gc'] = () => {
   });
   const groups = [
     group('по умолчанию', 'объекты уже в старом поколении', defaults),
-    group('большое молодое поколение', 'объекты ещё в молодом поколении', young, 1),
+    group('большое молодое поколение', 'почти все объекты ещё в молодом', young, 1),
   ];
   const [oldBefore, oldAfter] = [groups[0].bars[1].value, groups[0].bars[2].value];
   const [youngBefore, youngAfter] = [groups[1].bars[1].value, groups[1].bars[2].value];
@@ -2021,15 +2021,17 @@ charts['21-node-gc'] = () => {
   const inYoung = ['настройки по умолчанию', 'semi-space 512 МБ']
     .map(label => record.join('\n')
       .match(new RegExp(
-        `^${label} +в молодом поколении после сортировки (\\d+) из 5000, после сборки (\\d+) из 5000$`, 'm'))
-      ?.slice(1).join(' и '));
+        `^${label} +в молодом поколении после сортировки (\\d+) из 10000, после сборки (\\d+) из 10000$`, 'm'))
+      ?.slice(1).map(Number) ?? []);
   expect('21', record[0] === `Node ${lines('node/version.txt')[0]}`,
     'молодое поколение проверено той же версией Node.js, что и замеры', record[0]);
-  expect('21', inYoung.join(', ') === '0 и 0, 5000 и 5000',
-    'по умолчанию объекты к сборке уже в старом поколении, а с большим молодым поколением все в молодом', ...inYoung);
+  // Of 10000 sampled objects. With the large young generation a few objects may already be old.
+  expect('21', inYoung[0].join(' и ') === '0 и 0' && inYoung[1].length === 2 && inYoung[1].every(count => count >= 9900),
+    'по умолчанию объекты к сборке уже в старом поколении, а с большим молодым не меньше 99 % в молодом',
+    ...inYoung.map(counts => counts.join(' и ')));
   const colors = [[C.dark, 'порядок создания'], [C.red, 'после сортировки'], [C.green, 'после сборки']];
   return frame(
-    `5 млн объектов, время прохода, мс. ${nodeVersion()}, ${machine()}`,
+    `10 млн объектов, время прохода, мс. ${nodeVersion()}, ${machine()}`,
     legend(60, 140, colors, { step: 460 }),
     groupedBars({ digits: 1, top: 230, base: 620, width: 140, groups }),
   );
@@ -2170,7 +2172,7 @@ function slideLines() {
       .map(label => node('locality', label, 'Настройки по умолчанию') / 1e6);
   expect('slides', nodeOrders[1] > nodeOrders[0] * 2, 'в Node после сортировки время обхода выросло более чем вдвое',
     ...nodeOrders);
-  expect('slides', lines('node/locality.txt')[0].startsWith('5 млн объектов'), 'в опыте Node.js 5 млн объектов');
+  expect('slides', lines('node/locality.txt')[0].startsWith('10 млн объектов'), 'в опыте Node.js 10 млн объектов');
   const nodeLocality = nodeOrders.map(short);
   const q4 = ['SORTED', 'ALLOCATION'].map(order => short(list('sumIfLargeBranchy', order, big) / 1e6));
   const serialGc = ['SORTED', 'SORTED_THEN_YOUNG_GC'].map(order => short(list('sum', order, big) / 1e6));
@@ -2254,7 +2256,7 @@ function slideLines() {
     `**AOT, вес зашит при сборке:** цикла нет, ${ru(baked.big.staticFinal, 1)} нс на вызов`,
     `- Вызов с нулём: Java ${ru(javaZero, 1)} нс, Node.js ${ru(nodeZero, 2)} мс`
       + '\n- V8 убрал `& 0`, но оставил чтения и умножения',
-    `- Node.js, 5 млн объектов: после сортировки ${nodeLocality[1]} мс вместо ${nodeLocality[0]}`,
+    `- Node.js так же: после сортировки ${nodeLocality[1]} мс вместо ${nodeLocality[0]}`,
     `**Итог.** \`long\` в массиве: 8 байт. Объект \`Long\`: ${longBytes} и ещё ссылка на него.`,
     `* **Сортировка переставила только ссылки,** и обход списка стал ${times(q3)} медленнее`,
     `* **Молодая сборка переложила объекты:** обход ${serialGc.join(' → ')} мс (Serial GC, молодое поколение 2 ГБ)`,
