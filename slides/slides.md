@@ -91,7 +91,7 @@ for (let i = 0; i < objs.length; i++)   // Node.js: массив из 5 млн �
 
 </div>
 
-<div class="run">make locality · Node: make node-locality · long[]: make bench BENCH=LocalityBench.primitiveSum JMH="-p size=10000000"</div>
+<div class="run">Java: make locality · Node.js: make node-locality · контроль long[]: make bench BENCH=LocalityBench.primitiveSum JMH="-p size=10000000"</div>
 
 <!--
 Клики: сначала только long[], затем список в порядке добавления, список после сортировки, Node.js, контроль.
@@ -263,7 +263,7 @@ Semi-space — одна из областей молодого поколени�
 | промахи кэша (Linux) | `perf stat -e cache-misses -- <команда>` | то же |
 | размер линии кэша L2 (macOS на M3) | `sysctl hw.cachelinesize` | то же |
 
-<div class="run">make howto (сборки мусора и JOL)</div>
+<div class="run">make howto: примеры вывода этих флагов (сборки мусора и JOL)</div>
 
 <!--
 Сказать: флаги встроены в рантаймы, perf и sysctl даёт система, а библиотеку JOL подключают отдельно.
@@ -301,7 +301,7 @@ for (int i = 0; i < a.length; i += 8) s += a[i];   // каждое восьмо�
 
 </div>
 
-<div class="run">make stride-32kb · все шаги: make bench BENCH=StrideBench JMH="-p size=4096"</div>
+<div class="run">шаги 1 и 8: make stride-32kb · все шаги: make bench BENCH=StrideBench JMH="-p size=4096"</div>
 
 <!--
 Клики: сначала только код, затем по столбцу на клик от шага 1 до шага 64, затем пояснение под графиком.
@@ -373,7 +373,7 @@ for (int i = 0; i < a.length; i += 8) s += a[i];   // каждое восьмо�
 
 </div>
 
-<div class="run">make stride-512mb · все шаги: make bench BENCH=StrideBench JMH="-p size=67108864 -tu ms"</div>
+<div class="run">шаги 1 и 8: make stride-512mb · все шаги: make bench BENCH=StrideBench JMH="-p size=67108864 -tu ms"</div>
 
 <!--
 Клики: сначала только шаги 1 и 8, затем остальные шаги и подпись, затем строка про шаги 2 и 16.
@@ -508,7 +508,7 @@ for (int i = 0; i < a.length; i += 4) {                         // четыре 
 
 </div>
 
-<div class="run">make probe-cache · 32 КБ: make stride-32kb · машинный код: make asm → results/extra/asm-sum-one.s и asm-sum-four.s</div>
+<div class="run">суммы на 512 МБ: make probe-cache · 32 КБ: make stride-32kb · машинный код: make asm → results/extra/asm-sum-one.s и asm-sum-four.s</div>
 
 <!--
 Клики: сначала код одной суммы и столбцы одной суммы и шага 8, затем код четырёх сумм, затем их столбец,
@@ -737,7 +737,7 @@ results/jmh/BranchBench.json.
 
 </div>
 
-<div class="run">make branch · листинги: make asm → results/extra/: asm-sum-cmov.s, asm-sum-if.s и asm-sum-mixed.s</div>
+<div class="run">время: make branch · листинги: make asm → results/extra/: asm-sum-cmov.s, asm-sum-if.s и asm-sum-mixed.s</div>
 
 <!--
 Клики: сначала только настройки по умолчанию, затем пояснение про cmov, затем if без cmov с флагом,
@@ -883,13 +883,13 @@ if (v >= THRESHOLD) sum += v;      // if без замены на cmov: -XX:Cond
 
 <div class="with-3">
 
-- Сортировка и молодая сборка Serial: объекты снова подряд, `if` предсказуем, 4,6 мс
+После сортировки и сборки: объекты снова подряд, `if` предсказуем, 4,6 мс
 
 </div>
 
 <div data-marpit-fragment>
 
-**Вывод.** Одна сортировка замедлила обход: 35 → 56 мс. Сортировка и сборка ускорили: 35 → 4,6 мс.
+**Вывод.** Только сортировка: 35 → 56 мс. Сортировка и сборка: 35 → 4,6 мс.
 
 </div>
 
@@ -1025,7 +1025,7 @@ for (long v : data) s += mix(v) * WEIGHT;
 <img data-marpit-fragment src="charts/02-toggle-time-vs-size.svg">
 </p>
 
-<div class="run">make toggle · весь график: make bench BENCH='TogglesBench.(beanField|staticFinal)' JMH="-p weight=0"</div>
+<div class="run">10 млн: make toggle · весь график: make bench BENCH='TogglesBench.(beanField|staticFinal)' JMH="-p weight=0"</div>
 
 <!--
 Клики: вес в поле уже видели, затем static final, затем разница.
@@ -1125,7 +1125,7 @@ ret                            ; return x0;
 
 </div>
 
-<div class="run">HotSpot: make steady · GraalVM Native Image: make native · make native-baked</div>
+<div class="run">HotSpot: make steady · Native Image, вес при запуске: make native · вес зашит: make native-baked</div>
 
 <!--
 Клики: три клетки строки AOT, три клетки строки JIT, затем AOT с зашитым весом, затем вывод.
@@ -1164,7 +1164,7 @@ JIT компилирует во время работы, когда нулево
 
 </div>
 
-<div class="run">make trust · листинг с double: make asm → results/extra/asm-trust-double.s</div>
+<div class="run">время: make trust · листинг с double: make asm → results/extra/asm-trust-double.s</div>
 
 <!--
 Клики: сначала static final и record, затем поля объекта с пояснением, затем double с выводом.
@@ -1433,7 +1433,7 @@ for (let i = 0; i < data.length; i++) s ^= mix(data[i]) & 0;      // 0 прям�
 
 </div>
 
-<div class="run">make node-constant · машинный код: make node-asm (macOS ARM64)</div>
+<div class="run">время: make node-constant · машинный код: make node-asm (macOS ARM64)</div>
 
 <!--
 Клики: код трёх циклов, затем маска из параметра, затем const и ноль в коде с подписью, затем пустой цикл и вывод.
@@ -1553,7 +1553,7 @@ eor   w9, w9, w9, lsr #16      ; w9 ^= w9 >>> 16;     // конец mix
 
 </div>
 
-<div class="run">make node-shapes-real · режим словаря: node --allow-natives-syntax node/howto-dictionary.js</div>
+<div class="run">время: make node-shapes-real · режим словаря: node --allow-natives-syntax node/howto-dictionary.js</div>
 
 <!--
 Клики: сначала все поля сразу, затем поле позже, затем delete с пояснением, затем вывод.
@@ -1576,7 +1576,7 @@ eor   w9, w9, w9, lsr #16      ; w9 ^= w9 >>> 16;     // конец mix
 | машинный код | `PrintAssembly` и библиотека `hsdis` | `--print-opt-code` |
 | одна ли форма у объектов | — | `%HaveSameMap` с `--allow-natives-syntax` |
 
-<div class="run">make howto · make asm · make node-asm</div>
+<div class="run">make howto: примеры вывода этих флагов · машинный код: make asm (Java), make node-asm (Node.js)</div>
 
 <!--
 Сказать: журнал компиляции и машинный код показывают, что сделал компилятор на самом деле.
@@ -1657,36 +1657,22 @@ section { font-size: 28px; }
 
 ## Что унести с собой
 
-<style scoped>
-section { font-size: 27px; }
-</style>
-
-Здравый смысл ошибся трижды:
-
-- сортировка замедлила обход **в 13 раз**
-- в 8 раз меньше чисел на 512 МБ: быстрее лишь **в 2,2 раза**
-- целый цикл **исчез**
-
-1) **Замеряйте на своём объёме:** на маленьком списке эффект слабее
-2) **Горячие данные держите подряд:** `long[]`, типизированные массивы
-3) **Удивил замер — спускайтесь:** журналы GC и JIT, потом машинный код
+* **Замеряйте** на своих данных и своём объёме
+* **Данные держите подряд:** `long[]`, типизированные массивы
+* **Удивил замер?** Журналы GC и JIT, затем машинный код
 
 <div data-marpit-fragment>
 
-Приёмы — для горячих циклов. В остальном коде важнее читаемость.
-
-</div>
-
-<div data-marpit-fragment>
-
-Код, слайды и заметки: https://github.com/incubos/01.meetup-core-2026
+Код и слайды: https://github.com/incubos/01.meetup-core-2026
 
 **Вопросы?**
 
 </div>
 
 <!--
-Клики: три ошибки здравого смысла и три привычки, затем про читаемость, затем ссылка и вопросы.
+Клики: по одной привычке, затем ссылка и вопросы.
+Сказать: здравый смысл ошибся трижды: сортировка замедлила обход в 13 раз, в 8 раз меньше чисел на 512 МБ дали
+ускорение лишь в 2,2 раза, а целый цикл исчез. Эти приёмы нужны в горячих циклах, в остальном коде важнее читаемость.
 Сказать: вот зачем понимать, что скрывает строчка кода. Без этого прогноз не сходится, а замер нечем объяснить.
 Журналы: -Xlog:gc и -XX:+PrintCompilation в Java, --trace-gc и --trace-opt в Node.js.
 Этот слайд оставить на экране во время вопросов.
@@ -1732,7 +1718,7 @@ G1 с молодым поколением по умолчанию и Serial с 2
 
 Все пробы: RESEARCH.md, раздел «Почему шаг 16 медленнее шага 8».
 
-<div class="run">make probe-cache · make probe · счётчики отдельной пробы на 256 МБ: make probe-misses</div>
+<div class="run">суммы: make probe-cache · шаги: make probe · счётчики отдельной пробы на 256 МБ: make probe-misses</div>
 
 <!--
 Пробы показывают,
@@ -1769,7 +1755,7 @@ G1 с молодым поколением по умолчанию и Serial с 2
 
 ![](charts/16-what-limits-the-step.svg)
 
-<div class="run">make bench BENCH=StrideBench · пересчёт на 128 байт: RESEARCH.md · суммы: make probe-cache</div>
+<div class="run">все шаги: make bench BENCH=StrideBench · пересчёт на 128 байт: RESEARCH.md · суммы: make probe-cache</div>
 
 ---
 
@@ -2111,7 +2097,7 @@ section { font-size: 25px; }
 
 Что записали журналы, смотрите на следующем слайде. Разбор по исходникам HotSpot: README, раздел «Почему в демо медленное окно после второго переключения на 0».
 
-<div class="run">make demo · с журналами HotSpot: make demo-trace</div>
+<div class="run">демо: make demo · с журналами HotSpot: make demo-trace</div>
 
 ---
 
