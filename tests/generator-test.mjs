@@ -137,7 +137,7 @@ const cases = [
     expected: 'маска в циклах с xor прочитана из поля класса CacheProbe' },
   { file: 'results/extra/asm-stride1.s', fixture: 'tests/fixtures/asm-stride1.s',
     changes: [['ldr w29, [x1, #0x10]', 'ldr w29, [x1, #16]']], expected: null },
-  { file: 'README.md', changes: [['медленнее, чем с одной»', 'медленнее, чем с двумя»']],
+  { file: 'README.md', changes: [['разные формы объектов»', 'равные формы объектов»']],
     expected: 'Документы называют слайды, которых нет' },
   { file: slides, changes: [otherNumber(/(\| по умолчанию \| случайные \| меньше 0,001 \| )(\d,\d)/)],
     expected: slideLine },

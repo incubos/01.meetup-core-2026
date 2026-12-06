@@ -115,7 +115,12 @@ section > :is(p:has(> img:only-child), .steps) ~ :is([data-marpit-fragment], [cl
     visibility: hidden;
   }
 
-  body[data-bespoke-view='overview'] [class|='with'] {
+  /* The right option of a vote appears with the last picture of the chart */
+  section:has(> .steps > img[data-bespoke-marp-fragment='inactive']) > .answer {
+    visibility: hidden;
+  }
+
+  body[data-bespoke-view='overview'] :is([class|='with'], .answer) {
     visibility: visible;
   }
 }

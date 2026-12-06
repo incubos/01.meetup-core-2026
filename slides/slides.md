@@ -67,7 +67,7 @@ for (let i = 0; i < objs.length; i++)   // Node.js: массив из 5 млн �
 
 ---
 
-## Обход отсортированного списка стал в 13 раз медленнее
+## Обход списка до и после сортировки
 
 <div class="answer">Ответ: C</div>
 
@@ -136,7 +136,7 @@ for (let i = 0; i < objs.length; i++)   // Node.js: массив из 5 млн �
 
 <!-- _class: memory -->
 
-## Сортировка переставила только ссылки
+## Что сортировка изменила в памяти
 
 <p class="steps">
 <img src="charts/10-memory-layout.1.svg">
@@ -175,7 +175,7 @@ for (let i = 0; i < objs.length; i++)   // Node.js: массив из 5 млн �
 
 <!-- _class: memory -->
 
-## После молодой сборки скорость вернулась
+## Тот же список после молодой сборки мусора
 
 <p class="steps">
 <img src="charts/12-young-gc.1.svg">
@@ -217,7 +217,7 @@ for (let i = 0; i < objs.length; i++)   // Node.js: массив из 5 млн �
 
 <!-- _class: memory -->
 
-## Node.js: сборка помогла при большом молодом поколении
+## Node.js: тот же обход после сборки мусора
 
 <p class="steps">
 <img src="charts/21-node-gc.1.svg">
@@ -275,7 +275,7 @@ Semi-space — одна из областей молодого поколени�
 
 <!-- _class: memory -->
 
-## На 32 КБ шаг 8 быстрее шага 1 в 9 раз
+## Шаг 1 и шаг 8 на 32 КБ
 
 ```java
 for (int i = 0; i < a.length; i += 1) s += a[i];   // все числа long[]
@@ -338,7 +338,7 @@ for (int i = 0; i < a.length; i += 8) s += a[i];   // каждое восьмо�
 
 <!-- _class: memory -->
 
-## На 512 МБ шаг 8 быстрее шага 1 лишь в 2,2 раза
+## Шаг 1 и шаг 8 на 512 МБ
 
 <div class="answer">Ответ: C</div>
 
@@ -368,7 +368,7 @@ for (int i = 0; i < a.length; i += 8) s += a[i];   // каждое восьмо�
 
 <!-- _class: memory -->
 
-## Шагу 8 нужны те же линии, что и шагу 1
+## Какие линии кэша читает шаг 8
 
 <p class="steps">
 <img src="charts/15-cache-lines.1.svg">
@@ -448,7 +448,7 @@ for (int i = 0; i < a.length; i += 8) s += a[i];   // каждое восьмо�
 
 <!-- _class: cpu -->
 
-## Полный проход сдерживали сложения, а не память
+## Что сдерживало полный проход?
 
 <p class="steps">
 <img src="charts/25-step-one-sums.1.svg">
@@ -611,7 +611,7 @@ for (let i = 0; i < a.length; i++)   // Node.js: Int32Array, 1 млн чисел
 
 <!-- _class: cpu -->
 
-## Один цикл, два ответа: в Java не быстрее, в Node.js в 4 раза быстрее
+## Цикл с if до и после сортировки
 
 <div class="answer">Ответ: Java — B, Node.js — A</div>
 
@@ -649,7 +649,7 @@ results/jmh/BranchBench.json.
 
 <!-- _class: cpu -->
 
-## В Java сортировка не помогла: C2 убрал переход
+## Почему в Java сортировка не помогла
 
 <p class="steps">
 <img src="charts/07-branch-vs-cmov-times.1.svg">
@@ -790,7 +790,7 @@ if (v >= THRESHOLD) sum += v;      // if без замены на cmov: -XX:Cond
 
 <!-- _class: cpu -->
 
-## Сортировка списка замедлила и цикл с if
+## Список с if до и после сортировки
 
 <div class="answer">Ответ: B</div>
 
@@ -905,7 +905,7 @@ mix — чистая функция без побочных эффектов, д
 
 <!-- _class: compiler -->
 
-## Цикл исчез: вызов примерно в 10 миллионов раз быстрее
+## Вес 0: static final и обычное поле
 
 <div class="answer">Ответ: D</div>
 
@@ -937,7 +937,7 @@ mix — чистая функция без побочных эффектов, д
 
 <!-- _class: compiler -->
 
-## C2 подставил ноль и выбросил всё, что стало не нужно
+## Что C2 сделал с циклом
 
 <p class="steps">
 <img src="charts/03-c2-folding.1.svg">
@@ -997,7 +997,7 @@ ret
 
 <!-- _class: compiler -->
 
-## Вес, заданный при запуске, видит JIT, а AOT — нет
+## Вес задан при запуске: JIT и AOT
 
 <p class="steps">
 <img src="charts/06-jit-vs-aot.1.svg">
@@ -1086,7 +1086,7 @@ JIT компилирует во время работы, когда нулево
 
 <!-- _class: compiler -->
 
-## Цикл остался и с volatile-флагом, и с поиском в Map
+## Флаг выключен: когда C2 пропускает обход
 
 <p class="steps">
 <img src="charts/23-java-flags.1.svg">
@@ -1266,7 +1266,7 @@ V8 делает так же: компилирует под увиденное и
 
 <!-- _class: compiler -->
 
-## Node.js: V8 оставил цикл даже с нулём прямо в коде
+## Node.js: ноль прямо в коде
 
 <p class="steps">
 <img src="charts/18-node-constant.1.svg">
@@ -1306,7 +1306,7 @@ TurboFan, старший оптимизирующий компилятор V8, �
 
 <!-- _class: compiler -->
 
-## Node.js: восемь форм объектов — обход в 3,7 раза медленнее, чем с одной
+## Node.js: один цикл, разные формы объектов
 
 <p class="steps">
 <img src="charts/19-node-shapes.1.svg">
@@ -1350,7 +1350,7 @@ TurboFan, старший оптимизирующий компилятор V8, �
 
 <!-- _class: compiler -->
 
-## Node.js: delete у половины объектов замедлил обход в 6 раз
+## Node.js: delete у половины объектов
 
 <style scoped>
 section > .steps ~ div > p { font-size: 23px; line-height: 1.3; }
@@ -1436,7 +1436,7 @@ section { font-size: 28px; }
 
 ---
 
-## Сортировка сильнее замедлила обход большого списка
+## Сортировка: маленький список и большой
 
 <div class="cols big">
 <div>

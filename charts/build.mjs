@@ -1996,21 +1996,21 @@ function voteAnswers() {
     ['Станет в разы быстрее', 'Почти не изменится', 'Станет в разы медленнее'])}`;
   const nodeBranch = ['отсортированный, с if', 'случайный, с if'].map(label => node('branch', label));
   return [
-    [`## Обход отсортированного списка стал ${times(q3)} медленнее`,
+    ['## Обход списка до и после сортировки',
       change('## Список отсортировали. Что станет с его обходом?', q3, 1.25,
         ['Станет быстрее', 'Не изменится', 'Станет медленнее'])],
-    [`## На 512 МБ шаг 8 быстрее шага 1 лишь ${times(q6)}`,
+    ['## Шаг 1 и шаг 8 на 512 МБ',
       fitting('## Тот же код на 512 МБ: насколько быстрее теперь?', q6)],
-    [`## Один цикл, два ответа: в Java не быстрее, в Node.js ${times(nodeBranch[1] / nodeBranch[0])} быстрее`,
+    ['## Цикл с if до и после сортировки',
       `${sortedIf('Java', branchBench('sumIfLarge', true) / branchBench('sumIfLarge', false))},`
         + ` ${sortedIf('Node.js', nodeBranch[0] / nodeBranch[1])}`],
     // The options: the list before the sort is slower, the list after the sort is slower or neither
-    ['## Сортировка списка замедлила и цикл с if', change(
+    ['## Список с if до и после сортировки', change(
       '## Такой же список, теперь с if. Когда обход медленнее?',
       list('sumIfLargeBranchy', 'SORTED') / list('sumIfLargeBranchy', 'ALLOCATION'), 1.25,
       ['До сортировки: память подряд, `if` не угадать', 'Примерно одинаково',
         'После сортировки: `if` предсказуем, память вразброс'])],
-    [`## Цикл исчез: вызов примерно ${times(q1)} быстрее`,
+    ['## Вес 0: static final и обычное поле',
       fitting('## Фича выключена. Сколько стоит цикл?', q1)],
   ];
 }
@@ -2039,8 +2039,6 @@ function voteOptions(title) {
 function slideLines() {
   const list = (method, order, size) => jmh('LocalityBench', method, { size, order });
   const big = 10000000;
-  const toggle = method => jmh('TogglesBench', method, { weight: 0, size: big });
-  const q1 = toggle('beanField') / toggle('staticFinal');
   const q3 = list('sum', 'SORTED', big) / list('sum', 'ALLOCATION', big);
   const small = [list('sum', 'ALLOCATION', 10000), list('sum', 'SORTED', 10000)];
   const inCache = javaStrides(4096);
@@ -2048,7 +2046,6 @@ function slideLines() {
   const q5 = times(inCache[0] / inCache[3]);
   const q6 = times(inMemory[0] / inMemory[3]);
   const sixteen = stepSixteen(inMemory[4] / inMemory[3]);
-  const deleteTip = ['все поля заданы сразу', 'поле удалено через delete'].map(label => node('shapes-real', label));
   const periodRow = probeLookup('extra/cache-probe.txt');
   const periodTitle = 'step of 128 bytes and one read at +64 B every `period` iterations';
   const probe = ['never', 'period 16384', 'period 64'].map(name => periodRow(periodTitle, name).ms);
@@ -2091,7 +2088,6 @@ function slideLines() {
   const traced = slowWindowTrace();
   const slowEnd = lagging?.end ?? 0;
   expect('slides', slowEnd === 9.5, 'в демо медленное окно заканчивается на отметке 9,5 с', slowEnd);
-  const shapes = [1, 8].map(kinds => node('shapes', `форм объектов: ${kinds}`));
   const nodeBranch = ['случайный, с if', 'отсортированный, с if'].map(label => node('branch', label));
   const votes = voteAnswers();
   const answers = votes.map(([title, letter]) => `${title}\n\n<div class="answer">Ответ: ${letter}</div>`);
@@ -2147,7 +2143,6 @@ function slideLines() {
       + ` дали ускорение лишь **${q6}**, а целый цикл **исчез**.`,
     `Список на 10 тыс. объектов занимает около ${listBytes / 1000} КБ и умещается в кэш L2, на 10 млн — около`
       + ` ${listBytes / 1000} МБ. На каком объёме вы проверите свой цикл?`,
-    `## Обход отсортированного списка стал ${times(q3)} медленнее`,
     `В Node.js похоже: обход 5 млн объектов после сортировки — ${nodeLocality[1]} мс вместо ${nodeLocality[0]}.`,
     `**Совет.** Число \`long\` в массиве занимает 8 байт, а объект \`Long\` здесь ${longBytes}, и на него нужна ещё`
       + ' ссылка. Проверяйте свои объекты через JOL.',
@@ -2158,10 +2153,8 @@ function slideLines() {
       + ` ${times(nodeBranch[0] / nodeBranch[1])}`,
     `* **Порядок объектов значил больше:** с непредсказуемым \`if\` ${q4[1]} мс, с объектами вразброс ${q4[0]} мс`,
     ...answers,
-    `## На 512 МБ шаг 8 быстрее шага 1 лишь ${q6}`,
     // The diagram of the lines reads every eighth long
     'При шаге 8 на схеме читаем в 8 раз меньше чисел, но затрагиваем те же линии.',
-    `## Цикл исчез: вызов примерно ${times(q1)} быстрее`,
     // A ratio and the size of its list stand in one column
     `**${times(small[1] / small[0])}**\n\n10 тыс. объектов`,
     `**${times(q3)}**\n\n10 млн объектов`,
@@ -2169,7 +2162,6 @@ function slideLines() {
       + ` ${g.sorted} мс, в порядке добавления ${g.allocation} мс.`,
     `- В пробе такая сборка перенесла ${movedShare} % объектов списка, а ещё одна прошла при заполнении списка`,
     `- С молодым поколением 2 ГБ G1 в пробе перенёс все объекты, и обход занял ${short(layout[1].collected.pass)} мс`,
-    `## На 32 КБ шаг 8 быстрее шага 1 ${q5}`,
     `- На каждые 128 байт массива проход с шагом 16 читает один \`long\` вместо двух, а идёт ${sixteen}`,
     `- Если изредка читать ещё и вторую 64-байтную половину этих 128 байт, проход ускоряется: с ${ru(probe[0], 1)} до`
       + ` ${ru(probe[1], 1)} мс`
@@ -2198,9 +2190,7 @@ function slideLines() {
       + ` C2 собрал эту версию на отметке`
       + ` ${ru(traced.trace.entered[0].at, 1)} с, до первого переключения. До отметки ${ru(traced.bound - 0.002, 3)} с`
       + ` событий интерпретатора для \`scoreDynamic\` за прогон было ${traced.trace.eventsBefore}.`,
-    `## Node.js: delete у половины объектов замедлил обход ${times(deleteTip[1] / deleteTip[0])}`,
     `## G1 с молодым поколением по умолчанию в этом запуске перенёс ${movedShare} % объектов списка`,
-    `## Node.js: восемь форм объектов — обход в ${ru(shapes[1] / shapes[0], 1)} раза медленнее, чем с одной`,
     ...branchSlideLines(),
   ];
 }
