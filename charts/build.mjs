@@ -1422,8 +1422,8 @@ charts['13-stride-32kb'] = () => {
   const faster = us.every((value, i) => i === 0 || value < us[i - 1]);
   expect('13', faster, 'с каждым шагом проход быстрее', ...us);
   return frame(
-    `Проход по long[] в 32 КБ, мкс. JMH, ${jdk('StrideBench')}, ${machine()}`,
-    forecastLegend(760, 170),
+    `Проход по long[] на 4096 чисел, мкс. JMH, ${jdk('StrideBench')}, ${machine()}`,
+    step(1, forecastLegend(760, 170)),
     vbars({
       digits: 2,
       bars: STRIDES.map((step, i) => ({
@@ -1431,6 +1431,7 @@ charts['13-stride-32kb'] = () => {
         value: us[i],
         mark: us[0] / step,
         color: step === 1 || step === 8 ? C.blue : C.bar,
+        step: i || undefined,
       })),
     }),
   );
@@ -2128,7 +2129,8 @@ function slideLines() {
   expect('slides', perNumber[1] < perNumber[0] * 1.1,
     'на 512 МБ время на число у шага 1 превышает время в L1 меньше чем на 10 %', ...perNumber);
   return [
-    `Массив помещается в самый быстрый кэш (L1): шаг 8 читает в 8 раз меньше чисел, а времени тратит ${q5} меньше.`,
+    '4096 чисел `long` — это 32 КБ, массив помещается в самый быстрый кэш (L1). Время почти пропорционально числу'
+      + ` чтений: чисел в 8 раз меньше, времени — ${q5}.`,
     `Шаги 4 и 8 стоят почти одинаково, ${short(inMemory[2] / 1e6)} и ${short(inMemory[3] / 1e6)} мс, хотя шаг 8`
       + ' читает вдвое меньше чисел.',
     `${ru(perNumber[0], 2)} нс на число на 32 КБ и ${ru(perNumber[1], 2)} на 512 МБ: ждём не память, а предыдущее`
