@@ -212,6 +212,8 @@ const cases = [
     expected: 'листинги и журнал V8 сняты на той же версии Node' },
   { file: slides, changes: [['(charts/13-stride-32kb.svg)', '(charts/none.svg)']],
     expected: 'ссылается на несуществующий файл' },
+  { file: slides, changes: [['src="charts/09-list-sum-times.2.svg"', 'src="charts/09-list-sum-times.7.svg"']],
+    expected: 'ссылается на несуществующий файл' },
   { file: 'results/extra/cache-sizes.txt', changes: [[/(perflevel0\.l1dcachesize: )\d+/, '$116384']],
     expected: 'массив на 32 КБ помещается в L1' },
   { file: 'results/extra/cache-sizes.txt', changes: [[/(perflevel1\.l1dcachesize: )\d+/, '$116384']],

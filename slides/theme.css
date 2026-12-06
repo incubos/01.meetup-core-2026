@@ -66,24 +66,27 @@ section li + li {
   margin-top: 12px;
 }
 
+/* A picture is a paragraph made of one picture, or <p class="steps"> with the pictures of one chart click by click:
+   every next picture has more parts of the chart and covers the previous one. */
+
 /* A slide with a picture has smaller margins so the picture is larger */
-section:has(> p > img:only-child) {
+section:has(> :is(p:has(> img:only-child), .steps)) {
   padding: 40px 40px 44px;
 }
 
-section:has(> p > img:only-child) h2 {
+section:has(> :is(p:has(> img:only-child), .steps)) h2 {
   margin-bottom: 12px;
 }
 
-/* A paragraph made of one picture takes all the free height of the slide. The picture fits into it entirely. */
-section > p:has(> img:only-child) {
+/* A picture takes all the free height of the slide and fits into it entirely */
+section > :is(p:has(> img:only-child), .steps) {
   position: relative;
   flex: 1 1 0;
   min-height: 0;
   margin: 0;
 }
 
-section > p:has(> img:only-child) > img {
+section > :is(p:has(> img:only-child), .steps) > img {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -91,11 +94,30 @@ section > p:has(> img:only-child) > img {
   object-fit: contain;
 }
 
-/* Text under a picture is its caption */
-section > p:has(> img:only-child) ~ p {
+/* Text under a picture is its caption, also when a click shows it */
+section > :is(p:has(> img:only-child), .steps) ~ p,
+section > :is(p:has(> img:only-child), .steps) ~ :is([data-marpit-fragment], [class|='with']) > p {
   margin: 10px 0 0;
   font-size: 28px;
   text-align: center;
+}
+
+/* Clicks. An element with the attribute data-marpit-fragment appears at its own click, in the order of the text:
+   <div data-marpit-fragment>, a blank line, the text, a blank line, </div>. A list marked with * or with 1) shows
+   one item a click. <div class="with-3"> after a chart appears together with the third picture of the chart.
+   A file for printing shows everything. */
+@media screen {
+  .steps:has(> img:nth-child(2)[data-bespoke-marp-fragment='inactive']) ~ .with-2,
+  .steps:has(> img:nth-child(3)[data-bespoke-marp-fragment='inactive']) ~ .with-3,
+  .steps:has(> img:nth-child(4)[data-bespoke-marp-fragment='inactive']) ~ .with-4,
+  .steps:has(> img:nth-child(5)[data-bespoke-marp-fragment='inactive']) ~ .with-5,
+  .steps:has(> img:nth-child(6)[data-bespoke-marp-fragment='inactive']) ~ .with-6 {
+    visibility: hidden;
+  }
+
+  body[data-bespoke-view='overview'] [class|='with'] {
+    visibility: visible;
+  }
 }
 
 section pre {
@@ -318,6 +340,11 @@ section .run {
 
 /* The hint is the last child of a slide, so the block before it needs this rule to lose its bottom margin */
 section > :has(+ .run) {
+  margin-bottom: 0;
+}
+
+/* The same for the text inside a block that a click shows */
+section > :is([data-marpit-fragment], [class|='with']):is(:has(+ .run), :last-child) > :last-child {
   margin-bottom: 0;
 }
 
