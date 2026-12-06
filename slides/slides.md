@@ -535,7 +535,7 @@ for (int i = 0; i < a.length; i += 4) {                         // четыре 
 
 ## Четыре суммы в машинном коде
 
-Справа от `;` — то же на Java.
+Справа от `;` — то же на Java, переменные названы по регистрам.
 
 <style scoped>
 section { font-size: 25px; }
@@ -550,14 +550,14 @@ pre { font-size: 15px; }
 
 <!-- listing: results/extra/asm-sum-one.s -->
 ```armasm
-ldp   x16, x17, [x2, #0x10]    ; t0 = a[i]; t1 = a[i+1];
-add   x16, x0, x16             ; s = s + t0;
-ldr   x0, [x2, #0x20]          ; t2 = a[i+2];
-add   x16, x16, x17            ; s = s + t1;  // ждёт строку выше
-ldr   x17, [x2, #0x28]         ; t3 = a[i+3];
-add   x16, x16, x0             ; s = s + t2;  // снова ждёт
+ldp   x16, x17, [x2, #0x10]    ; x16 = a[i]; x17 = a[i+1];
+add   x16, x0, x16             ; x16 = x0 + x16;  // s + a[i]
+ldr   x0, [x2, #0x20]          ; x0 = a[i+2];
+add   x16, x16, x17            ; x16 += x17;  // ждёт строку выше
+ldr   x17, [x2, #0x28]         ; x17 = a[i+3];
+add   x16, x16, x0             ; x16 += x0;  // снова ждёт
 …                              ; … и так 16 раз
-add   x0, x16, x1              ; s = s + t15;
+add   x0, x16, x1              ; x0 = x16 + x1;  // новая s
 ```
 
 </div>
@@ -568,16 +568,16 @@ add   x0, x16, x1              ; s = s + t15;
 
 <!-- listing: results/extra/asm-sum-four.s -->
 ```armasm
-add   x15, x20, x15            ; s3 += a[i+3];
-add   x12, x5, x12             ; s0 += a[i];
-ldr   x11, [x11, #0x40]        ; t6 = a[i+6];
-add   x14, x19, x14            ; s2 += a[i+2];
-add   x13, x7, x13             ; s1 += a[i+1];
-add   w2, w2, #8               ; i += 8;
-add   x20, x15, x16            ; s3 += a[i+7];
-add   x5, x12, x3              ; s0 += a[i+4];
-add   x19, x14, x11            ; s2 += t6;
-add   x7, x13, x4              ; s1 += a[i+5];
+add   x15, x20, x15      ; x15 = x20 + x15;  // s3 + a[i+3]
+add   x12, x5, x12       ; x12 = x5 + x12;  // s0 + a[i]
+ldr   x11, [x11, #0x40]  ; x11 = a[i+6];
+add   x14, x19, x14      ; x14 = x19 + x14;  // s2 + a[i+2]
+add   x13, x7, x13       ; x13 = x7 + x13;  // s1 + a[i+1]
+add   w2, w2, #8         ; w2 += 8;  // i += 8
+add   x20, x15, x16      ; x20 = x15 + x16;  // s3 + a[i+7]
+add   x5, x12, x3        ; x5 = x12 + x3;  // s0 + a[i+4]
+add   x19, x14, x11      ; x19 = x14 + x11;  // s2 + a[i+6]
+add   x7, x13, x4        ; x7 = x13 + x4;  // s1 + a[i+5]
 ```
 
 </div>
@@ -776,11 +776,11 @@ if (v >= THRESHOLD) s += v;
 
 <!-- listing: results/extra/asm-sum-if.s -->
 ```armasm
-ldr   x11, [x11, #0x10]       ; long v = data[i];
-…                              ; x8 = порог
-cmp   x11, x8                  ; сравнить v с порогом
-b.lt  дальше                   ; if (v < порог) continue;
-add   x0, x0, x11              ; s += v;
+ldr   x11, [x11, #0x10]   ; x11 = data[i];  // v
+…                         ; x8 = порог
+cmp   x11, x8             ; сравнить x11 и x8
+b.lt  дальше              ; if (x11 < x8) goto дальше;
+add   x0, x0, x11         ; x0 += x11;  // s += v
 дальше:
 ```
 
@@ -796,12 +796,12 @@ long t = s + v;  s = v >= THRESHOLD ? t : s;
 
 <!-- listing: results/extra/asm-sum-cmov.s -->
 ```armasm
-ldr   x12, [x12, #0x10]       ; long v = data[i];
-add   x13, x0, x12             ; long t = s + v;  // всегда
-…                              ; x8 = порог
-cmp   x12, x8                  ; сравнить v с порогом
+ldr   x12, [x12, #0x10]   ; x12 = data[i];  // v
+add   x13, x0, x12        ; x13 = x0 + x12;  // s + v, всегда
+…                         ; x8 = порог
+cmp   x12, x8             ; сравнить x12 и x8
 …
-csel  x0, x0, x13, lt          ; s = v < порог ? s : t;
+csel  x0, x0, x13, lt     ; x0 = x12 < x8 ? x0 : x13;
 ```
 
 </div>
@@ -826,7 +826,7 @@ csel  x0, x0, x13, lt          ; s = v < порог ? s : t;
 
 <!-- _class: question cpu -->
 
-## Такой же список, теперь с if. Когда обход медленнее?
+## Тот же список с if. Когда обход медленнее?
 
 ```java
 long v = list.get(i);              // такой же ArrayList<Long> на 10 млн
@@ -835,8 +835,14 @@ if (v >= THRESHOLD) sum += v;      // if без замены на cmov: -XX:Cond
 
 <div data-marpit-fragment>
 
-- **A** До сортировки: память подряд, `if` не угадать
-- **B** После сортировки: `if` предсказуем, память вразброс
+До сортировки объекты лежат подряд, но `if` непредсказуем. После сортировки `if` предсказуем, но объекты вразброс.
+
+</div>
+
+<div data-marpit-fragment>
+
+- **A** Медленнее до сортировки
+- **B** Медленнее после сортировки
 - **C** Примерно одинаково
 
 </div>
@@ -844,7 +850,7 @@ if (v >= THRESHOLD) sum += v;      // if без замены на cmov: -XX:Cond
 <div class="run">make locality-branch</div>
 
 <!--
-Клики: варианты ответа.
+Клики: что меняет сортировка, затем варианты ответа.
 Сказать: здесь сходятся обе части, память и процессор.
 Флаг запрещает C2 заменять if на cmov: так переход остаётся, как в Node.js, и его есть смысл угадывать.
 После сортировки ответ условия меняется раз за проход, зато соседние ссылки ведут к разбросанным объектам.
@@ -1036,11 +1042,11 @@ mix — чистая функция без побочных эффектов, д
 
 <!-- listing: results/extra/asm-score-static.s -->
 ```armasm
-ldr   w10, [x1, #0xc]          ; int n = data.length;
+ldr   w10, [x1, #0xc]          ; w10 = data.length;
 …
-mov   x0, xzr                  ; long result = 0;
+mov   x0, xzr                  ; x0 = 0;  // результат
 …
-ret                            ; return result;
+ret                            ; return x0;
 ```
 
 <div data-marpit-fragment>
@@ -1286,12 +1292,12 @@ static int score(int x) {
 
 <!-- listing: results/extra/asm-guard.s -->
 ```armasm
-cmp   w1, #0x2a            ; сравнить x и 42
-b.eq  ловушка              ; if (x == 42) goto ловушка;
-add   w10, w1, w1, lsl #1  ; int t = x + (x << 1);  // x * 3
-add   w0, w10, #1          ; int result = t + 1;
+cmp   w1, #0x2a            ; сравнить w1 и 42
+b.eq  ловушка              ; if (w1 == 42) goto ловушка;
+add   w10, w1, w1, lsl #1  ; w10 = w1 + (w1 << 1);  // x * 3
+add   w0, w10, #1          ; w0 = w10 + 1;
 …
-ret                        ; return result;
+ret                        ; return w0;
 ```
 
 </div>
@@ -1863,20 +1869,20 @@ section { font-size: 26px; }
 
 <!-- listing: results/extra/asm-score.s -->
 ```armasm
-add   x10, x13, w12, sxtw #3   ; адрес элемента: data + 8 * i
-ldr   x10, [x10, #0x10]        ; long v = data[i];
-lsr   x11, x10, #0x21          ; long t = v >>> 33;
-eor   x10, x11, x10            ; v ^= t;
-mul   x10, x10, x3             ; v *= C1;
-lsr   x11, x10, #0x21          ; t = v >>> 33;
-eor   x10, x11, x10            ; v ^= t;
-mul   x10, x10, x1             ; v *= C2;
-lsr   x11, x10, #0x21          ; t = v >>> 33;
-eor   x10, x11, x10            ; v ^= t;
-add   w12, w12, #1             ; i++;
-madd  x0, x10, x2, x0          ; s += v * weight;
-cmp   w12, w15                 ; сравнить i и data.length
-b.lt  начало_цикла             ; if (i < data.length) goto начало_цикла;
+add   x10, x13, w12, sxtw #3   ; x10 = x13 + 8 * w12;  // адрес data[i]
+ldr   x10, [x10, #0x10]        ; x10 = data[i];  // v
+lsr   x11, x10, #0x21          ; x11 = x10 >>> 33;
+eor   x10, x11, x10            ; x10 ^= x11;
+mul   x10, x10, x3             ; x10 *= x3;  // константа
+lsr   x11, x10, #0x21          ; x11 = x10 >>> 33;
+eor   x10, x11, x10            ; x10 ^= x11;
+mul   x10, x10, x1             ; x10 *= x1;  // константа
+lsr   x11, x10, #0x21          ; x11 = x10 >>> 33;
+eor   x10, x11, x10            ; x10 ^= x11;
+add   w12, w12, #1             ; w12++;  // i++
+madd  x0, x10, x2, x0          ; x0 += x10 * x2;  // s += v * weight
+cmp   w12, w15                 ; сравнить w12 и w15  // i и длина
+b.lt  начало_цикла             ; if (w12 < w15) goto начало_цикла;
 ```
 
 <div class="run">make asm → results/extra/asm-score.s (macOS ARM64, нужна hsdis)</div>
@@ -1896,19 +1902,19 @@ section { font-size: 24px; }
 
 <!-- listing: results/extra/asm-score-static.s -->
 ```armasm
-ldr   w10, [x1, #0xc]          ; int n = data.length;
-cbz   w10, …                   ; if (n == 0) goto результат;
-cbz   w10, …                   ; if (n == 0) goto ловушка;  // сюда не доходит
-sub   w12, w10, #1             ; int last = n - 1;
-cmp   w12, w10                 ; сравнить last и n без знака
-b.hs  …                        ; if (last >= n) goto ловушка;  // при n > 0 не бывает
-mov   x0, xzr                  ; long result = 0;
+ldr   w10, [x1, #0xc]          ; w10 = data.length;
+cbz   w10, …                   ; if (w10 == 0) goto результат;
+cbz   w10, …                   ; if (w10 == 0) goto ловушка;  // сюда не доходит
+sub   w12, w10, #1             ; w12 = w10 - 1;
+cmp   w12, w10                 ; сравнить w12 и w10 без знака
+b.hs  …                        ; if (w12 >= w10) goto ловушка;  // не бывает
+mov   x0, xzr                  ; x0 = 0;  // результат
 ldp   x29, x30, [sp, #0x20]    ; восстановить регистры из кадра
 add   sp, sp, #0x30
 ldr   x8, [x28, #0x28]
 cmp   sp, x8
 b.hi  …
-ret                            ; return result;
+ret                            ; return x0;
 ```
 
 До `ret` нет умножений и переходов назад: цикла не осталось. `cmp` и `b.hs` проверяют, что последний индекс меньше длины: проверка границ массива осталась без самого цикла.

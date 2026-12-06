@@ -2009,10 +2009,9 @@ function voteAnswers() {
         + ` ${sortedIf('Node.js', nodeBranch[0] / nodeBranch[1])}`],
     // The options: the list before the sort is slower, the list after the sort is slower or neither
     ['## Список с if до и после сортировки', change(
-      '## Такой же список, теперь с if. Когда обход медленнее?',
+      '## Тот же список с if. Когда обход медленнее?',
       list('sumIfLargeBranchy', 'SORTED') / list('sumIfLargeBranchy', 'ALLOCATION'), 1.25,
-      ['До сортировки: память подряд, `if` не угадать', 'Примерно одинаково',
-        'После сортировки: `if` предсказуем, память вразброс'])],
+      ['Медленнее до сортировки', 'Примерно одинаково', 'Медленнее после сортировки'])],
     ['## Вес 0: static final и обычное поле',
       fitting('## Фича выключена. Сколько стоит цикл?', q1)],
   ];
