@@ -1906,11 +1906,9 @@ function voteAnswers() {
     const text = ratio > bound ? slower : ratio < 1 / bound ? faster : same;
     return options.find(option => option.text === text).letter;
   };
-  const inCache = javaStrides(4096);
   const inMemory = javaStrides(67108864);
   const q1 = toggle('beanField') / toggle('staticFinal');
   const q3 = list('sum', 'SORTED') / list('sum', 'ALLOCATION');
-  const q5 = inCache[0] / inCache[3];
   const q6 = inMemory[0] / inMemory[3];
   // One question gets an answer for each of the two runtimes, and «в разы» in its options means more than twice
   const sortedIf = (label, ratio) => `${label} — ${change('## Отсортируем числа. Ускорится ли цикл с if?', ratio, 2,
@@ -1920,8 +1918,6 @@ function voteAnswers() {
     [`## Обход отсортированного списка стал ${times(q3)} медленнее`,
       change('## Список отсортировали. Что станет с его обходом?', q3, 1.25,
         ['Станет быстрее', 'Не изменится', 'Станет медленнее'])],
-    [`## На 32 КБ шаг 8 быстрее шага 1 ${times(q5)}`,
-      fitting('## Каждое восьмое число: насколько быстрее?', q5)],
     [`## На 512 МБ шаг 8 быстрее шага 1 лишь ${times(q6)}`,
       fitting('## Тот же код на 512 МБ: насколько быстрее теперь?', q6)],
     [`## Один цикл, два ответа: в Java не быстрее, в Node.js ${times(nodeBranch[1] / nodeBranch[0])} быстрее`,
