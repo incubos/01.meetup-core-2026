@@ -2705,8 +2705,8 @@ function branchSlideLines() {
   const perMiss = Math.round(exactPerMiss);
   const sortedElementsPerMiss = Math.round(exactPerMiss / sorted.cycles);
   return [
-    `**Вывод.** Каждая лишняя ошибка предсказания стоила около ${perMiss}`
-      + ` ${plural(perMiss, 'такта', 'тактов', 'тактов')} — как обработка ${sortedElementsPerMiss}`
+    `**Вывод.** На одну лишнюю ошибку предсказания пришлось около ${perMiss}`
+      + ` ${plural(perMiss, 'такта', 'тактов', 'тактов')} — столько же, сколько на ${sortedElementsPerMiss}`
       + ` ${plural(sortedElementsPerMiss, 'отсортированного элемента', 'отсортированных элементов',
         'отсортированных элементов')}.`,
     '## Без cmov на случайных данных: около одной ошибки предсказания на два элемента',
