@@ -5,7 +5,7 @@
 // The captions of the charts depend on the numbers.
 // When a measurement stops confirming what a chart says, the generator fails: the chart has to be rewritten,
 // not just redrawn.
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 
 const RESULTS = 'results';
 const OUT = 'slides/charts';
@@ -309,6 +309,25 @@ function line(x1, y1, x2, y2, stroke, { width = 2, dash } = {}) {
     + ' stroke-linecap="round"/>';
 }
 
+// Marks the parts of a chart that the slide shows at its click number n. The parts without a mark are shown at once.
+// For a chart with marks the generator also writes name.1.svg, name.2.svg and so on: name.1.svg has no marked
+// parts, and every next file adds the parts of the next click. name.svg always has all the parts.
+function step(n, ...parts) {
+  return n === undefined ? parts : [`<!--step ${n}-->`, ...parts, '<!--/step-->'];
+}
+
+const STEP = /<!--step (\d+)-->\n([\s\S]*?)<!--\/step-->\n/g;
+
+// The pictures of a chart click by click. The last one is the whole chart.
+function stages(svg) {
+  const numbers = [...new Set([...svg.matchAll(STEP)].map(block => Number(block[1])))].sort((a, b) => a - b);
+  if (numbers.some((number, index) => number !== index + 1)) {
+    throw new Error(`шаги показа должны идти подряд с первого, а на графике шаги ${numbers.join(', ')}`);
+  }
+  return [...Array(numbers.length + 1).keys()]
+    .map(shown => svg.replace(STEP, (_, number, parts) => (Number(number) <= shown ? parts : '')));
+}
+
 // Assembles a chart from the drawn parts. The slide title says what the chart shows, so a chart has no title.
 // The source line under the chart says where the numbers come from.
 function frame(source, ...body) {
@@ -327,10 +346,10 @@ function frame(source, ...body) {
 }
 
 // Color keys: a square and a label, left to right
-function legend(x, y, items, { step }) {
+function legend(x, y, items, { step: pitch }) {
   return items.map(([color, label], i) => [
-    rect(x + i * step, y - 22, 34, 22, color),
-    text(x + i * step + 48, y, label, { size: 32 }),
+    rect(x + i * pitch, y - 22, 34, 22, color),
+    text(x + i * pitch + 48, y, label, { size: 32 }),
   ]);
 }
 
@@ -359,12 +378,13 @@ function vbars({ bars, digits, x0 = 80, x1 = 1560, base = 700, share = 0.6, valu
       const barTop = base - height(bar.value);
       const markY = bar.mark === undefined ? barTop : base - height(bar.mark);
       const reach = width * 0.62;
-      return [
+      return step(
+        bar.step,
         rect(center - width / 2, barTop, width, height(bar.value), bar.color ?? C.bar),
         bar.mark === undefined ? [] : line(center - reach, markY, center + reach, markY, C.red, { width: 7 }),
         text(center, valueTop(barTop, markY) - 18, ru(bar.value, digits), { size: 42, weight: 700, anchor: 'middle' }),
         [bar.label].flat().map((part, n) => text(center, base + 46 + n * 42, part, { size: 34, anchor: 'middle' })),
-      ];
+      );
     }),
   ];
 }
@@ -380,56 +400,60 @@ function groupedBars({ groups, digits, base = 640, top = 210, width = 150 }) {
     groups.map((group, g) => {
       const center = x0 + slot * (g + 0.5);
       const left = center - (group.bars.length * (width + 10) - 10) / 2;
-      return [
+      return step(
+        group.step,
         group.bars.map((bar, i) => {
           const x = left + i * (width + 10);
           const barTop = base - height(bar.value);
           const look = { size: 40, weight: 700, anchor: 'middle', fill: bar.color };
-          return [
+          return step(
+            group.step === undefined ? bar.step : undefined,
             rect(x, barTop, width, height(bar.value), bar.color),
             text(x + width / 2, barTop - 16, ru(bar.value, digits), look),
-          ];
+          );
         }),
         text(center, base + 48, group.label, { size: 36, weight: 700, anchor: 'middle' }),
         group.note ? text(center, base + 90, group.note, { size: 30, anchor: 'middle', fill: C.muted }) : [],
         group.gain
           ? text(center, top - 90, group.gain.text, { size: 40, weight: 700, anchor: 'middle', fill: group.gain.fill })
           : [],
-      ];
+      );
     }),
   ];
 }
 
 // Horizontal bars: a label on the left in one or several lines, a number to the right of the bar
-function hbars({ rows, digits, x0 = 600, step = 150, thick = 84 }) {
+function hbars({ rows, digits, x0 = 600, step: pitch = 150, thick = 84 }) {
   const [x1, y0] = [1380, 180];
   const max = Math.max(...rows.map(row => row.value));
   return rows.map((row, i) => {
-    const y = y0 + i * step;
+    const y = y0 + i * pitch;
     const width = (x1 - x0) * row.value / max;
     const labelTop = y + thick / 2 + 12 - (row.label.length - 1) * 22;
-    return [
+    return step(
+      row.step,
       row.label.map((part, n) => text(x0 - 24, labelTop + n * 44, part, { size: 36, anchor: 'end' })),
       rect(x0, y, width, thick, row.color),
       text(x0 + width + 20, y + thick / 2 + 16, ru(row.value, digits), { size: 46, weight: 700 }),
-    ];
+    );
   });
 }
 
 // A table of three columns: what, explanation, time.
 // Green rows mark calls that do not walk the array, and red rows mark calls that walk it.
 function table({ head, rows, x2 = 690 }) {
-  const [y0, step] = [200, 128];
+  const [y0, pitch] = [200, 128];
   return [
     text(60, y0 - 30, head[0], { size: 30, fill: C.muted }),
     text(x2, y0 - 30, head[1], { size: 30, fill: C.muted }),
     text(1540, y0 - 30, head[2], { size: 30, fill: C.muted, anchor: 'end' }),
     line(50, y0 - 10, 1550, y0 - 10, C.grid, { width: 3 }),
     rows.map((row, i) => {
-      const y = y0 + i * step + 6;
-      const middle = y + (step - 16) / 2 + 12;
-      return [
-        rect(50, y, 1500, step - 16, row.gone ? C.greenBg : C.redBg, { radius: 14 }),
+      const y = y0 + i * pitch + 6;
+      const middle = y + (pitch - 16) / 2 + 12;
+      return step(
+        row.step,
+        rect(50, y, 1500, pitch - 16, row.gone ? C.greenBg : C.redBg, { radius: 14 }),
         text(76, middle, row.what, { size: 34, weight: 700, mono: true }),
         text(x2, middle, row.why, { size: 34 }),
         text(1524, middle + 4, time(row.ns), {
@@ -438,7 +462,7 @@ function table({ head, rows, x2 = 690 }) {
           anchor: 'end',
           fill: row.gone ? C.green : C.red,
         }),
-      ];
+      );
     }),
   ];
 }
@@ -508,18 +532,22 @@ function youngGcDiagram(top) {
       color: C.red,
       message: 'Ссылки ведут вразнобой',
     }),
-    rect(738, top + 180, 124, 76, C.ink, { radius: 12 }),
-    text(800, top + 232, 'GC', { size: 42, weight: 700, anchor: 'middle', fill: '#fff' }),
-    arrow(868, top + 218, 900, top + 218, C.ink, 6),
-    memoryPanel({
-      x: 888,
-      top,
-      heading: 'После сборки',
-      values: sorted,
-      targets: sorted.map((_, index) => index),
-      color: C.green,
-      message: 'Объекты лежат в порядке списка',
-    }),
+    // The slide shows the collection and its result at the first click
+    step(
+      1,
+      rect(738, top + 180, 124, 76, C.ink, { radius: 12 }),
+      text(800, top + 232, 'GC', { size: 42, weight: 700, anchor: 'middle', fill: '#fff' }),
+      arrow(868, top + 218, 900, top + 218, C.ink, 6),
+      memoryPanel({
+        x: 888,
+        top,
+        heading: 'После сборки',
+        values: sorted,
+        targets: sorted.map((_, index) => index),
+        color: C.green,
+        message: 'Объекты лежат в порядке списка',
+      }),
+    ),
   ];
 }
 
@@ -544,15 +572,18 @@ charts['01-three-floors'] = () => {
     '',
     rect(130, 120, 1420, 96, '#fff', { radius: 12, stroke: C.ink }),
     text(840, 184, 'for (long v : data) sum += v;', { size: 46, weight: 700, anchor: 'middle', mono: true }),
-    line(70, floorTop(0) + 40, 70, floorTop(2) + 132, C.bar, { width: 6 }),
-    floors.map((floor, index) => [
+    // The talk goes from the bottom floor up, and so does the slide: one floor a click
+    floors.map((floor, index) => step(
+      floors.length - index,
+      line(70, floorTop(index) + 40, 70, floorTop(index) + (index === floors.length - 1 ? 132 : 200), C.bar,
+        { width: 6 }),
       rect(130, floorTop(index), 1420, 132, floor.fill, { radius: 14 }),
       rect(130, floorTop(index), 12, 132, floor.accent),
       text(176, floorTop(index) + 82, floor.title, { size: 52, weight: 700 }),
       text(540, floorTop(index) + 80, floor.question, { size: 42 }),
       text(1520, floorTop(index) + 80, floor.part, { size: 36, weight: 700, anchor: 'end', fill: floor.accent }),
       `<path d="M70 ${floorTop(index) + 40} l-14 24 h28 z" fill="${C.bar}"/>`,
-    ]),
+    )),
   );
 };
 
@@ -570,13 +601,14 @@ charts['03-c2-folding'] = () => {
     rect(650, 130, 900, 70, C.panel, { radius: 10 }),
     text(60, 178, 'Исходный цикл', { size: 38, weight: 700 }),
     text(676, 177, 'for (long v : data) s += mix(v) * WEIGHT;', { size: 33, mono: true }),
-    steps.map(([explanation, code], index) => [
+    steps.map(([explanation, code], index) => step(
+      index + 1,
       `<circle cx="86" cy="${rowTop(index) + 36}" r="28" fill="${C.blue}"/>`,
       text(86, rowTop(index) + 48, index + 1, { size: 32, weight: 700, anchor: 'middle', fill: '#fff' }),
       text(136, rowTop(index) + 48, explanation, { size: 38 }),
       rect(650, rowTop(index), 900, 72, index === steps.length - 1 ? C.greenBg : C.panel, { radius: 10 }),
       text(676, rowTop(index) + 48, code, { size: 33, mono: true, weight: index === steps.length - 1 ? 700 : 400 }),
-    ]),
+    )),
   );
 };
 
@@ -615,11 +647,14 @@ charts['06-jit-vs-aot'] = () => {
     cell(0, 215, C.panel, C.ink, 'компилирует', 'веса ещё нет'),
     cell(1, 215, C.panel, C.ink, 'вес читает программа', 'код уже готов', 32),
     cell(2, 215, C.redBg, C.red, 'цикл остался', 'время растёт с массивом'),
-    line(60, 390, 1550, 390, C.grid, { width: 3 }),
-    text(60, 500, 'JIT', { size: 52, weight: 700 }),
-    cell(0, 425, C.panel, C.ink, 'только байткод', 'машинного кода нет'),
-    cell(1, 425, C.panel, C.ink, 'вес читает программа', 'в static final', 32),
-    cell(2, 425, C.greenBg, C.green, 'цикла нет', 'компилирует, зная вес'),
+    step(
+      1,
+      line(60, 390, 1550, 390, C.grid, { width: 3 }),
+      text(60, 500, 'JIT', { size: 52, weight: 700 }),
+      cell(0, 425, C.panel, C.ink, 'только байткод', 'машинного кода нет'),
+      cell(1, 425, C.panel, C.ink, 'вес читает программа', 'в static final', 32),
+      cell(2, 425, C.greenBg, C.green, 'цикла нет', 'компилирует, зная вес'),
+    ),
   );
 };
 
@@ -636,22 +671,28 @@ charts['10-memory-layout'] = () => {
       color: C.green,
       message: 'Обход идёт по памяти подряд',
     }),
-    line(800, 140, 800, 640, C.grid, { width: 3 }),
-    memoryPanel({
-      x: 888,
-      top: 140,
-      heading: 'После сортировки',
-      values: LONG_VALUES,
-      targets: SORTED_TARGETS,
-      color: C.red,
-      message: 'Обход идёт по памяти вразброс',
-    }),
-    rect(30, 690, 1540, 120, C.panel, { radius: 14 }),
-    text(
-      800,
-      764,
-      'При чтении в кэш попадает целая линия, а не только запрошенное число',
-      { size: 34, weight: 700, anchor: 'middle' },
+    step(
+      1,
+      line(800, 140, 800, 640, C.grid, { width: 3 }),
+      memoryPanel({
+        x: 888,
+        top: 140,
+        heading: 'После сортировки',
+        values: LONG_VALUES,
+        targets: SORTED_TARGETS,
+        color: C.red,
+        message: 'Обход идёт по памяти вразброс',
+      }),
+    ),
+    step(
+      2,
+      rect(30, 690, 1540, 120, C.panel, { radius: 14 }),
+      text(
+        800,
+        764,
+        'При чтении в кэш попадает целая линия, а не только запрошенное число',
+        { size: 34, weight: 700, anchor: 'middle' },
+      ),
     ),
   );
 };
@@ -688,20 +729,27 @@ charts['02-toggle-time-vs-size'] = () => {
       (label, i) => text(xs[i], 742, label, { size: 34, fill: C.muted, anchor: 'middle' }),
     ),
     series(field, C.dark, 6),
-    series(constant, C.blue, 9),
     text(xs[1] - 190, y(field[1]) - 44, 'вес в поле объекта', { size: 38, weight: 700, anchor: 'middle' }),
-    text(xs[1], y(constant[1]) - 36, 'вес в static final', {
-      size: 38,
-      weight: 700,
-      anchor: 'middle',
-      fill: C.blue,
-    }),
     text(1180, top + 16, time(field[2]), { size: 46, weight: 700 }),
-    text(1180, bottom + 16, time(constant[2]), { size: 46, weight: 700, fill: C.blue }),
-    line(1140, top + 44, 1140, bottom - 44, C.red, { width: 5 }),
-    `<path d="M1140 ${top + 30} l-11 22 h22 z M1140 ${bottom - 30} l-11 -22 h22 z" fill="${C.red}"/>`,
-    text(1180, (top + bottom) / 2 - 12, 'примерно', { size: 42, weight: 700, fill: C.red }),
-    text(1180, (top + bottom) / 2 + 40, times(field[2] / constant[2]), { size: 42, weight: 700, fill: C.red }),
+    // The slide shows the expected line first, then the line of static final, then the ratio
+    step(
+      1,
+      series(constant, C.blue, 9),
+      text(xs[1], y(constant[1]) - 36, 'вес в static final', {
+        size: 38,
+        weight: 700,
+        anchor: 'middle',
+        fill: C.blue,
+      }),
+      text(1180, bottom + 16, time(constant[2]), { size: 46, weight: 700, fill: C.blue }),
+    ),
+    step(
+      2,
+      line(1140, top + 44, 1140, bottom - 44, C.red, { width: 5 }),
+      `<path d="M1140 ${top + 30} l-11 22 h22 z M1140 ${bottom - 30} l-11 -22 h22 z" fill="${C.red}"/>`,
+      text(1180, (top + bottom) / 2 - 12, 'примерно', { size: 42, weight: 700, fill: C.red }),
+      text(1180, (top + bottom) / 2 + 40, times(field[2] / constant[2]), { size: 42, weight: 700, fill: C.red }),
+    ),
   );
 };
 
@@ -711,10 +759,10 @@ const loopClaim = (what, gone) => (gone
   : `${what}: проход по массиву идёт, вызов не короче 100 нс`);
 
 charts['04-what-c2-trusts'] = () => {
-  const row = (method, what, why, gone) => {
+  const row = (method, what, why, gone, step) => {
     const ns = jmh('TrustBench', method, { size: 1000000 });
     expect('04', (ns < 100) === gone, loopClaim(what, gone), ns);
-    return { what, why, gone, ns };
+    return { what, why, gone, ns, step };
   };
   return frame(
     `Вес 0, цикл на 1 млн элементов. Зелёный: прохода нет. JMH, ${jdk('TrustBench')}, ${machine()}`,
@@ -723,19 +771,19 @@ charts['04-what-c2-trusts'] = () => {
       rows: [
         row('staticFinalLong', 'static final long', 'прохода нет', true),
         row('recordInStaticFinal', 'record в static final', 'прохода нет', true),
-        row('finalFieldOfObject', 'final-поле объекта', 'проход идёт', false),
-        row('plainField', 'обычное поле объекта', 'проход идёт', false),
-        row('staticFinalDouble', 'static final double', 'проход идёт', false),
+        row('finalFieldOfObject', 'final-поле объекта', 'проход идёт', false, 1),
+        row('plainField', 'обычное поле объекта', 'проход идёт', false, 1),
+        row('staticFinalDouble', 'static final double', 'проход идёт', false, 2),
       ],
     }),
   );
 };
 
 charts['23-java-flags'] = () => {
-  const row = (method, what, why, gone) => {
+  const row = (method, what, why, gone, step) => {
     const ns = jmh('FlagsBench', method, { size: 1000000 });
     expect('23', (ns < 100) === gone, loopClaim(what, gone), ns);
-    return { what, why, gone, ns };
+    return { what, why, gone, ns, step };
   };
   return frame(
     `Флаг выключен, цикл на 1 млн элементов. JMH, ${jdk('FlagsBench')}, ${machine()}`,
@@ -744,9 +792,9 @@ charts['23-java-flags'] = () => {
       x2: 720,
       rows: [
         row('staticFinalFlag', 'static final boolean', 'обхода нет', true),
-        row('plainField', 'boolean-поле', 'обход пропущен', true),
-        row('volatileField', 'volatile boolean', 'чтение на каждом шаге', false),
-        row('mapLookup', 'FLAGS.get(…) в цикле', 'поиск на каждом шаге', false),
+        row('plainField', 'boolean-поле', 'обход пропущен', true, 1),
+        row('volatileField', 'volatile boolean', 'чтение на каждом шаге', false, 2),
+        row('mapLookup', 'FLAGS.get(…) в цикле', 'поиск на каждом шаге', false, 3),
       ],
     }),
   );
@@ -1220,9 +1268,10 @@ charts['07-branch-vs-cmov-times'] = () => {
   expect('07', branchy[0] > branchy[1] * 2, 'с if сортировка ускоряет проход больше чем вдвое', ...branchy);
   const mixedClaim = 'с тяжёлым телом if сортировка ускоряет проход больше чем вдвое и без запрета cmov';
   expect('07', mixed[0] > mixed[1] * 2, mixedClaim, ...mixed);
-  const group = (label, values, note, content, fill) => ({
+  const group = (label, values, note, content, fill, step) => ({
     label,
     note,
+    step,
     gain: { text: content, fill },
     bars: orderPair(values),
   });
@@ -1235,8 +1284,8 @@ charts['07-branch-vs-cmov-times'] = () => {
       base: 660,
       groups: [
         group('по умолчанию', plain, 'в листинге: cmov', 'не ускорила', C.red),
-        group('if без cmov', branchy, 'остался переход', times(branchy[0] / branchy[1]), C.blue),
-        group('тело if тяжелее', mixed, 'в листинге: переход', times(mixed[0] / mixed[1]), C.blue),
+        group('if без cmov', branchy, 'остался переход', times(branchy[0] / branchy[1]), C.blue, 1),
+        group('тело if тяжелее', mixed, 'в листинге: переход', times(mixed[0] / mixed[1]), C.blue, 2),
       ],
     }),
   );
@@ -1296,8 +1345,8 @@ charts['09-list-sum-times'] = () => {
       thick: 100,
       rows: [
         { label: ['long[]'], value: array, color: C.bar },
-        { label: ['список', 'в порядке добавления'], value: inOrder, color: C.dark },
-        { label: ['список', 'после сортировки'], value: sorted, color: C.red },
+        { label: ['список', 'в порядке добавления'], value: inOrder, color: C.dark, step: 1 },
+        { label: ['список', 'после сортировки'], value: sorted, color: C.red, step: 2 },
       ],
     }),
   );
@@ -1320,9 +1369,15 @@ charts['11-predictor-vs-memory'] = () => {
       step: 170,
       thick: 100,
       rows: [
-        { label: ['после сортировки и сборки:', 'память подряд,', 'if предсказуем'], value: together, color: C.green },
+        // The slide answers the vote first: the two orders of the question, and then the order that has both
+        {
+          label: ['после сортировки и сборки:', 'память подряд,', 'if предсказуем'],
+          value: together,
+          color: C.green,
+          step: 2,
+        },
         { label: ['до сортировки:', 'память подряд,', 'if не угадать'], value: inOrder, color: C.dark },
-        { label: ['после сортировки:', 'память вразброс,', 'if предсказуем'], value: sorted, color: C.red },
+        { label: ['после сортировки:', 'память вразброс,', 'if предсказуем'], value: sorted, color: C.red, step: 1 },
       ],
     }),
   );
@@ -1339,12 +1394,15 @@ charts['12-young-gc'] = () => {
     `Рисунок — схема. Список на 10 млн, Serial GC, молодое поколение 2 ГБ. JMH, ${jdk('LocalityBench')}, `
       + machine(),
     youngGcDiagram(140),
-    rect(30, 690, 1540, 120, C.greenBg, { radius: 14 }),
-    text(800, 768, `Обход списка: ${short(sum[0])} мс → ${short(sum[1])} мс`, {
-      size: 52,
-      weight: 700,
-      anchor: 'middle',
-    }),
+    step(
+      2,
+      rect(30, 690, 1540, 120, C.greenBg, { radius: 14 }),
+      text(800, 768, `Обход списка: ${short(sum[0])} мс → ${short(sum[1])} мс`, {
+        size: 52,
+        weight: 700,
+        anchor: 'middle',
+      }),
+    ),
   );
 };
 
@@ -1388,11 +1446,13 @@ charts['14-stride-512mb'] = () => {
     forecastLegend(760, 170),
     vbars({
       digits: 1,
-      bars: STRIDES.map((step, i) => ({
-        label: `шаг ${step}`,
+      // The slide answers the vote first: the steps 1 and 8, and then the other steps
+      bars: STRIDES.map((stride, i) => ({
+        label: `шаг ${stride}`,
         value: ms[i],
-        mark: ms[0] / step,
-        color: step === 1 || step === 8 ? C.blue : C.bar,
+        mark: ms[0] / stride,
+        color: stride === 1 || stride === 8 ? C.blue : C.bar,
+        step: stride === 1 || stride === 8 ? undefined : 1,
       })),
     }),
   );
@@ -1409,22 +1469,24 @@ charts['15-cache-lines'] = () => {
   const pitch = (1300 - (numbers / perLine - 1) * gap) / numbers;
   const x = index => 250 + index * pitch + Math.floor(index / perLine) * gap;
   const top = row => 160 + row * 150;
-  const touchedLines = step => new Set(Array.from({ length: numbers }, (_, index) => index)
-    .filter(index => index % step === 0)
+  const touchedLines = stride => new Set(Array.from({ length: numbers }, (_, index) => index)
+    .filter(index => index % stride === 0)
     .map(index => Math.floor(index / perLine)));
   const steps = [1, 8, 16, 32];
   const withStep8 = touchedLines(8).size;
   return frame(
     `Схема: 64 числа long по 8 байт, линия кэша L2 ${lineBytes} байт (sysctl hw.cachelinesize на этом ноутбуке)`,
-    steps.map((step, row) => {
-      const lines = touchedLines(step);
-      const reads = Math.ceil(numbers / step);
-      const same = step > 8 && lines.size === withStep8 ? ', тех же, что при шаге 8' : '';
+    // The slide shows a step a click, and the steps 16 and 32 together
+    steps.map((stride, row) => {
+      const lines = touchedLines(stride);
+      const reads = Math.ceil(numbers / stride);
+      const same = stride > 8 && lines.size === withStep8 ? ', тех же, что при шаге 8' : '';
       const lineWord = plural(lines.size, 'линии', 'линий', 'линий');
-      return [
-        text(50, top(row) + 40, `шаг ${step}`, { size: 42, weight: 700 }),
+      return step(
+        Math.min(row, 2) || undefined,
+        text(50, top(row) + 40, `шаг ${stride}`, { size: 42, weight: 700 }),
         Array.from({ length: numbers }, (_, index) => {
-          const read = index % step === 0;
+          const read = index % stride === 0;
           const touched = lines.has(Math.floor(index / perLine));
           return rect(x(index), top(row), pitch - 1.5, 54, read ? C.blue : touched ? C.blueBg : C.grid);
         }),
@@ -1434,7 +1496,7 @@ charts['15-cache-lines'] = () => {
           `читаем ${reads} ${plural(reads, 'число', 'числа', 'чисел')} из ${lines.size} ${lineWord}${same}`,
           { size: 34 },
         ),
-      ];
+      );
     }),
     legend(250, top(4) + 30, [
       [C.blue, 'прочитано'],
@@ -1467,7 +1529,7 @@ charts['25-step-one-sums'] = () => {
       thick: 100,
       rows: [
         { label: ['все числа,', 'одна сумма'], value: one, color: C.dark },
-        { label: ['все числа,', 'четыре суммы'], value: four, color: C.blue },
+        { label: ['все числа,', 'четыре суммы'], value: four, color: C.blue, step: 1 },
         { label: ['каждое восьмое', '(шаг 8)'], value: eighth, color: C.bar },
       ],
     }),
@@ -1677,9 +1739,9 @@ charts['18-node-constant'] = () => {
       thick: 80,
       rows: [
         { label: ['маска из параметра'], value: param, color: C.dark },
-        { label: ['маска из const'], value: constant, color: C.blue },
-        { label: ['0 прямо в коде'], value: literal, color: C.red },
-        { label: ['пустой цикл, для сравнения'], value: empty, color: C.bar },
+        { label: ['маска из const'], value: constant, color: C.blue, step: 1 },
+        { label: ['0 прямо в коде'], value: literal, color: C.red, step: 1 },
+        { label: ['пустой цикл, для сравнения'], value: empty, color: C.bar, step: 2 },
       ],
     }),
   );
@@ -1722,8 +1784,8 @@ charts['19-node-shapes'] = () => {
       share: 0.5,
       bars: [
         { label: '1 форма', value: values[0], color: C.blue },
-        { label: '4 формы', value: values[1], color: C.dark },
-        { label: '8 форм', value: values[2], color: C.red },
+        { label: '4 формы', value: values[1], color: C.dark, step: 1 },
+        { label: '8 форм', value: values[2], color: C.red, step: 2 },
       ],
     }),
     text(940, 280, 'Те же поля, другой порядок —', { size: 38 }),
@@ -1762,16 +1824,22 @@ charts['24-node-shapes-real'] = () => {
       share: 0.5,
       bars: [
         { label: ['все поля', 'сразу'], value: values[0], color: C.blue },
-        { label: ['поле', 'позже'], value: values[1], color: C.dark },
-        { label: ['delete'], value: values[2], color: C.red },
+        { label: ['поле', 'позже'], value: values[1], color: C.dark, step: 1 },
+        { label: ['delete'], value: values[2], color: C.red, step: 2 },
       ],
     }),
     text(1020, 280, '{ x, y, z: undefined }', { size: 34, weight: 700, mono: true }),
     text(1020, 330, 'одна форма у всех', { size: 30, fill: C.muted }),
-    text(1020, 420, 'if (cond) o.z = 0', { size: 34, weight: 700, mono: true }),
-    text(1020, 470, 'у части объектов другая', { size: 30, fill: C.muted }),
-    text(1020, 560, 'if (cond) delete o.y', { size: 34, weight: 700, mono: true }),
-    text(1020, 610, 'V8 хранит их свойства в словаре', { size: 30, fill: C.muted }),
+    step(
+      1,
+      text(1020, 420, 'if (cond) o.z = 0', { size: 34, weight: 700, mono: true }),
+      text(1020, 470, 'у части объектов другая', { size: 30, fill: C.muted }),
+    ),
+    step(
+      2,
+      text(1020, 560, 'if (cond) delete o.y', { size: 34, weight: 700, mono: true }),
+      text(1020, 610, 'V8 хранит их свойства в словаре', { size: 30, fill: C.muted }),
+    ),
   );
 };
 
@@ -1791,7 +1859,7 @@ charts['20-node-branch'] = () => {
     'в Java сортировка не ускоряет цикл больше чем на 5 %, а времена различаются меньше чем на 25 %',
     ...java,
   );
-  const group = (label, values) => ({ label, bars: orderPair(values) });
+  const group = (label, values, step) => ({ label, bars: orderPair(values), step });
   return frame(
     `1 млн чисел, мс. Java: JMH, ${nodeVersion()}: лучший из 15. Сравнивайте столбцы внутри пары. ${machine()}`,
     legend(60, 150, ORDER_LEGEND, { step: 420 }),
@@ -1799,7 +1867,7 @@ charts['20-node-branch'] = () => {
       digits: 2,
       top: 240,
       base: 620,
-      groups: [group('Java', java), group('Node.js, if', branch), group('Node.js, без if', branchless)],
+      groups: [group('Java', java), group('Node.js, if', branch, 1), group('Node.js, без if', branchless, 2)],
     }),
   );
 };
@@ -1808,9 +1876,10 @@ charts['21-node-gc'] = () => {
   const defaults = 'Настройки по умолчанию';
   const young = 'Молодое поколение увеличено';
   const ms = (label, section) => node('locality', label, section) / 1e6;
-  const group = (label, note, section) => ({
+  const group = (label, note, section, step) => ({
     label,
     note,
+    step,
     bars: [
       { value: ms('объекты в порядке создания', section), color: C.dark },
       { value: ms('объекты после сортировки', section), color: C.red },
@@ -1819,7 +1888,7 @@ charts['21-node-gc'] = () => {
   });
   const groups = [
     group('по умолчанию', 'молодое поколение маленькое', defaults),
-    group('semi-space 512 МБ', 'молодое поколение увеличено', young),
+    group('semi-space 512 МБ', 'молодое поколение увеличено', young, 1),
   ];
   const [oldBefore, oldAfter] = [groups[0].bars[1].value, groups[0].bars[2].value];
   const [youngBefore, youngAfter] = [groups[1].bars[1].value, groups[1].bars[2].value];
@@ -3216,7 +3285,9 @@ function slideIndex() {
       if (before !== null || open !== null) continue;
       const heading = row.match(/^#{1,2} (.+)/);
       if (heading) title = heading[1];
-      for (const picture of row.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g)) index.set(picture[1], { number: i + 1, title });
+      for (const picture of row.matchAll(/!\[[^\]]*\]\(([^)]+)\)|<img [^>]*src="([^"]+)"/g)) {
+        index.set(picture[1] ?? picture[2], { number: i + 1, title });
+      }
     }
   });
   return index;
@@ -3263,8 +3334,17 @@ for (const [name, build] of Object.entries(charts)) {
   try {
     drawnTop = Infinity;
     drawnBottom = 0;
-    writeFileSync(`${OUT}/${name}.svg`, build());
-    console.log(`готово   ${name}.svg${slideNote(name)}`);
+    const pictures = stages(build());
+    pictures.forEach((picture, shown) => {
+      const last = shown === pictures.length - 1;
+      writeFileSync(`${OUT}/${name}${last ? '' : `.${shown + 1}`}.svg`, picture);
+    });
+    // A chart that lost a click leaves no picture of it behind
+    for (let extra = pictures.length; existsSync(`${OUT}/${name}.${extra}.svg`); extra++) {
+      rmSync(`${OUT}/${name}.${extra}.svg`);
+    }
+    const clicks = pictures.length > 1 ? `, картинок по кликам: ${pictures.length}` : '';
+    console.log(`готово   ${name}.svg${clicks}${slideNote(name)}`);
   } catch (error) {
     failed++;
     console.error(`ОШИБКА   ${name}: ${error.message}`);

@@ -2,19 +2,21 @@
 <rect x="0" y="104" width="1600" height="614" fill="#fff"/>
 <rect x="130" y="120" width="1420" height="96" rx="12" fill="#fff" stroke="#1f2933" stroke-width="2"/>
 <text x="840" y="184" font-size="46" font-weight="700" fill="#1f2933" text-anchor="middle" font-family="Menlo, 'DejaVu Sans Mono', monospace">for (long v : data) sum += v;</text>
-<line x1="70" y1="290" x2="70" y2="702" stroke="#b8c2cc" stroke-width="6" stroke-linecap="round"/>
+<line x1="70" y1="290" x2="70" y2="450" stroke="#b8c2cc" stroke-width="6" stroke-linecap="round"/>
 <rect x="130" y="250" width="1420" height="132" rx="14" fill="#d6e4fb"/>
 <rect x="130" y="250" width="12" height="132" rx="0" fill="#2563d9"/>
 <text x="176" y="332" font-size="52" font-weight="700" fill="#1f2933" text-anchor="start">Компилятор</text>
 <text x="540" y="330" font-size="42" font-weight="400" fill="#1f2933" text-anchor="start">JIT или AOT: что останется от кода?</text>
 <text x="1520" y="330" font-size="36" font-weight="700" fill="#2563d9" text-anchor="end">акт 3</text>
 <path d="M70 290 l-14 24 h28 z" fill="#b8c2cc"/>
+<line x1="70" y1="450" x2="70" y2="610" stroke="#b8c2cc" stroke-width="6" stroke-linecap="round"/>
 <rect x="130" y="410" width="1420" height="132" rx="14" fill="#fdeec4"/>
 <rect x="130" y="410" width="12" height="132" rx="0" fill="#c78a00"/>
 <text x="176" y="492" font-size="52" font-weight="700" fill="#1f2933" text-anchor="start">Процессор</text>
 <text x="540" y="490" font-size="42" font-weight="400" fill="#1f2933" text-anchor="start">сработает ли переход?</text>
 <text x="1520" y="490" font-size="36" font-weight="700" fill="#c78a00" text-anchor="end">акт 2</text>
 <path d="M70 450 l-14 24 h28 z" fill="#b8c2cc"/>
+<line x1="70" y1="610" x2="70" y2="702" stroke="#b8c2cc" stroke-width="6" stroke-linecap="round"/>
 <rect x="130" y="570" width="1420" height="132" rx="14" fill="#d6efe1"/>
 <rect x="130" y="570" width="12" height="132" rx="0" fill="#1f9458"/>
 <text x="176" y="652" font-size="52" font-weight="700" fill="#1f2933" text-anchor="start">Память</text>

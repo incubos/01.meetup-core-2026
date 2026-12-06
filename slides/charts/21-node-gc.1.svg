@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="690" viewBox="0 92 1600 690" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="92" width="1600" height="690" fill="#fff"/>
+<rect x="60" y="118" width="34" height="22" rx="0" fill="#64707d"/>
+<text x="108" y="140" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">порядок создания</text>
+<rect x="520" y="118" width="34" height="22" rx="0" fill="#d64545"/>
+<text x="568" y="140" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">после сортировки</text>
+<rect x="980" y="118" width="34" height="22" rx="0" fill="#1f9458"/>
+<text x="1028" y="140" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">после сборки</text>
+<line x1="56" y1="620" x2="1564" y2="620" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
+<rect x="215" y="574.3951612903226" width="140" height="45.604838709677416" rx="0" fill="#64707d"/>
+<text x="285" y="558.3951612903226" font-size="40" font-weight="700" fill="#64707d" text-anchor="middle">5,8</text>
+<rect x="365" y="230" width="140" height="390" rx="0" fill="#d64545"/>
+<text x="435" y="214" font-size="40" font-weight="700" fill="#d64545" text-anchor="middle">49,6</text>
+<rect x="515" y="239.43548387096774" width="140" height="380.56451612903226" rx="0" fill="#1f9458"/>
+<text x="585" y="223.43548387096774" font-size="40" font-weight="700" fill="#1f9458" text-anchor="middle">48,4</text>
+<text x="435" y="668" font-size="36" font-weight="700" fill="#1f2933" text-anchor="middle">по умолчанию</text>
+<text x="435" y="710" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">молодое поколение маленькое</text>
+<text x="50" y="766" font-size="24" fill="#64748b">5 млн объектов, проход, мс. По умолчанию объекты к сборке уже в старом поколении. Node 26, Apple M3</text>
+</svg>

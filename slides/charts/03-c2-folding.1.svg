@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="660" viewBox="0 114 1600 660" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="114" width="1600" height="660" fill="#fff"/>
+<rect x="650" y="130" width="900" height="70" rx="10" fill="#eef1f6"/>
+<text x="60" y="178" font-size="38" font-weight="700" fill="#1f2933" text-anchor="start">Исходный цикл</text>
+<text x="676" y="177" font-size="33" font-weight="400" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">for (long v : data) s += mix(v) * WEIGHT;</text>
+<text x="50" y="758" font-size="24" fill="#64748b">Схема рассуждения для массива, не равного null, а не фазы компиляции C2</text>
+</svg>

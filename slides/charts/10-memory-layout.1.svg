@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="722" viewBox="0 104 1600 722" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="104" width="1600" height="722" fill="#fff"/>
+<text x="369" y="162" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">В порядке добавления</text>
+<text x="30" y="210" font-size="30" font-weight="400" fill="#64748b" text-anchor="start">массив ссылок в ArrayList</text>
+<rect x="30" y="232" width="76" height="62" rx="0" fill="#fff" stroke="#1f2933" stroke-width="2"/>
+<circle cx="68" cy="263" r="7" fill="#1f2933"/>
+<rect x="116" y="232" width="76" height="62" rx="0" fill="#fff" stroke="#1f2933" stroke-width="2"/>
+<circle cx="154" cy="263" r="7" fill="#1f2933"/>
+<rect x="202" y="232" width="76" height="62" rx="0" fill="#fff" stroke="#1f2933" stroke-width="2"/>
+<circle cx="240" cy="263" r="7" fill="#1f2933"/>
+<rect x="288" y="232" width="76" height="62" rx="0" fill="#fff" stroke="#1f2933" stroke-width="2"/>
+<circle cx="326" cy="263" r="7" fill="#1f2933"/>
+<rect x="374" y="232" width="76" height="62" rx="0" fill="#fff" stroke="#1f2933" stroke-width="2"/>
+<circle cx="412" cy="263" r="7" fill="#1f2933"/>
+<rect x="460" y="232" width="76" height="62" rx="0" fill="#fff" stroke="#1f2933" stroke-width="2"/>
+<circle cx="498" cy="263" r="7" fill="#1f2933"/>
+<rect x="546" y="232" width="76" height="62" rx="0" fill="#fff" stroke="#1f2933" stroke-width="2"/>
+<circle cx="584" cy="263" r="7" fill="#1f2933"/>
+<rect x="632" y="232" width="76" height="62" rx="0" fill="#fff" stroke="#1f2933" stroke-width="2"/>
+<circle cx="670" cy="263" r="7" fill="#1f2933"/>
+<rect x="30" y="442" width="76" height="80" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
+<text x="68" y="494" font-size="28" font-weight="700" fill="#1f2933" text-anchor="middle">1057</text>
+<rect x="116" y="442" width="76" height="80" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
+<text x="154" y="494" font-size="28" font-weight="700" fill="#1f2933" text-anchor="middle">1012</text>
+<rect x="202" y="442" width="76" height="80" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
+<text x="240" y="494" font-size="28" font-weight="700" fill="#1f2933" text-anchor="middle">1093</text>
+<rect x="288" y="442" width="76" height="80" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
+<text x="326" y="494" font-size="28" font-weight="700" fill="#1f2933" text-anchor="middle">1034</text>
+<rect x="374" y="442" width="76" height="80" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
+<text x="412" y="494" font-size="28" font-weight="700" fill="#1f2933" text-anchor="middle">1071</text>
+<rect x="460" y="442" width="76" height="80" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
+<text x="498" y="494" font-size="28" font-weight="700" fill="#1f2933" text-anchor="middle">1008</text>
+<rect x="546" y="442" width="76" height="80" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
+<text x="584" y="494" font-size="28" font-weight="700" fill="#1f2933" text-anchor="middle">1066</text>
+<rect x="632" y="442" width="76" height="80" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
+<text x="670" y="494" font-size="28" font-weight="700" fill="#1f2933" text-anchor="middle">1025</text>
+<line x1="68" y1="263" x2="68" y2="425.4" stroke="#1f9458" stroke-width="5" stroke-linecap="round"/>
+<path d="M68 438 L75.0 421.4 L61.0 421.4 z" fill="#1f9458"/>
+<line x1="154" y1="263" x2="154" y2="425.4" stroke="#1f9458" stroke-width="5" stroke-linecap="round"/>
+<path d="M154 438 L161.0 421.4 L147.0 421.4 z" fill="#1f9458"/>
+<line x1="240" y1="263" x2="240" y2="425.4" stroke="#1f9458" stroke-width="5" stroke-linecap="round"/>
+<path d="M240 438 L247.0 421.4 L233.0 421.4 z" fill="#1f9458"/>
+<line x1="326" y1="263" x2="326" y2="425.4" stroke="#1f9458" stroke-width="5" stroke-linecap="round"/>
+<path d="M326 438 L333.0 421.4 L319.0 421.4 z" fill="#1f9458"/>
+<line x1="412" y1="263" x2="412" y2="425.4" stroke="#1f9458" stroke-width="5" stroke-linecap="round"/>
+<path d="M412 438 L419.0 421.4 L405.0 421.4 z" fill="#1f9458"/>
+<line x1="498" y1="263" x2="498" y2="425.4" stroke="#1f9458" stroke-width="5" stroke-linecap="round"/>
+<path d="M498 438 L505.0 421.4 L491.0 421.4 z" fill="#1f9458"/>
+<line x1="584" y1="263" x2="584" y2="425.4" stroke="#1f9458" stroke-width="5" stroke-linecap="round"/>
+<path d="M584 438 L591.0 421.4 L577.0 421.4 z" fill="#1f9458"/>
+<line x1="670" y1="263" x2="670" y2="425.4" stroke="#1f9458" stroke-width="5" stroke-linecap="round"/>
+<path d="M670 438 L677.0 421.4 L663.0 421.4 z" fill="#1f9458"/>
+<text x="30" y="566" font-size="30" font-weight="400" fill="#64748b" text-anchor="start">объекты Long в куче, адреса растут вправо</text>
+<text x="369" y="630" font-size="36" font-weight="700" fill="#1f9458" text-anchor="middle">Обход идёт по памяти подряд</text>
+
+</svg>

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="614" viewBox="0 104 1600 614" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="104" width="1600" height="614" fill="#fff"/>
+<rect x="130" y="120" width="1420" height="96" rx="12" fill="#fff" stroke="#1f2933" stroke-width="2"/>
+<text x="840" y="184" font-size="46" font-weight="700" fill="#1f2933" text-anchor="middle" font-family="Menlo, 'DejaVu Sans Mono', monospace">for (long v : data) sum += v;</text>
+
+</svg>

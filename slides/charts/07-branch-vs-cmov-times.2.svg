@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="730" viewBox="0 92 1600 730" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="92" width="1600" height="730" fill="#fff"/>
+<rect x="60" y="118" width="34" height="22" rx="0" fill="#64707d"/>
+<text x="108" y="140" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">случайный порядок</text>
+<rect x="480" y="118" width="34" height="22" rx="0" fill="#2563d9"/>
+<text x="528" y="140" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">отсортированный</text>
+<line x1="56" y1="660" x2="1564" y2="660" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
+<rect x="155" y="587.5525568607696" width="150" height="72.44744313923033" rx="0" fill="#64707d"/>
+<text x="230" y="571.5525568607696" font-size="40" font-weight="700" fill="#64707d" text-anchor="middle">0,53</text>
+<rect x="315" y="587.5363637689478" width="150" height="72.46363623105215" rx="0" fill="#2563d9"/>
+<text x="390" y="571.5363637689478" font-size="40" font-weight="700" fill="#2563d9" text-anchor="middle">0,53</text>
+<text x="310" y="708" font-size="36" font-weight="700" fill="#1f2933" text-anchor="middle">по умолчанию</text>
+<text x="310" y="750" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">в листинге: cmov</text>
+<text x="310" y="190" font-size="40" font-weight="700" fill="#d64545" text-anchor="middle">не ускорила</text>
+<rect x="655" y="383.361792201719" width="150" height="276.638207798281" rx="0" fill="#64707d"/>
+<text x="730" y="367.361792201719" font-size="40" font-weight="700" fill="#64707d" text-anchor="middle">2,04</text>
+<rect x="815" y="623.6356032650077" width="150" height="36.36439673499229" rx="0" fill="#2563d9"/>
+<text x="890" y="607.6356032650077" font-size="40" font-weight="700" fill="#2563d9" text-anchor="middle">0,27</text>
+<text x="810" y="708" font-size="36" font-weight="700" fill="#1f2933" text-anchor="middle">if без cmov</text>
+<text x="810" y="750" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">остался переход</text>
+<text x="810" y="190" font-size="40" font-weight="700" fill="#2563d9" text-anchor="middle">в 8 раз</text>
+<text x="50" y="806" font-size="24" fill="#64748b">Проход по 1 млн long, мс. JMH, OpenJDK 25, Apple M3</text>
+</svg>

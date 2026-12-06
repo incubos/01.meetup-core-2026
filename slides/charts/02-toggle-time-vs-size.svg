@@ -15,13 +15,13 @@
 <circle cx="300" cy="462.6" r="12" fill="#64707d"/>
 <circle cx="720" cy="330.1" r="12" fill="#64707d"/>
 <circle cx="1140" cy="198.4" r="12" fill="#64707d"/>
+<text x="530" y="286.1359607118004" font-size="38" font-weight="700" fill="#1f2933" text-anchor="middle">вес в поле объекта</text>
+<text x="1180" y="214.39301316360644" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">4,9 мс</text>
 <path d="M300 662.2 L720 662.3 L1140 662.2" fill="none" stroke="#2563d9" stroke-width="9" stroke-linejoin="round"/>
 <circle cx="300" cy="662.2" r="12" fill="#2563d9"/>
 <circle cx="720" cy="662.3" r="12" fill="#2563d9"/>
 <circle cx="1140" cy="662.2" r="12" fill="#2563d9"/>
-<text x="530" y="286.1359607118004" font-size="38" font-weight="700" fill="#1f2933" text-anchor="middle">вес в поле объекта</text>
 <text x="720" y="626.2515941213347" font-size="38" font-weight="700" fill="#2563d9" text-anchor="middle">вес в static final</text>
-<text x="1180" y="214.39301316360644" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">4,9 мс</text>
 <text x="1180" y="678.2359880782792" font-size="46" font-weight="700" fill="#2563d9" text-anchor="start">0,5 нс</text>
 <line x1="1140" y1="242.39301316360644" x2="1140" y2="618.2359880782792" stroke="#d64545" stroke-width="5" stroke-linecap="round"/>
 <path d="M1140 228.39301316360644 l-11 22 h22 z M1140 632.2359880782792 l-11 -22 h22 z" fill="#d64545"/>

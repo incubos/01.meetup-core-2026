@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="541" viewBox="0 96 1600 541" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="96" width="1600" height="541" fill="#fff"/>
+<text x="560" y="150" font-size="38" font-weight="700" fill="#1f2933" text-anchor="middle">Сборка</text>
+<text x="960" y="150" font-size="38" font-weight="700" fill="#1f2933" text-anchor="middle">Запуск</text>
+<text x="1360" y="150" font-size="38" font-weight="700" fill="#1f2933" text-anchor="middle">Работа</text>
+<line x1="370" y1="180" x2="1537.4" y2="180" stroke="#b8c2cc" stroke-width="4" stroke-linecap="round"/>
+<path d="M1550 180 L1533.4 173.0 L1533.4 187.0 z" fill="#b8c2cc"/>
+<text x="60" y="290" font-size="52" font-weight="700" fill="#1f2933" text-anchor="start">AOT</text>
+<rect x="370" y="215" width="380" height="140" rx="14" fill="#eef1f6"/>
+<text x="560" y="277" font-size="36" font-weight="700" fill="#1f2933" text-anchor="middle">компилирует</text>
+<text x="560" y="327" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">веса ещё нет</text>
+<rect x="770" y="215" width="380" height="140" rx="14" fill="#eef1f6"/>
+<text x="960" y="277" font-size="32" font-weight="700" fill="#1f2933" text-anchor="middle">вес читает программа</text>
+<text x="960" y="327" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">код уже готов</text>
+<rect x="1170" y="215" width="380" height="140" rx="14" fill="#fad9d7"/>
+<text x="1360" y="277" font-size="36" font-weight="700" fill="#d64545" text-anchor="middle">цикл остался</text>
+<text x="1360" y="327" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">время растёт с массивом</text>
+<text x="50" y="621" font-size="24" fill="#64748b">Вес 0 передан при запуске: -Dfeature.weight=0. AOT: GraalVM Native Image, JIT: HotSpot C2</text>
+</svg>

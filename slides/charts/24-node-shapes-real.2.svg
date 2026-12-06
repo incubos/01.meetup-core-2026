@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="626" viewBox="0 154 1600 626" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="154" width="1600" height="626" fill="#fff"/>
+<line x1="36" y1="620" x2="964" y2="620" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
+<rect x="116.66666666666667" y="555.8904109589041" width="153.33333333333334" height="64.1095890410959" rx="0" fill="#2563d9"/>
+<text x="193.33333333333334" y="537.8904109589041" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">0,72</text>
+<text x="193.33333333333334" y="666" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">все поля</text>
+<text x="193.33333333333334" y="708" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">сразу</text>
+<rect x="423.3333333333333" y="546.986301369863" width="153.33333333333334" height="73.01369863013697" rx="0" fill="#64707d"/>
+<text x="500" y="528.986301369863" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">0,82</text>
+<text x="500" y="666" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">поле</text>
+<text x="500" y="708" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">позже</text>
+<text x="1020" y="280" font-size="34" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">{ x, y, z: undefined }</text>
+<text x="1020" y="330" font-size="30" font-weight="400" fill="#64748b" text-anchor="start">одна форма у всех</text>
+<text x="1020" y="420" font-size="34" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">if (cond) o.z = 0</text>
+<text x="1020" y="470" font-size="30" font-weight="400" fill="#64748b" text-anchor="start">у части объектов другая</text>
+<text x="50" y="764" font-size="24" fill="#64748b">Суммирование полей arr[i].x у 1000 объектов, нс на объект. Node 26, Apple M3</text>
+</svg>

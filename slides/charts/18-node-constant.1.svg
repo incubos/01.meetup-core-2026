@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="558" viewBox="0 164 1600 558" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="164" width="1600" height="558" fill="#fff"/>
+<text x="536" y="232" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">маска из параметра</text>
+<rect x="560" y="180" width="820" height="80" rx="0" fill="#64707d"/>
+<text x="1400" y="236" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">0,61</text>
+<text x="50" y="706" font-size="24" fill="#64748b">Маска 0: фича выключена. Проход по 1 млн элементов, мс. Node 26, Apple M3</text>
+</svg>
