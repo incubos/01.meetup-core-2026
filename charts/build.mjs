@@ -348,11 +348,13 @@ function frame(source, ...body) {
 }
 
 // Color keys: a square and a label, left to right
+// An item may name the step of the show at which its colour first appears: the legend grows with the chart
 function legend(x, y, items, { step: pitch }) {
-  return items.map(([color, label], i) => [
+  return items.map(([color, label, shown], i) => step(
+    shown,
     rect(x + i * pitch, y - 22, 34, 22, color),
     text(x + i * pitch + 48, y, label, { size: 32 }),
-  ]);
+  ));
 }
 
 // Forecast key: a red bar and a label
@@ -1423,7 +1425,7 @@ charts['13-stride-32kb'] = () => {
   expect('13', faster, 'с каждым шагом проход быстрее', ...us);
   return frame(
     `Проход по long[] на 4096 чисел, мкс. JMH, ${jdk('StrideBench')}, ${machine()}`,
-    step(1, forecastLegend(760, 170)),
+    forecastLegend(760, 170),
     vbars({
       digits: 2,
       bars: STRIDES.map((step, i) => ({
@@ -1469,7 +1471,7 @@ charts['15-cache-lines'] = () => {
   const gap = 18;
   const pitch = (1300 - (numbers / perLine - 1) * gap) / numbers;
   const x = index => 250 + index * pitch + Math.floor(index / perLine) * gap;
-  const top = row => 160 + row * 150;
+  const top = row => 160 + row * 132;
   const touchedLines = stride => new Set(Array.from({ length: numbers }, (_, index) => index)
     .filter(index => index % stride === 0)
     .map(index => Math.floor(index / perLine)));
@@ -1499,10 +1501,10 @@ charts['15-cache-lines'] = () => {
         ),
       );
     }),
-    legend(250, top(4) + 30, [
+    legend(250, top(4) + 34, [
       [C.blue, 'прочитано'],
-      [C.blueBg, 'в тех же линиях'],
-      [C.grid, 'линия не нужна'],
+      [C.blueBg, 'в тех же линиях', 1],
+      [C.grid, 'линия не нужна', 2],
     ], { step: 440 }),
   );
 };

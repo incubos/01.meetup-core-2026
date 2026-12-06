@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="728" viewBox="0 142 1600 728" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
-<rect x="0" y="142" width="1600" height="728" fill="#fff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="660" viewBox="0 142 1600 660" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="142" width="1600" height="660" fill="#fff"/>
 <text x="50" y="200" font-size="42" font-weight="700" fill="#1f2933" text-anchor="start">шаг 1</text>
 <rect x="250" y="160" width="17.96875" height="54" rx="0" fill="#2563d9"/>
 <rect x="269.46875" y="160" width="17.96875" height="54" rx="0" fill="#2563d9"/>
@@ -66,11 +66,7 @@
 <rect x="1511.0625" y="160" width="17.96875" height="54" rx="0" fill="#2563d9"/>
 <rect x="1530.53125" y="160" width="17.96875" height="54" rx="0" fill="#2563d9"/>
 <text x="250" y="264" font-size="34" font-weight="400" fill="#1f2933" text-anchor="start">читаем 64 числа из 4 линий</text>
-<rect x="250" y="768" width="34" height="22" rx="0" fill="#2563d9"/>
-<text x="298" y="790" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">прочитано</text>
-<rect x="690" y="768" width="34" height="22" rx="0" fill="#d6e4fb"/>
-<text x="738" y="790" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">в тех же линиях</text>
-<rect x="1130" y="768" width="34" height="22" rx="0" fill="#d8dde3"/>
-<text x="1178" y="790" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">линия не нужна</text>
-<text x="50" y="854" font-size="32" fill="#64748b">Схема: 64 числа long по 8 байт, линия кэша L2 128 байт (sysctl hw.cachelinesize)</text>
+<rect x="250" y="700" width="34" height="22" rx="0" fill="#2563d9"/>
+<text x="298" y="722" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">прочитано</text>
+<text x="50" y="786" font-size="32" fill="#64748b">Схема: 64 числа long по 8 байт, линия кэша L2 128 байт (sysctl hw.cachelinesize)</text>
 </svg>
