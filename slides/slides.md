@@ -2122,7 +2122,7 @@ pre { font-size: 17px; }
 </style>
 
 ```bash
-# вручную, один метод:
+# вручную, один метод. В выводе версии C1 и C2: нужна последняя, «Compiled method (c2)»
 java -XX:+UnlockDiagnosticVMOptions "-XX:CompileCommand=PrintAssembly,meetup.jit.Scoring::scoreStatic" \
      -Dfeature.weight=0 -cp build/libs/benchmarks.jar meetup.jit.AsmScoring
 
