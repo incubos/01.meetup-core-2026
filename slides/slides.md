@@ -760,17 +760,19 @@ C2 ставит cmov, только когда обе ветки не редки�
 
 ## Два способа перевести if в машинный код
 
-Слева `b.lt` перепрыгивает сложение. Справа `s + v` считается всегда, а `csel` выбирает сумму.
-
 <style scoped>
-pre { font-size: 15px; }
+pre { font-size: 16px; }
 </style>
 
 <div class="cols">
 
 <div>
 
-**if**
+**if: переход**
+
+```java
+if (v >= THRESHOLD) s += v;
+```
 
 <!-- listing: results/extra/asm-sum-if.s -->
 ```armasm
@@ -786,7 +788,11 @@ add   x0, x0, x11              ; s += v;
 
 <div data-marpit-fragment>
 
-**cmov (csel)**
+**cmov: выбор без перехода**
+
+```java
+long t = s + v;  s = v >= THRESHOLD ? t : s;
+```
 
 <!-- listing: results/extra/asm-sum-cmov.s -->
 ```armasm
