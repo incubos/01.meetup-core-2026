@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="638" viewBox="0 102 1600 638" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
-<rect x="0" y="102" width="1600" height="638" fill="#fff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="646" viewBox="0 102 1600 646" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="102" width="1600" height="646" fill="#fff"/>
 <rect x="60" y="128" width="34" height="22" rx="0" fill="#64707d"/>
 <text x="108" y="150" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">случайный порядок</text>
 <rect x="480" y="128" width="34" height="22" rx="0" fill="#2563d9"/>
@@ -20,5 +20,5 @@
 <rect x="1315" y="543.205574912892" width="150" height="76.79442508710801" rx="0" fill="#2563d9"/>
 <text x="1390" y="527.205574912892" font-size="40" font-weight="700" fill="#2563d9" text-anchor="middle">0,58</text>
 <text x="1310" y="668" font-size="36" font-weight="700" fill="#1f2933" text-anchor="middle">Node.js, без if</text>
-<text x="50" y="724" font-size="24" fill="#64748b">1 млн чисел, мс. Java: JMH, Node 26: лучший из 15. Сравнивайте столбцы внутри пары. Apple M3</text>
+<text x="50" y="732" font-size="32" fill="#64748b">1 млн чисел, мс. Java: JMH, Node 26: лучший из 15. Сравнивайте внутри пары. Apple M3</text>
 </svg>

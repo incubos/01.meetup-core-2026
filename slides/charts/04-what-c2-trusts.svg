@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="778" viewBox="0 124 1600 778" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
-<rect x="0" y="124" width="1600" height="778" fill="#fff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="786" viewBox="0 124 1600 786" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="124" width="1600" height="786" fill="#fff"/>
 <text x="60" y="170" font-size="30" font-weight="400" fill="#64748b" text-anchor="start">Где лежит вес</text>
 <text x="690" y="170" font-size="30" font-weight="400" fill="#64748b" text-anchor="start">Что видно по времени</text>
 <text x="1540" y="170" font-size="30" font-weight="400" fill="#64748b" text-anchor="end">Вызов</text>
@@ -24,5 +24,5 @@
 <text x="76" y="786" font-size="34" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">static final double</text>
 <text x="690" y="786" font-size="34" font-weight="400" fill="#1f2933" text-anchor="start">проход идёт</text>
 <text x="1524" y="790" font-size="46" font-weight="700" fill="#d64545" text-anchor="end">0,73 мс</text>
-<text x="50" y="886" font-size="24" fill="#64748b">Вес 0, цикл на 1 млн элементов. Зелёный: прохода нет. JMH, OpenJDK 25, Apple M3</text>
+<text x="50" y="894" font-size="32" fill="#64748b">Вес 0, цикл на 1 млн элементов. Зелёный: прохода нет. JMH, OpenJDK 25, Apple M3</text>
 </svg>

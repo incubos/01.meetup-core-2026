@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="750" viewBox="0 102 1600 750" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
-<rect x="0" y="102" width="1600" height="750" fill="#fff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="758" viewBox="0 102 1600 758" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="102" width="1600" height="758" fill="#fff"/>
 <rect x="60" y="128" width="34" height="22" rx="0" fill="#2563d9"/>
 <text x="108" y="150" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">массив 32 КБ</text>
 <rect x="480" y="128" width="34" height="22" rx="0" fill="#64707d"/>
@@ -28,5 +28,5 @@
 <text x="50" y="680" font-size="30" font-weight="400" fill="#1f2933" text-anchor="start">Одна сумма, нс на элемент: 0,26 на 64 КБ и 0,27 на 512 МБ.</text>
 <text x="50" y="730" font-size="30" font-weight="400" fill="#1f2933" text-anchor="start">С xor после каждого сложения в сумму: 0,53 и 0,53. С двумя независимыми суммами: 0,13 и 0,14.</text>
 <text x="50" y="780" font-size="30" font-weight="400" fill="#1f2933" text-anchor="start">Шаги 4 и 8 на 512 МБ: объём массива, делённый на время прохода, 65 и 67 млрд байт/с.</text>
-<text x="50" y="836" font-size="24" fill="#64748b">Столбцы: нс на 128 байт, JMH, OpenJDK 25. Строки о суммах: нс на элемент, проба CacheProbe. Apple M3</text>
+<text x="50" y="844" font-size="32" fill="#64748b">Столбцы: нс на 128 байт, JMH, OpenJDK 25. Суммы: нс на элемент, CacheProbe. Apple M3</text>
 </svg>

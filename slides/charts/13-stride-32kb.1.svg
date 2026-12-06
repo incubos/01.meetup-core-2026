@@ -1,9 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="696" viewBox="0 122 1600 696" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
-<rect x="0" y="122" width="1600" height="696" fill="#fff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="704" viewBox="0 122 1600 704" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="122" width="1600" height="704" fill="#fff"/>
 <line x1="76" y1="700" x2="1564" y2="700" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
 <rect x="122.2857142857143" y="230" width="126.85714285714285" height="470" rx="0" fill="#2563d9"/>
 <line x1="107.06285714285715" y1="230" x2="264.36571428571426" y2="230" stroke="#d64545" stroke-width="7" stroke-linecap="round"/>
 <text x="185.71428571428572" y="212" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">1,07</text>
 <text x="185.71428571428572" y="746" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">шаг 1</text>
-<text x="50" y="802" font-size="24" fill="#64748b">Проход по long[] на 4096 чисел, мкс. JMH, OpenJDK 25, Apple M3</text>
+<text x="50" y="810" font-size="32" fill="#64748b">Проход по long[] на 4096 чисел, мкс. JMH, OpenJDK 25, Apple M3</text>
 </svg>

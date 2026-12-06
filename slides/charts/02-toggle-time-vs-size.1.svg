@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="680" viewBox="0 134 1600 680" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
-<rect x="0" y="134" width="1600" height="680" fill="#fff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="688" viewBox="0 134 1600 688" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="134" width="1600" height="688" fill="#fff"/>
 <line x1="190" y1="150" x2="190" y2="690" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
 <line x1="190" y1="690" x2="1280" y2="690" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
 <line x1="190" y1="640" x2="1280" y2="640" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
@@ -17,5 +17,5 @@
 <circle cx="1140" cy="198.4" r="12" fill="#64707d"/>
 <text x="530" y="286.1359607118004" font-size="38" font-weight="700" fill="#1f2933" text-anchor="middle">вес в поле объекта</text>
 <text x="1180" y="214.39301316360644" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">4,9 мс</text>
-<text x="50" y="798" font-size="24" fill="#64748b">Время одного вызова, обе оси логарифмические. JMH, OpenJDK 25, Apple M3</text>
+<text x="50" y="806" font-size="32" fill="#64748b">Время одного вызова, обе оси логарифмические. JMH, OpenJDK 25, Apple M3</text>
 </svg>

@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="720" viewBox="0 142 1600 720" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
-<rect x="0" y="142" width="1600" height="720" fill="#fff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="728" viewBox="0 142 1600 728" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="142" width="1600" height="728" fill="#fff"/>
 <text x="50" y="200" font-size="42" font-weight="700" fill="#1f2933" text-anchor="start">шаг 1</text>
 <rect x="250" y="160" width="17.96875" height="54" rx="0" fill="#2563d9"/>
 <rect x="269.46875" y="160" width="17.96875" height="54" rx="0" fill="#2563d9"/>
@@ -138,5 +138,5 @@
 <text x="738" y="790" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">в тех же линиях</text>
 <rect x="1130" y="768" width="34" height="22" rx="0" fill="#d8dde3"/>
 <text x="1178" y="790" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">линия не нужна</text>
-<text x="50" y="846" font-size="24" fill="#64748b">Схема: 64 числа long по 8 байт, линия кэша L2 128 байт (sysctl hw.cachelinesize на этом ноутбуке)</text>
+<text x="50" y="854" font-size="32" fill="#64748b">Схема: 64 числа long по 8 байт, линия кэша L2 128 байт (sysctl hw.cachelinesize)</text>
 </svg>

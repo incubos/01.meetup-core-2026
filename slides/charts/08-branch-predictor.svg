@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="468" viewBox="0 114 1600 468" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
-<rect x="0" y="114" width="1600" height="468" fill="#fff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="476" viewBox="0 114 1600 476" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="114" width="1600" height="476" fill="#fff"/>
 <text x="50" y="170" font-size="40" font-weight="700" fill="#1f2933" text-anchor="start">переход</text>
 <text x="50" y="216" font-size="32" font-weight="400" fill="#64748b" text-anchor="start">случайные</text>
 <text x="1550" y="190" font-size="48" font-weight="700" fill="#d64545" text-anchor="end">2,0 мс</text>
@@ -61,5 +61,5 @@
 <text x="448" y="510" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">условие истинно</text>
 <rect x="760" y="488" width="34" height="22" rx="0" fill="#b8c2cc"/>
 <text x="808" y="510" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">ложно</text>
-<text x="50" y="566" font-size="24" fill="#64748b">Квадраты — схема. Java с ConditionalMoveLimit=0. Время: JMH, OpenJDK 25. Ошибки: make probe-branches. Apple M3</text>
+<text x="50" y="574" font-size="32" fill="#64748b">Схема. ConditionalMoveLimit=0, JMH, OpenJDK 25. Ошибки: make probe-branches</text>
 </svg>

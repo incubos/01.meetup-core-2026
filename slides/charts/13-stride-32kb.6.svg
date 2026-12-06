@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="696" viewBox="0 122 1600 696" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
-<rect x="0" y="122" width="1600" height="696" fill="#fff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="704" viewBox="0 122 1600 704" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="122" width="1600" height="704" fill="#fff"/>
 <line x1="760" y1="160" x2="820" y2="160" stroke="#d64545" stroke-width="7" stroke-linecap="round"/>
 <text x="840" y="170" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">прогноз: время шага 1, делённое на шаг</text>
 <line x1="76" y1="700" x2="1564" y2="700" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
@@ -27,5 +27,5 @@
 <line x1="1164.2057142857143" y1="685.3125" x2="1321.5085714285715" y2="685.3125" stroke="#d64545" stroke-width="7" stroke-linecap="round"/>
 <text x="1242.857142857143" y="662.3519300701547" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">0,04</text>
 <text x="1242.857142857143" y="746" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">шаг 32</text>
-<text x="50" y="802" font-size="24" fill="#64748b">Проход по long[] на 4096 чисел, мкс. JMH, OpenJDK 25, Apple M3</text>
+<text x="50" y="810" font-size="32" fill="#64748b">Проход по long[] на 4096 чисел, мкс. JMH, OpenJDK 25, Apple M3</text>
 </svg>

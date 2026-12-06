@@ -1,9 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="552" viewBox="0 146 1600 552" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
-<rect x="0" y="146" width="1600" height="552" fill="#fff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="560" viewBox="0 146 1600 560" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="146" width="1600" height="560" fill="#fff"/>
 <text x="576" y="368" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">до сортировки:</text>
 <text x="576" y="412" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">память подряд,</text>
 <text x="576" y="456" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">if не угадать</text>
 <rect x="600" y="350" width="488.40552943973245" height="100" rx="0" fill="#64707d"/>
 <text x="1108.4055294397324" y="416" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">35,2</text>
-<text x="50" y="682" font-size="24" fill="#64748b">Список на 10 млн, условие v &gt;= порог, ConditionalMoveLimit=0, мс. JMH, OpenJDK 25, Apple M3</text>
+<text x="50" y="690" font-size="32" fill="#64748b">Список на 10 млн, ConditionalMoveLimit=0, мс. JMH, OpenJDK 25, Apple M3</text>
 </svg>

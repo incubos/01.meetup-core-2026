@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="730" viewBox="0 92 1600 730" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
-<rect x="0" y="92" width="1600" height="730" fill="#fff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="738" viewBox="0 92 1600 738" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="92" width="1600" height="738" fill="#fff"/>
 <rect x="60" y="118" width="34" height="22" rx="0" fill="#64707d"/>
 <text x="108" y="140" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">случайный порядок</text>
 <rect x="480" y="118" width="34" height="22" rx="0" fill="#2563d9"/>
@@ -26,5 +26,5 @@
 <text x="1310" y="708" font-size="36" font-weight="700" fill="#1f2933" text-anchor="middle">тело if тяжелее</text>
 <text x="1310" y="750" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">в листинге: переход</text>
 <text x="1310" y="190" font-size="40" font-weight="700" fill="#2563d9" text-anchor="middle">в 8 раз</text>
-<text x="50" y="806" font-size="24" fill="#64748b">Проход по 1 млн long, мс. JMH, OpenJDK 25, Apple M3</text>
+<text x="50" y="814" font-size="32" fill="#64748b">Проход по 1 млн long, мс. JMH, OpenJDK 25, Apple M3</text>
 </svg>

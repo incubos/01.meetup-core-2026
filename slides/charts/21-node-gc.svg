@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="690" viewBox="0 92 1600 690" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
-<rect x="0" y="92" width="1600" height="690" fill="#fff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="698" viewBox="0 92 1600 698" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="92" width="1600" height="698" fill="#fff"/>
 <rect x="60" y="118" width="34" height="22" rx="0" fill="#64707d"/>
 <text x="108" y="140" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">порядок создания</text>
 <rect x="520" y="118" width="34" height="22" rx="0" fill="#d64545"/>
@@ -14,7 +14,7 @@
 <rect x="515" y="239.43548387096774" width="140" height="380.56451612903226" rx="0" fill="#1f9458"/>
 <text x="585" y="223.43548387096774" font-size="40" font-weight="700" fill="#1f9458" text-anchor="middle">48,4</text>
 <text x="435" y="668" font-size="36" font-weight="700" fill="#1f2933" text-anchor="middle">по умолчанию</text>
-<text x="435" y="710" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">молодое поколение маленькое</text>
+<text x="435" y="710" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">объекты уже в старом поколении</text>
 <rect x="965" y="574.3951612903226" width="140" height="45.604838709677416" rx="0" fill="#64707d"/>
 <text x="1035" y="558.3951612903226" font-size="40" font-weight="700" fill="#64707d" text-anchor="middle">5,8</text>
 <rect x="1115" y="241.00806451612902" width="140" height="378.991935483871" rx="0" fill="#d64545"/>
@@ -22,6 +22,6 @@
 <rect x="1265" y="575.9677419354839" width="140" height="44.03225806451613" rx="0" fill="#1f9458"/>
 <text x="1335" y="559.9677419354839" font-size="40" font-weight="700" fill="#1f9458" text-anchor="middle">5,6</text>
 <text x="1185" y="668" font-size="36" font-weight="700" fill="#1f2933" text-anchor="middle">semi-space 512 МБ</text>
-<text x="1185" y="710" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">молодое поколение увеличено</text>
-<text x="50" y="766" font-size="24" fill="#64748b">5 млн объектов, проход, мс. По умолчанию объекты к сборке уже в старом поколении. Node 26, Apple M3</text>
+<text x="1185" y="710" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">объекты ещё в молодом поколении</text>
+<text x="50" y="774" font-size="32" fill="#64748b">5 млн объектов, время прохода, мс. Node 26, Apple M3</text>
 </svg>

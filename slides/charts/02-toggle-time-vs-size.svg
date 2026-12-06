@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="680" viewBox="0 134 1600 680" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
-<rect x="0" y="134" width="1600" height="680" fill="#fff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="688" viewBox="0 134 1600 688" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="134" width="1600" height="688" fill="#fff"/>
 <line x1="190" y1="150" x2="190" y2="690" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
 <line x1="190" y1="690" x2="1280" y2="690" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
 <line x1="190" y1="640" x2="1280" y2="640" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
@@ -27,5 +27,5 @@
 <path d="M1140 228.39301316360644 l-11 22 h22 z M1140 632.2359880782792 l-11 -22 h22 z" fill="#d64545"/>
 <text x="1180" y="418.3145006209428" font-size="42" font-weight="700" fill="#d64545" text-anchor="start">примерно</text>
 <text x="1180" y="470.3145006209428" font-size="42" font-weight="700" fill="#d64545" text-anchor="start">в 10 миллионов раз</text>
-<text x="50" y="798" font-size="24" fill="#64748b">Время одного вызова, обе оси логарифмические. JMH, OpenJDK 25, Apple M3</text>
+<text x="50" y="806" font-size="32" fill="#64748b">Время одного вызова, обе оси логарифмические. JMH, OpenJDK 25, Apple M3</text>
 </svg>

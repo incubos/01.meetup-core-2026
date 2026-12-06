@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="604" viewBox="0 154 1600 604" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
-<rect x="0" y="154" width="1600" height="604" fill="#fff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="612" viewBox="0 154 1600 612" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="154" width="1600" height="612" fill="#fff"/>
 <line x1="36" y1="640" x2="864" y2="640" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
 <rect x="108.33333333333333" y="527.7566539923954" width="136.66666666666666" height="112.24334600760456" rx="0" fill="#2563d9"/>
 <text x="176.66666666666666" y="509.7566539923954" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">0,72</text>
@@ -9,5 +9,5 @@
 <text x="940" y="430" font-size="48" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">{ x: 1, y: 2 }</text>
 <text x="940" y="500" font-size="48" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">{ y: 2, x: 1 }</text>
 <text x="940" y="590" font-size="34" font-weight="400" fill="#64748b" text-anchor="start">{x, y} и {x, z} — тоже разные.</text>
-<text x="50" y="742" font-size="24" fill="#64748b">Суммирование полей arr[i].x у 1000 объектов, нс на объект. Node 26, Apple M3</text>
+<text x="50" y="750" font-size="32" fill="#64748b">Суммирование полей arr[i].x у 1000 объектов, нс на объект. Node 26, Apple M3</text>
 </svg>

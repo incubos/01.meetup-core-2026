@@ -331,15 +331,17 @@ function stages(svg) {
 // Assembles a chart from the drawn parts. The slide title says what the chart shows, so a chart has no title.
 // The source line under the chart says where the numbers come from.
 function frame(source, ...body) {
+  // The source line is as large as the smallest labels, so it has to be short to fit the width
+  if (source.length > 84) throw new Error(`Подпись под графиком длиннее 84 знаков: ${source}`);
   const top = Math.max(0, Math.floor(drawnTop) - 16);
-  const footer = Math.ceil(drawnBottom) + (source ? 56 : 0);
+  const footer = Math.ceil(drawnBottom) + (source ? 64 : 0);
   const height = footer + 16 - top;
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${height}" viewBox="0 ${top} ${W} ${height}"`
       + ` font-family="${FONT}">`,
     `<rect x="0" y="${top}" width="${W}" height="${height}" fill="#fff"/>`,
     ...body.flat(Infinity),
-    source ? `<text x="50" y="${footer}" font-size="24" fill="${C.muted}">${esc(source)}</text>` : '',
+    source ? `<text x="50" y="${footer}" font-size="32" fill="${C.muted}">${esc(source)}</text>` : '',
     '</svg>',
     '',
   ].join('\n');
@@ -499,23 +501,23 @@ const SORTED_TARGETS = LONG_VALUES.map((_, i) => i).toSorted((a, b) => LONG_VALU
 function memoryPanel({ x, top, heading, values, targets, color, message }) {
   const pitch = 86;
   const refTop = top + 92;
-  const objectTop = refTop + 210;
+  const objectTop = refTop + 150;
   const center = index => x + index * pitch + 38;
   const middle = x + (values.length * pitch - 10) / 2;
   return [
     text(middle, top + 22, heading, { size: 42, weight: 700, anchor: 'middle' }),
-    text(x, top + 70, 'массив ссылок в ArrayList', { size: 30, fill: C.muted }),
+    text(x, top + 70, 'массив ссылок в ArrayList', { size: 32, fill: C.muted }),
     values.map((_, index) => [
       rect(x + index * pitch, refTop, 76, 62, '#fff', { stroke: C.ink }),
       `<circle cx="${center(index)}" cy="${refTop + 31}" r="7" fill="${C.ink}"/>`,
     ]),
     values.map((value, index) => [
       rect(x + index * pitch, objectTop, 76, 80, C.blueBg, { radius: 10, stroke: C.blue }),
-      text(center(index), objectTop + 52, value, { size: 28, weight: 700, anchor: 'middle' }),
+      text(center(index), objectTop + 51, value, { size: 30, weight: 700, anchor: 'middle' }),
     ]),
     targets.map((target, index) => arrow(center(index), refTop + 31, center(target), objectTop - 4, color, 5)),
-    text(x, objectTop + 124, 'объекты Long в куче, адреса растут вправо', { size: 30, fill: C.muted }),
-    text(middle, objectTop + 188, message, { size: 36, weight: 700, anchor: 'middle', fill: color }),
+    text(x, objectTop + 124, 'объекты Long в куче, адреса растут вправо', { size: 32, fill: C.muted }),
+    text(middle, objectTop + 188, message, { size: 38, weight: 700, anchor: 'middle', fill: color }),
   ];
 }
 
@@ -535,9 +537,9 @@ function youngGcDiagram(top) {
     // The slide shows the collection and its result at the first click
     step(
       1,
-      rect(738, top + 180, 124, 76, C.ink, { radius: 12 }),
-      text(800, top + 232, 'GC', { size: 42, weight: 700, anchor: 'middle', fill: '#fff' }),
-      arrow(868, top + 218, 900, top + 218, C.ink, 6),
+      rect(738, top + 150, 124, 76, C.ink, { radius: 12 }),
+      text(800, top + 202, 'GC', { size: 42, weight: 700, anchor: 'middle', fill: '#fff' }),
+      arrow(868, top + 188, 900, top + 188, C.ink, 6),
       memoryPanel({
         x: 888,
         top,
@@ -638,7 +640,7 @@ charts['06-jit-vs-aot'] = () => {
     text(columns[column] + 190, top + 112, second, { size: 30, anchor: 'middle', fill: C.muted }),
   ];
   return frame(
-    'Вес 0 передан при запуске: -Dfeature.weight=0. AOT: GraalVM Native Image, JIT: HotSpot C2',
+    'Вес 0 при запуске: -Dfeature.weight=0. AOT: GraalVM Native Image, JIT: HotSpot C2',
     ['Сборка', 'Запуск', 'Работа'].map(
       (label, index) => text(columns[index] + 190, 150, label, { size: 38, weight: 700, anchor: 'middle' }),
     ),
@@ -673,7 +675,7 @@ charts['10-memory-layout'] = () => {
     }),
     step(
       1,
-      line(800, 140, 800, 640, C.grid, { width: 3 }),
+      line(800, 140, 800, 580, C.grid, { width: 3 }),
       memoryPanel({
         x: 888,
         top: 140,
@@ -686,12 +688,12 @@ charts['10-memory-layout'] = () => {
     ),
     step(
       2,
-      rect(30, 690, 1540, 120, C.panel, { radius: 14 }),
+      rect(30, 630, 1540, 120, C.panel, { radius: 14 }),
       text(
         800,
-        764,
+        706,
         'При чтении в кэш попадает целая линия, а не только запрошенное число',
-        { size: 34, weight: 700, anchor: 'middle' },
+        { size: 40, weight: 700, anchor: 'middle' },
       ),
     ),
   );
@@ -1204,7 +1206,7 @@ charts['05-live-toggle'] = () => {
   const axis = { size: 30, fill: C.muted, anchor: 'middle' };
   const blue = { size: 30, fill: C.blue, anchor: 'middle', weight: 700 };
   return frame(
-    `Итерация демо: scoreDynamic на ${size / 1000} тыс. элементов и nanoTime(), окна по 0,5 с. OpenJDK ${jdkLine[1]},`
+    `scoreDynamic на ${size / 1000} тыс. элементов, окна по 0,5 с. OpenJDK ${jdkLine[1]},`
       + ` ${machine()}`,
     periods.map(period => [
       rect(x(period.from), top, x(period.to) - x(period.from), bottom - top, period.weight === 0 ? C.blueBg : C.panel),
@@ -1314,8 +1316,7 @@ charts['08-branch-predictor'] = () => {
     text(1550, y + 40, time(value), { size: 48, weight: 700, fill: color, anchor: 'end' }),
   ];
   return frame(
-    `Квадраты — схема. Java с ConditionalMoveLimit=0. Время: JMH, ${jdk('BranchBench')}. Ошибки: make probe-branches.`
-      + ` ${machine()}`,
+    `Схема. ConditionalMoveLimit=0, JMH, ${jdk('BranchBench')}. Ошибки: make probe-branches`,
     row(150, 'переход', 'случайные', random, C.red),
     squares(150, taken.map(yes => (yes ? C.blue : C.bar))),
     missed(245, 'branch-random', C.red),
@@ -1363,7 +1364,7 @@ charts['11-predictor-vs-memory'] = () => {
   const apart = 'в порядке добавления обход больше чем втрое дольше, чем после сортировки и молодой сборки';
   expect('11', inOrder > together * 3, apart, inOrder, together);
   return frame(
-    `Список на 10 млн, условие v >= порог, ConditionalMoveLimit=0, мс. JMH, ${jdk('LocalityBench')}, ${machine()}`,
+    `Список на 10 млн, ConditionalMoveLimit=0, мс. JMH, ${jdk('LocalityBench')}, ${machine()}`,
     hbars({
       digits: 1,
       step: 170,
@@ -1391,13 +1392,12 @@ charts['12-young-gc'] = () => {
   expect('12', Math.abs(sum[1] / inOrder - 1) < 0.1,
     'после сборки и в порядке добавления времена обхода различаются меньше чем на 10 %', sum[1], inOrder);
   return frame(
-    `Рисунок — схема. Список на 10 млн, Serial GC, молодое поколение 2 ГБ. JMH, ${jdk('LocalityBench')}, `
-      + machine(),
+    `Схема. Serial GC, молодое поколение 2 ГБ, список на 10 млн. JMH, ${jdk('LocalityBench')}`,
     youngGcDiagram(140),
     step(
       2,
-      rect(30, 690, 1540, 120, C.greenBg, { radius: 14 }),
-      text(800, 768, `Обход списка: ${short(sum[0])} мс → ${short(sum[1])} мс`, {
+      rect(30, 630, 1540, 120, C.greenBg, { radius: 14 }),
+      text(800, 708, `Обход списка: ${short(sum[0])} мс → ${short(sum[1])} мс`, {
         size: 52,
         weight: 700,
         anchor: 'middle',
@@ -1476,7 +1476,7 @@ charts['15-cache-lines'] = () => {
   const steps = [1, 8, 16, 32];
   const withStep8 = touchedLines(8).size;
   return frame(
-    `Схема: 64 числа long по 8 байт, линия кэша L2 ${lineBytes} байт (sysctl hw.cachelinesize на этом ноутбуке)`,
+    `Схема: 64 числа long по 8 байт, линия кэша L2 ${lineBytes} байт (sysctl hw.cachelinesize)`,
     // The slide shows a step a click, and the steps 16 and 32 together
     steps.map((stride, row) => {
       const lines = touchedLines(stride);
@@ -1523,7 +1523,7 @@ charts['25-step-one-sums'] = () => {
   expect('25', Math.abs(four / eighth - 1) < 0.1,
     'четыре суммы по всем числам и шаг 8 различаются по времени меньше чем на 10 %', four, eighth);
   return frame(
-    `Проход по long[] в 512 МБ, мс. Все три варианта измерены за один запуск CacheProbe. ${machine()}`,
+    `Проход по long[] в 512 МБ, мс. Все варианты за один запуск CacheProbe. ${machine()}`,
     hbars({
       digits: 1,
       step: 170,
@@ -1644,7 +1644,7 @@ charts['17-parallel-chains'] = () => {
   // Reads per microsecond
   const rate = ns.map(value => 1000 / value);
   return frame(
-    `Чтений в микросекунду, цепочки зависимых чтений в одном цикле. Массив 512 МБ, ${machine()}`,
+    `Чтений в микросекунду, цепочки зависимых чтений. Массив 512 МБ, ${machine()}`,
     line(760, 160, 820, 160, C.red, { width: 7 }),
     text(840, 170, 'прогноз: темп одной цепочки × число цепочек', { size: 32 }),
     vbars({
@@ -1696,7 +1696,7 @@ charts['16-what-limits-the-step'] = () => {
     sumLine, memory[2], memory[3]);
   const gbPerSecond = [memory[2], memory[3]].map(ns => 128 / ns);
   return frame(
-    `Столбцы: нс на 128 байт, JMH, ${jdk('StrideBench')}. Строки о суммах: нс на элемент, проба CacheProbe.`
+    `Столбцы: нс на 128 байт, JMH, ${jdk('StrideBench')}. Суммы: нс на элемент, CacheProbe.`
       + ` ${machine()}`,
     legend(60, 150, [[C.blue, 'массив 32 КБ'], [C.dark, 'массив 512 МБ']], { step: 420 }),
     groupedBars({
@@ -1862,7 +1862,7 @@ charts['20-node-branch'] = () => {
   );
   const group = (label, values, step) => ({ label, bars: orderPair(values), step });
   return frame(
-    `1 млн чисел, мс. Java: JMH, ${nodeVersion()}: лучший из 15. Сравнивайте столбцы внутри пары. ${machine()}`,
+    `1 млн чисел, мс. Java: JMH, ${nodeVersion()}: лучший из 15. Сравнивайте внутри пары. ${machine()}`,
     legend(60, 150, ORDER_LEGEND, { step: 420 }),
     groupedBars({
       digits: 2,
@@ -1888,8 +1888,8 @@ charts['21-node-gc'] = () => {
     ],
   });
   const groups = [
-    group('по умолчанию', 'молодое поколение маленькое', defaults),
-    group('semi-space 512 МБ', 'молодое поколение увеличено', young, 1),
+    group('по умолчанию', 'объекты уже в старом поколении', defaults),
+    group('semi-space 512 МБ', 'объекты ещё в молодом поколении', young, 1),
   ];
   const [oldBefore, oldAfter] = [groups[0].bars[1].value, groups[0].bars[2].value];
   const [youngBefore, youngAfter] = [groups[1].bars[1].value, groups[1].bars[2].value];
@@ -1920,7 +1920,7 @@ charts['21-node-gc'] = () => {
     'по умолчанию объекты к сборке уже в старом поколении, а с большим молодым поколением все в молодом', ...inYoung);
   const colors = [[C.dark, 'порядок создания'], [C.red, 'после сортировки'], [C.green, 'после сборки']];
   return frame(
-    `5 млн объектов, проход, мс. По умолчанию объекты к сборке уже в старом поколении. ${nodeVersion()}, ${machine()}`,
+    `5 млн объектов, время прохода, мс. ${nodeVersion()}, ${machine()}`,
     legend(60, 140, colors, { step: 460 }),
     groupedBars({ digits: 1, top: 230, base: 620, width: 140, groups }),
   );
@@ -1931,7 +1931,7 @@ charts['22-node-stride'] = () => {
   const ms = nodeStrides('524288 КБ', steps).map(ns => ns / 1e6);
   expect('22', ms[5] > ms[4] * 1.15, 'время шага 32 превышает время шага 16 более чем в 1,15 раза', ms[5], ms[4]);
   return frame(
-    `Int32Array в 512 МБ, проход, мс. В int 4 байта: 128 байт — это шаг 32. ${nodeVersion()}, ${machine()}`,
+    `Int32Array в 512 МБ, мс. В int 4 байта: 128 байт — это шаг 32. ${nodeVersion()}, ${machine()}`,
     forecastLegend(760, 170),
     vbars({
       digits: 1,
