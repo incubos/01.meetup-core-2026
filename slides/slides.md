@@ -2144,25 +2144,52 @@ make asm
 
 ## Как увидеть: что оптимизировал V8 (Node)
 
-Флаги `--trace-opt --trace-deopt` печатают, что V8 оптимизировал и когда откатился. Адреса из вывода убраны.
-
 <style scoped>
-pre { font-size: 17px; }
+pre { font-size: 16px; margin: 0.2em 0; }
+section { font-size: 26px; }
 </style>
+
+- `node --trace-opt --trace-deopt node/shapes.js 4`: что V8 оптимизировал и когда откатился
+
+<div data-marpit-fragment>
+
+**Функция `sumX` горячая: отправлена в Maglev, средний компилятор V8**
 
 <!-- listing: results/extra/howto-node-trace-opt.txt -->
 ```text
 [marking <JSFunction sumX> for optimization to MAGLEV, ConcurrencyMode::kConcurrent, reason: hot and stable]
+```
+
+</div>
+
+<div data-marpit-fragment>
+
+**Компиляция началась. OSR: код заменят прямо в идущем цикле**
+
+<!-- listing: results/extra/howto-node-trace-opt.txt -->
+```text
 [compiling method <JSFunction sumX> (target MAGLEV) OSR, mode: ConcurrencyMode::kConcurrent]
+```
+
+</div>
+
+<div data-marpit-fragment>
+
+**Компиляция закончена**
+
+<!-- listing: results/extra/howto-node-trace-opt.txt -->
+```text
 [completed compiling <JSFunction sumX> (target MAGLEV) OSR - took 0.000, 0.194, 0.003 ms]
 ```
 
-<div class="tip">
-
-- **Запуск:** `node --trace-opt --trace-deopt node/shapes.js 4`
-- **Что искать:** имя своей функции, `deoptimizing`, `bailout`
+- Откат к неоптимизированному коду: строки с `deoptimizing`. В этом выводе их нет
 
 </div>
+
+<!--
+Клики: три строки вывода по одной.
+Сказать: адреса из вывода убраны. Искать в выводе имя своей функции.
+-->
 
 ---
 
