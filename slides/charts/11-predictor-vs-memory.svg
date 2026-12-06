@@ -7,7 +7,7 @@
 <text x="683.9351611754373" y="246" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">4,6</text>
 <text x="576" y="368" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">до сортировки:</text>
 <text x="576" y="412" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">память подряд,</text>
-<text x="576" y="456" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">if не угадать</text>
+<text x="576" y="456" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">if непредсказуем</text>
 <rect x="600" y="350" width="488.40552943973245" height="100" rx="0" fill="#64707d"/>
 <text x="1108.4055294397324" y="416" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">35,2</text>
 <text x="576" y="538" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">после сортировки:</text>
