@@ -1844,11 +1844,24 @@ charts['19-node-shapes'] = () => {
         { label: '8 форм', value: values[2], color: C.red, step: 2 },
       ],
     }),
-    text(940, 280, 'Те же поля, другой порядок —', { size: 38 }),
-    text(940, 330, 'уже другая форма:', { size: 38 }),
-    text(940, 430, '{ x: 1, y: 2 }', { size: 48, weight: 700, mono: true }),
-    text(940, 500, '{ y: 2, x: 1 }', { size: 48, weight: 700, mono: true }),
-    text(940, 590, '{x, y} и {x, z} — тоже разные.', { size: 34, fill: C.muted }),
+    // The shapes of the objects appear with their bar
+    text(940, 250, 'Объекты в массиве:', { size: 38 }),
+    text(940, 320, '{ x, y }', { size: 44, weight: 700, mono: true, fill: C.blue }),
+    step(
+      1,
+      text(1240, 320, '{ y, x }', { size: 44, weight: 700, mono: true }),
+      text(940, 384, '{ x, z }', { size: 44, weight: 700, mono: true }),
+      text(1240, 384, '{ z, x }', { size: 44, weight: 700, mono: true }),
+      text(940, 610, 'Другой порядок или набор полей —', { size: 32, fill: C.muted }),
+      text(940, 650, 'другая форма', { size: 32, fill: C.muted }),
+    ),
+    step(
+      2,
+      text(940, 468, '{ a, x }', { size: 44, weight: 700, mono: true, fill: C.red }),
+      text(1240, 468, '{ x, a }', { size: 44, weight: 700, mono: true, fill: C.red }),
+      text(940, 532, '{ b, x }', { size: 44, weight: 700, mono: true, fill: C.red }),
+      text(1240, 532, '{ x, b }', { size: 44, weight: 700, mono: true, fill: C.red }),
+    ),
   );
 };
 
@@ -2199,7 +2212,7 @@ function slideLines() {
       + ` ${ru(branchy[0], 1)} мс.`,
     `**AOT, вес зашит при сборке:** цикла нет, ${ru(baked.big.staticFinal, 1)} нс на вызов`,
     `Вызов с нулём: в Java ${ru(javaZero, 1)} нс, в Node.js ${ru(nodeZero, 2)} мс.`
-      + ' В машинном коде (`make node-asm`) V8 убрал `& 0`, но оставил чтения и умножения.',
+      + ' V8 убрал `& 0`, но оставил чтения и умножения.',
     `Здравый смысл трижды ошибся: сортировка замедлила обход **${times(q3)}**, в 8 раз меньше чисел на 512 МБ`
       + ` дали ускорение лишь **${q6}**, а целый цикл **исчез**.`,
     `10 тыс. объектов — около ${listBytes / 1000} КБ, умещаются в кэш L2. 10 млн — около ${listBytes / 1000} МБ.`

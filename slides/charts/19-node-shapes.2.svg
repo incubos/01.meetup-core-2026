@@ -7,10 +7,12 @@
 <rect x="381.6666666666667" y="449.80988593155894" width="136.66666666666666" height="190.19011406844106" rx="0" fill="#64707d"/>
 <text x="450" y="431.80988593155894" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">1,22</text>
 <text x="450" y="686" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">4 формы</text>
-<text x="940" y="280" font-size="38" font-weight="400" fill="#1f2933" text-anchor="start">Те же поля, другой порядок —</text>
-<text x="940" y="330" font-size="38" font-weight="400" fill="#1f2933" text-anchor="start">уже другая форма:</text>
-<text x="940" y="430" font-size="48" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">{ x: 1, y: 2 }</text>
-<text x="940" y="500" font-size="48" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">{ y: 2, x: 1 }</text>
-<text x="940" y="590" font-size="34" font-weight="400" fill="#64748b" text-anchor="start">{x, y} и {x, z} — тоже разные.</text>
+<text x="940" y="250" font-size="38" font-weight="400" fill="#1f2933" text-anchor="start">Объекты в массиве:</text>
+<text x="940" y="320" font-size="44" font-weight="700" fill="#2563d9" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">{ x, y }</text>
+<text x="1240" y="320" font-size="44" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">{ y, x }</text>
+<text x="940" y="384" font-size="44" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">{ x, z }</text>
+<text x="1240" y="384" font-size="44" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">{ z, x }</text>
+<text x="940" y="610" font-size="32" font-weight="400" fill="#64748b" text-anchor="start">Другой порядок или набор полей —</text>
+<text x="940" y="650" font-size="32" font-weight="400" fill="#64748b" text-anchor="start">другая форма</text>
 <text x="50" y="750" font-size="32" fill="#64748b">Суммирование полей arr[i].x у 1000 объектов, нс на объект. Node 26, Apple M3</text>
 </svg>

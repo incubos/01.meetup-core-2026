@@ -10,10 +10,16 @@
 <rect x="654.9999999999999" y="230" width="136.66666666666666" height="410" rx="0" fill="#d64545"/>
 <text x="723.3333333333333" y="212" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">2,63</text>
 <text x="723.3333333333333" y="686" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">8 форм</text>
-<text x="940" y="280" font-size="38" font-weight="400" fill="#1f2933" text-anchor="start">Те же поля, другой порядок —</text>
-<text x="940" y="330" font-size="38" font-weight="400" fill="#1f2933" text-anchor="start">уже другая форма:</text>
-<text x="940" y="430" font-size="48" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">{ x: 1, y: 2 }</text>
-<text x="940" y="500" font-size="48" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">{ y: 2, x: 1 }</text>
-<text x="940" y="590" font-size="34" font-weight="400" fill="#64748b" text-anchor="start">{x, y} и {x, z} — тоже разные.</text>
+<text x="940" y="250" font-size="38" font-weight="400" fill="#1f2933" text-anchor="start">Объекты в массиве:</text>
+<text x="940" y="320" font-size="44" font-weight="700" fill="#2563d9" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">{ x, y }</text>
+<text x="1240" y="320" font-size="44" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">{ y, x }</text>
+<text x="940" y="384" font-size="44" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">{ x, z }</text>
+<text x="1240" y="384" font-size="44" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">{ z, x }</text>
+<text x="940" y="610" font-size="32" font-weight="400" fill="#64748b" text-anchor="start">Другой порядок или набор полей —</text>
+<text x="940" y="650" font-size="32" font-weight="400" fill="#64748b" text-anchor="start">другая форма</text>
+<text x="940" y="468" font-size="44" font-weight="700" fill="#d64545" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">{ a, x }</text>
+<text x="1240" y="468" font-size="44" font-weight="700" fill="#d64545" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">{ x, a }</text>
+<text x="940" y="532" font-size="44" font-weight="700" fill="#d64545" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">{ b, x }</text>
+<text x="1240" y="532" font-size="44" font-weight="700" fill="#d64545" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">{ x, b }</text>
 <text x="50" y="750" font-size="32" fill="#64748b">Суммирование полей arr[i].x у 1000 объектов, нс на объект. Node 26, Apple M3</text>
 </svg>
