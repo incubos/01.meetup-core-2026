@@ -2130,9 +2130,17 @@ function slideLines() {
   const perNumber = [inCache[0] / 4096, inMemory[0] / 67108864];
   expect('slides', perNumber[1] < perNumber[0] * 1.1,
     'на 512 МБ время на число у шага 1 превышает время в L1 меньше чем на 10 %', ...perNumber);
+  // The pass with step 1 without the vectorizer, and the listings of the sums without vector registers
+  const scalar = jmh('StrideBench', 'stride1NoSimd', { size: 67108864 });
+  expect('slides', ru(scalar / 1e6, 1) === ru(inMemory[0] / 1e6, 1),
+    'без векторизации шаг 1 на 512 МБ идёт столько же', scalar, inMemory[0]);
+  const vector = ['asm-sum-one.s', 'asm-sum-four.s']
+    .filter(name => /\b(v\d+\.|[qdz]\d+\b|ld1|addv)/i.test(lines(`extra/${name}`).join('\n')));
+  expect('slides', vector.length === 0, 'в листингах сумм нет векторных регистров', ...vector);
   return [
     `4096 чисел \`long\`, 32 КБ: массив в кэше L1. Чисел в 8 раз меньше, времени — ${q5}.`,
     `Шаги 4 и 8: ${short(inMemory[2] / 1e6)} и ${short(inMemory[3] / 1e6)} мс, хотя шаг 8 читает вдвое меньше чисел.`,
+    `Векторных инструкций в листингах нет. С \`-XX:-UseSuperWord\` шаг 1 идёт те же ${ru(inMemory[0] / 1e6, 1)} мс.`,
     `На число: ${ru(perNumber[0], 2)} нс на 32 КБ, ${ru(perNumber[1], 2)} на 512 МБ. Ждём не память, а сложение.`,
     `После сортировки и молодой сборки Serial память снова подряд, а \`if\` по-прежнему предсказуем:`
       + ` ${ru(branchy[0], 1)} мс.`,
