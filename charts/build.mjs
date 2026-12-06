@@ -2692,6 +2692,17 @@ function checkedBranchCounts() {
   return counts;
 }
 
+// The price of the conditional move and of the branch in cycles per element, as the counters give it
+function cmovCost(counts) {
+  const cycles = variant => ru(counts(variant).cycles, 1);
+  expect('probe', cycles('cmov-random') === cycles('cmov-sorted'),
+    'с cmov тактов на элемент одинаково на случайных и на отсортированных данных',
+    counts('cmov-random').cycles, counts('cmov-sorted').cycles);
+  return `- **Цена cmov:** ${cycles('cmov-random')} такта на элемент при любом порядке данных\n`
+    + `- **Цена перехода:** ${cycles('branch-sorted')} такта, когда он предсказуем, и ${cycles('branch-random')},`
+    + ' когда нет';
+}
+
 // The lines of the bonus slide about the mispredicted branches
 function branchSlideLines() {
   const counts = branchCounts();
@@ -2709,15 +2720,16 @@ function branchSlideLines() {
       + ` ${plural(perMiss, 'такта', 'тактов', 'тактов')} — столько же, сколько на ${sortedElementsPerMiss}`
       + ` ${plural(sortedElementsPerMiss, 'отсортированного элемента', 'отсортированных элементов',
         'отсортированных элементов')}.`,
-    '## Без cmov на случайных данных: около одной ошибки предсказания на два элемента',
+    '## Цена перехода и цена cmov в тактах',
     [
       '| Настройка C2 | Данные | Ошибок на элемент | Тактов на элемент |',
       '|---|---|---|---|',
-      row('`if` без `cmov`', 'случайные', 'branch-random'),
-      row('`if` без `cmov`', 'отсортированные', 'branch-sorted'),
-      row('по умолчанию', 'случайные', 'cmov-random'),
-      row('по умолчанию', 'отсортированные', 'cmov-sorted'),
+      row('`if`: переход', 'случайные', 'branch-random'),
+      row('`if`: переход', 'отсортированные', 'branch-sorted'),
+      row('cmov (по умолчанию)', 'случайные', 'cmov-random'),
+      row('cmov (по умолчанию)', 'отсортированные', 'cmov-sorted'),
     ].join('\n'),
+    cmovCost(counts),
   ];
 }
 

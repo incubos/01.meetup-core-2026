@@ -139,7 +139,7 @@ const cases = [
     changes: [['ldr w29, [x1, #0x10]', 'ldr w29, [x1, #16]']], expected: null },
   { file: 'README.md', changes: [['разные формы объектов»', 'равные формы объектов»']],
     expected: 'Документы называют слайды, которых нет' },
-  { file: slides, changes: [otherNumber(/(\| по умолчанию \| случайные \| меньше 0,001 \| )(\d,\d)/)],
+  { file: slides, changes: [otherNumber(/(\| cmov \(по умолчанию\) \| случайные \| меньше 0,001 \| )(\d,\d)/)],
     expected: slideLine },
   { file: slides, changes: [['- **B** Примерно в 4 раза\n- **C** Примерно в 2 раза',
     '- **B** Примерно в 2 раза\n- **C** Примерно в 4 раза']], expected: 'Ответ: B</div>' },
