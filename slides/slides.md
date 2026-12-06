@@ -1885,9 +1885,17 @@ pre { font-size: 16px; margin: 26px 0 6px; padding: 10px 16px; }
 ## Один вес, два способа его хранить
 
 <style scoped>
-pre { font-size: 19px; }
+pre { font-size: 17px; margin: 6px 0; }
 section { font-size: 26px; }
 </style>
+
+```java
+static long mix(long v) {                  // чистая функция: только арифметика над v
+    v ^= v >>> 33;  v *= 0xff51afd7ed558ccdL;
+    v ^= v >>> 33;  v *= 0xc4ceb9fe1a85ec53L;
+    return v ^ (v >>> 33);
+}
+```
 
 ```java
 // вес из конфига (-Dfeature.weight=3), по умолчанию 0: фича выключена
