@@ -544,7 +544,7 @@ for (int i = 0; i < a.length; i += 4) {                         // четыре 
 
 ## Четыре суммы в машинном коде
 
-После `;` — то же на Java: `s` — сумма, `t` — промежуточный результат.
+После `;` — то же на Java, после `//` — регистр переменной.
 
 <style scoped>
 section { font-size: 25px; }
@@ -559,14 +559,14 @@ pre { font-size: 15px; }
 
 <!-- listing: results/extra/asm-sum-one.s -->
 ```armasm
-ldp   x16, x17, [x2, #0x10]    ; читает a[i] и a[i+1]
-add   x16, x0, x16             ; t = s + a[i];
-ldr   x0, [x2, #0x20]          ; читает a[i+2]
+ldp   x16, x17, [x2, #0x10]    ; читает a[i], a[i+1]  // в x16, x17
+add   x16, x0, x16             ; t = s + a[i];  // t: x16, s: x0
+ldr   x0, [x2, #0x20]          ; читает a[i+2]  // в x0
 add   x16, x16, x17            ; t += a[i+1];  // ждёт строку выше
-ldr   x17, [x2, #0x28]         ; читает a[i+3]
+ldr   x17, [x2, #0x28]         ; читает a[i+3]  // в x17
 add   x16, x16, x0             ; t += a[i+2];  // снова ждёт
 …                              ; … и так 16 раз
-add   x0, x16, x1              ; s = t + …;  // новая s
+add   x0, x16, x1              ; s = t + …;  // новая s в x0
 ```
 
 </div>
@@ -577,16 +577,16 @@ add   x0, x16, x1              ; s = t + …;  // новая s
 
 <!-- listing: results/extra/asm-sum-four.s -->
 ```armasm
-add   x15, x20, x15      ; s3 += a[i+3];
-add   x12, x5, x12       ; s0 += a[i];
-ldr   x11, [x11, #0x40]  ; читает a[i+6]
-add   x14, x19, x14      ; s2 += a[i+2];
-add   x13, x7, x13       ; s1 += a[i+1];
-add   w2, w2, #8         ; i += 8;
-add   x20, x15, x16      ; s3 += a[i+7];
-add   x5, x12, x3        ; s0 += a[i+4];
-add   x19, x14, x11      ; s2 += a[i+6];
-add   x7, x13, x4        ; s1 += a[i+5];
+add   x15, x20, x15      ; s3 += a[i+3];  // x15
+add   x12, x5, x12       ; s0 += a[i];  // x12
+ldr   x11, [x11, #0x40]  ; читает a[i+6]  // в x11
+add   x14, x19, x14      ; s2 += a[i+2];  // x14
+add   x13, x7, x13       ; s1 += a[i+1];  // x13
+add   w2, w2, #8         ; i += 8;  // w2
+add   x20, x15, x16      ; s3 += a[i+7];  // x20
+add   x5, x12, x3        ; s0 += a[i+4];  // x5
+add   x19, x14, x11      ; s2 += a[i+6];  // x19
+add   x7, x13, x4        ; s1 += a[i+5];  // x7
 ```
 
 </div>
@@ -787,11 +787,11 @@ if (v >= THRESHOLD) s += v;
 
 <!-- listing: results/extra/asm-sum-if.s -->
 ```armasm
-ldr   x11, [x11, #0x10]   ; v = data[i];
-…                         ; загрузка THRESHOLD
+ldr   x11, [x11, #0x10]   ; v = data[i];  // v: x11
+…                         ; THRESHOLD: x8
 cmp   x11, x8             ; ┐ if (v < THRESHOLD)
 b.lt  дальше              ; ┘     goto дальше;
-add   x0, x0, x11         ; s += v;
+add   x0, x0, x11         ; s += v;  // s: x0
 дальше:
 ```
 
@@ -807,12 +807,12 @@ long t = s + v;  s = v >= THRESHOLD ? t : s;
 
 <!-- listing: results/extra/asm-sum-cmov.s -->
 ```armasm
-ldr   x12, [x12, #0x10]   ; v = data[i];
-add   x13, x0, x12        ; t = s + v;  // всегда
-…                         ; загрузка THRESHOLD
+ldr   x12, [x12, #0x10]   ; v = data[i];  // v: x12
+add   x13, x0, x12        ; t = s + v;  // t: x13, всегда
+…                         ; THRESHOLD: x8
 cmp   x12, x8             ; сравнить v и THRESHOLD
 …
-csel  x0, x0, x13, lt     ; s = v < THRESHOLD ? s : t;
+csel  x0, x0, x13, lt     ; s = v < THRESHOLD ? s : t;  // s: x0
 ```
 
 </div>
@@ -1076,9 +1076,9 @@ for (long v : data) s += mix(v) * WEIGHT;
 
 <!-- listing: results/extra/asm-score-static.s -->
 ```armasm
-ldr   w10, [x1, #0xc]          ; len = data.length;
+ldr   w10, [x1, #0xc]          ; len = data.length;  // len: w10
 …
-mov   x0, xzr                  ; s = 0;
+mov   x0, xzr                  ; s = 0;  // s: x0
 …
 ret                            ; return s;
 ```
@@ -1356,12 +1356,12 @@ static int score(int x) {
 
 <!-- listing: results/extra/asm-guard.s -->
 ```armasm
-cmp   w1, #0x2a            ; ┐ if (x == 42)
+cmp   w1, #0x2a            ; ┐ if (x == 42)  // x: w1
 b.eq  ловушка              ; ┘     goto ловушка;
-add   w10, w1, w1, lsl #1  ; t = x * 3;  // x + (x << 1)
-add   w0, w10, #1          ; t = t + 1;
+add   w10, w1, w1, lsl #1  ; t = x * 3;  // t: w10
+add   w0, w10, #1          ; r = t + 1;  // r: w0
 …
-ret                        ; return t;
+ret                        ; return r;
 ```
 
 </div>
@@ -1463,7 +1463,7 @@ TurboFan, старший оптимизирующий компилятор V8, �
 
 <!-- listing: results/extra/asm-v8-literal-zero.s -->
 ```armasm
-ldr   w9, [x10, x9, lsl #2]    ; v = data[i];
+ldr   w9, [x10, x9, lsl #2]    ; v = data[i];  // v: w9
 eor   w9, w9, w9, lsr #16      ; mix: v ^= v >>> 16;
 mul   w9, w9, w7               ; mix: v *= 0x85ebca6b;
 eor   w9, w9, w9, lsr #13      ; mix: v ^= v >>> 13;
@@ -1920,7 +1920,7 @@ long score(long[] data, long weight) {     // вес из обычного по�
 ## Вес — параметр: цикл в машинном коде
 
 - Метод `score` после C2: одна итерация цикла
-- Справа: строка Java, которую выполняет инструкция
+- После `;`: строка Java, после `//`: регистр переменной
 
 <style scoped>
 pre { font-size: 17px; }
@@ -1930,8 +1930,8 @@ section { font-size: 26px; }
 <!-- listing: results/extra/asm-score.s -->
 ```armasm
 add   x10, x13, w12, sxtw #3   ; адрес data[i]
-ldr   x10, [x10, #0x10]        ; v = data[i];
-lsr   x11, x10, #0x21          ; ┐ mix: v ^= v >>> 33;
+ldr   x10, [x10, #0x10]        ; v = data[i];  // v: x10
+lsr   x11, x10, #0x21          ; ┐ mix: v ^= v >>> 33;  // сдвиг в x11
 eor   x10, x11, x10            ; ┘
 mul   x10, x10, x3             ;   mix: v *= 0xff51afd7ed558ccdL;
 lsr   x11, x10, #0x21          ; ┐ mix: v ^= v >>> 33;
@@ -1939,9 +1939,9 @@ eor   x10, x11, x10            ; ┘
 mul   x10, x10, x1             ;   mix: v *= 0xc4ceb9fe1a85ec53L;
 lsr   x11, x10, #0x21          ; ┐ mix: return v ^ (v >>> 33);
 eor   x10, x11, x10            ; ┘
-add   w12, w12, #1             ; i++
-madd  x0, x10, x2, x0          ; s += mix(v) * weight;
-cmp   w12, w15                 ; i < data.length?
+add   w12, w12, #1             ; i++  // i: w12
+madd  x0, x10, x2, x0          ; s += mix(v) * weight;  // s: x0, weight: x2
+cmp   w12, w15                 ; i < data.length?  // длина: w15
 b.lt  начало_цикла             ; да: следующая итерация
 ```
 
@@ -1962,13 +1962,13 @@ section { font-size: 24px; }
 
 <!-- listing: results/extra/asm-score-static.s -->
 ```armasm
-ldr   w10, [x1, #0xc]          ; len = data.length;
+ldr   w10, [x1, #0xc]          ; len = data.length;           // len: w10
 cbz   w10, …                   ; if (len == 0) return 0;      // cbz: переход, если регистр равен 0
 cbz   w10, …                   ; if (len == 0) goto ловушка;  // len здесь уже не 0: не срабатывает
-sub   w12, w10, #1             ; last = len - 1;              // индекс последнего элемента
+sub   w12, w10, #1             ; last = len - 1;              // last: w12, последний индекс
 cmp   w12, w10                 ; ┐ if (last >= len) goto ловушка;
 b.hs  …                        ; ┘ b.hs: переход, если больше или равно (без знака)
-mov   x0, xzr                  ; s = 0;
+mov   x0, xzr                  ; s = 0;                       // s: x0
 …                              ; выход из метода: снять кадр стека, проверить safepoint
 ret                            ; return s;
 ```
@@ -2018,7 +2018,8 @@ ret                            ; return s;
 ## Константу можно менять на ходу: MutableCallSite
 
 <style scoped>
-pre { font-size: 21px; }
+pre { font-size: 18px; margin: 0.3em 0; }
+section { font-size: 26px; }
 </style>
 
 ```java
@@ -2034,7 +2035,9 @@ static void demo() throws Throwable {
 }
 ```
 
-В горячем методе C2 подставляет вес из цели прямо в код. При смене цели HotSpot отменяет такой код, и в демо C2 компилировал метод заново.
+- В горячем методе C2 вшивает вес из цели в код как константу
+- После `setTarget` HotSpot отменяет этот код, C2 компилирует метод заново
+- Это видно в журнале JIT: `make demo`, слайд «Журнал JIT после смены веса»
 
 <!--
 Сказать: static final не поменяешь, а цель MutableCallSite можно.
