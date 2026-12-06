@@ -467,7 +467,7 @@ for (int i = 0; i < a.length; i += 8) s += a[i];   // каждое восьмо�
 
 <!-- _class: cpu -->
 
-## Что сдерживало полный проход?
+## Полный проход: дело только в памяти?
 
 <p class="steps">
 <img src="charts/25-step-one-sums.1.svg">
