@@ -2278,27 +2278,6 @@ function slideLines() {
     `- На четырёх проверенных заполнениях массива проход с шагом 128 байт занял ${fillTimes} мс. `
       + `Чтение из другого массива проход не ускорило: ${ru(otherArray[0], 1)} мс`
       + ` против ${ru(otherArray[1], 1)} мс без него.`,
-    `В записанном демо с ${ru(lagging.end - 0.5, 1)} до ${ru(lagging.end, 1)} с одна итерация занимала в среднем`
-      + ` ${time(lagging.ns)}.`
-      + ` Медиана по остальным полусекундным окнам с нулевым весом: ${short(noLoop)} нс на итерацию демо.`,
-    '- **Новый код готов:** в прогоне с журналами (`make demo-trace`) новая версия `scoreDynamic` установлена'
-      + ` через ${Math.round((traced.fresh - traced.dropped) * 1000)} мс после сброса прежней`,
-    `- На ${ru(traced.bound, 2)} с по часам JVM вызов из цикла \`main\` перепривязан к интерпретатору`,
-    `- Между двумя уведомлениями цикла \`main\` прошло ${traced.iterations} итерации, в каждой один вызов`
-      + ` \`scoreDynamic\`. За это время для \`scoreDynamic\` записано ${traced.trace.between}`
-      + ` ${plural(traced.trace.between, 'событие', 'события', 'событий')}`
-      + ' интерпретатора, в среднем одно на вызов. Событие значит, что счётчик цикла дошёл до'
-      + ' порога и интерпретатор сообщил об этом JVM.',
-    `- С ${ru(traced.firstEvent, 3)} по ${ru(traced.lastEvent, 3)} с по часам JVM в прогоне с журналами HotSpot`
-      + ` записал ${spaced(traced.trace.events)}`
-      + ` ${plural(traced.trace.events, 'событие', 'события', 'событий')} счётчика цикла \`scoreDynamic\``
-      + ' в интерпретаторе.'
-      + ` Сообщения о входном барьере OSR-версии \`scoreDynamic\` считали с запасом в 1 мс,`
-      + ` с ${ru(traced.firstEvent - 0.001, 3)} по ${ru(traced.lastEvent + 0.001, 3)} с:`
-      + ` их ${spaced(traced.trace.barrier)}, в среднем два на событие.`
-      + ` C2 собрал эту версию на отметке`
-      + ` ${ru(traced.trace.entered[0].at, 1)} с, до первого переключения. До отметки ${ru(traced.bound - 0.002, 3)} с`
-      + ` событий интерпретатора для \`scoreDynamic\` за прогон было ${traced.trace.eventsBefore}.`,
     `## G1 по умолчанию: сборка перенесла ${movedShare} % объектов списка`,
     ...branchSlideLines(),
   ];
