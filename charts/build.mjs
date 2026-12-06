@@ -1864,7 +1864,7 @@ charts['20-node-branch'] = () => {
   );
   const group = (label, values, step) => ({ label, bars: orderPair(values), step });
   return frame(
-    `1 млн чисел, мс. Java: JMH, ${nodeVersion()}: лучший из 15. Сравнивайте внутри пары. ${machine()}`,
+    `1 млн чисел, мс. Java: JMH, ${nodeVersion()}: лучший из 15. Java с Node.js не сравниваем`,
     legend(60, 150, ORDER_LEGEND, { step: 420 }),
     groupedBars({
       digits: 2,

@@ -15,5 +15,5 @@
 <rect x="815" y="535.2613240418118" width="150" height="84.73867595818815" rx="0" fill="#2563d9"/>
 <text x="890" y="519.2613240418118" font-size="40" font-weight="700" fill="#2563d9" text-anchor="middle">0,64</text>
 <text x="810" y="668" font-size="36" font-weight="700" fill="#1f2933" text-anchor="middle">Node.js, if</text>
-<text x="50" y="732" font-size="32" fill="#64748b">1 млн чисел, мс. Java: JMH, Node 26: лучший из 15. Сравнивайте внутри пары. Apple M3</text>
+<text x="50" y="732" font-size="32" fill="#64748b">1 млн чисел, мс. Java: JMH, Node 26: лучший из 15. Java с Node.js не сравниваем</text>
 </svg>
