@@ -1528,12 +1528,12 @@ charts['25-step-one-sums'] = () => {
     `Проход по long[] в 512 МБ, мс. Все варианты за один запуск CacheProbe. ${machine()}`,
     hbars({
       digits: 1,
-      step: 170,
-      thick: 100,
+      step: 130,
+      thick: 84,
       rows: [
-        { label: ['все числа,', 'одна сумма'], value: one, color: C.dark },
-        { label: ['все числа,', 'четыре суммы'], value: four, color: C.blue, step: 1 },
-        { label: ['каждое восьмое', '(шаг 8)'], value: eighth, color: C.bar },
+        { label: ['одна сумма'], value: one, color: C.dark },
+        { label: ['четыре суммы'], value: four, color: C.blue, step: 1 },
+        { label: ['шаг 8, одна сумма'], value: eighth, color: C.bar },
       ],
     }),
   );
@@ -2133,8 +2133,7 @@ function slideLines() {
   return [
     `4096 чисел \`long\`, 32 КБ: массив в кэше L1. Чисел в 8 раз меньше, времени — ${q5}.`,
     `Шаги 4 и 8: ${short(inMemory[2] / 1e6)} и ${short(inMemory[3] / 1e6)} мс, хотя шаг 8 читает вдвое меньше чисел.`,
-    `${ru(perNumber[0], 2)} нс на число на 32 КБ и ${ru(perNumber[1], 2)} на 512 МБ: ждём не память, а предыдущее`
-      + ' сложение.',
+    `На число: ${ru(perNumber[0], 2)} нс на 32 КБ, ${ru(perNumber[1], 2)} на 512 МБ. Ждём не память, а сложение.`,
     `После сортировки и молодой сборки Serial память снова подряд, а \`if\` по-прежнему предсказуем:`
       + ` ${ru(branchy[0], 1)} мс.`,
     `Native Image, вес 0, 10 млн элементов: прочитан при запуске — ${ru(native.big.staticFinal / 1e6, 1)} мс на вызов,`
