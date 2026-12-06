@@ -1098,12 +1098,17 @@ ret                            ; return x0;
 
 <p class="steps">
 <img src="charts/06-jit-vs-aot.1.svg">
+<img data-marpit-fragment src="charts/06-jit-vs-aot.2.svg">
+<img data-marpit-fragment src="charts/06-jit-vs-aot.3.svg">
+<img data-marpit-fragment src="charts/06-jit-vs-aot.4.svg">
+<img data-marpit-fragment src="charts/06-jit-vs-aot.5.svg">
+<img data-marpit-fragment src="charts/06-jit-vs-aot.6.svg">
 <img data-marpit-fragment src="charts/06-jit-vs-aot.svg">
 </p>
 
 <div data-marpit-fragment>
 
-Native Image, 10 млн элементов: вес 0 прочитан при запуске — 6,5 мс на вызов, зашит при сборке — 1,5 нс.
+**AOT, вес зашит при сборке:** цикла нет, 1,5 нс на вызов
 
 </div>
 
@@ -1116,7 +1121,7 @@ Native Image, 10 млн элементов: вес 0 прочитан при з�
 <div class="run">HotSpot: make steady · GraalVM Native Image: make native · make native-baked</div>
 
 <!--
-Клики: сначала только AOT, затем JIT, затем числа Native Image, затем вывод.
+Клики: три клетки строки AOT, три клетки строки JIT, затем AOT с зашитым весом, затем вывод.
 Сказать: AOT здесь — Native Image. Он компилирует заранее, когда веса ещё нет, и в нашем образе цикл остался.
 JIT компилирует во время работы, когда нулевой вес уже прочитан в static final, и при таком весе цикл убирает.
 Если зашить в образ при сборке нулевой вес, образ тоже не будет проходить массив,
@@ -1185,6 +1190,14 @@ JIT компилирует во время работы, когда нулево
 
 ## Флаг выключен: когда C2 пропускает обход
 
+<style scoped>
+pre { font-size: 22px; margin: 0.2em 0; }
+</style>
+
+```java
+for (long v : data) if (flag) s += mix(v);   // flag = false: фича выключена
+```
+
 <p class="steps">
 <img src="charts/23-java-flags.1.svg">
 <img data-marpit-fragment src="charts/23-java-flags.2.svg">
@@ -1194,7 +1207,7 @@ JIT компилирует во время работы, когда нулево
 
 <div class="with-4">
 
-Обычное поле-флаг C2 вправе прочитать один раз: при `false` обхода нет. С `volatile`-флагом и с флагом из `Map` обход остался.
+Без `volatile` цикл не обязан видеть чужие записи: флаг читается один раз, и при `false` обхода нет.
 
 </div>
 
@@ -1208,7 +1221,8 @@ JIT компилирует во время работы, когда нулево
 
 <!--
 Клики: сначала только static final, затем boolean-поле, volatile, поиск в Map с пояснением, затем вывод.
-Сказать: с обычным boolean-полем обход пропущен.
+Сказать: с обычным boolean-полем обход пропущен. Как именно C2 это сделал, для этого метода мы не смотрели:
+листинга нет, вывод только по времени. Пример проверки с ловушкой будет через два слайда.
 Это самый практичный совет доклада: клиент feature-флагов, который читает значение на каждом вызове, в горячем цикле
 читает его на каждой итерации. Прочитайте флаг один раз до цикла.
 На прошлом слайде обычное поле было множителем. В этом бенчмарке такой вариант — метод numericField, 0,49 мс.
@@ -1223,15 +1237,37 @@ JIT компилирует во время работы, когда нулево
 
 <!-- _class: compiler -->
 
-## Вес меняем на ходу, JIT перекомпилирует код
+## Вес меняем на ходу
 
-![](charts/05-live-toggle.svg)
+<style scoped>
+pre { font-size: 18px; margin: 0.2em 0; }
+</style>
 
-Вес лежит в `MutableCallSite`: его можно менять на ходу. После каждой смены C2 скомпилировал метод заново.
+`MutableCallSite`: для C2 значение — константа, но его можно сменить.
+
+```java
+static final MutableCallSite SITE =
+        new MutableCallSite(MethodHandles.constant(long.class, 0L));   // вес 0
+SITE.setTarget(MethodHandles.constant(long.class, 3L));                // сменить вес на ходу
+```
+
+<p class="steps">
+<img data-marpit-fragment src="charts/05-live-toggle.1.svg">
+<img data-marpit-fragment src="charts/05-live-toggle.2.svg">
+<img data-marpit-fragment src="charts/05-live-toggle.3.svg">
+<img data-marpit-fragment src="charts/05-live-toggle.svg">
+</p>
+
+<div class="with-4">
+
+После каждой смены веса C2 скомпилировал метод заново.
+
+</div>
 
 <div class="run">сначала во второй вкладке терминала: make demo-jit · затем в третьей: make demo</div>
 
 <!--
+Клики: код, затем график по одному периоду веса, с последним периодом вывод.
 Сказать: static final не поменяешь, а у MutableCallSite цель можно сменить на ходу.
 Цель — MethodHandle, который возвращает вес, а программа меняет её через setTarget.
 Сам код с MutableCallSite есть в бонусе.
@@ -1250,33 +1286,25 @@ JIT компилирует во время работы, когда нулево
 
 <!-- _class: compiler -->
 
-## Журнал JIT: три переключения, три перекомпиляции
+## Журнал JIT после смены веса
 
-<style scoped>
-pre { font-size: 16px; }
-</style>
+<p class="steps">
+<img src="charts/26-jit-log.1.svg">
+<img data-marpit-fragment src="charts/26-jit-log.2.svg">
+<img data-marpit-fragment src="charts/26-jit-log.svg">
+</p>
 
-<!-- listing: results/live/jit.txt -->
-```text
-3183  250       4       meetup.jit.Scoring::scoreDynamic (49 bytes)   made not entrant: marked for deoptimization
-3183  261       4       meetup.jit.Scoring::scoreDynamic (49 bytes)
-6183  261       4       meetup.jit.Scoring::scoreDynamic (49 bytes)   made not entrant: marked for deoptimization
-6183  291       4       meetup.jit.Scoring::scoreDynamic (49 bytes)
-9183  291       4       meetup.jit.Scoring::scoreDynamic (49 bytes)   made not entrant: marked for deoptimization
-9183  305       4       meetup.jit.Scoring::scoreDynamic (49 bytes)
-```
+<div class="with-3">
 
-<div data-marpit-fragment>
-
-Колонки: мс от старта, номер компиляции, уровень (**4 — C2**), метод. **`made not entrant`**: старая версия с вшитым весом закрыта, в ту же миллисекунду начата компиляция новой.
+Старая версия закрыта, и в ту же миллисекунду записана новая компиляция.
 
 </div>
 
-<div class="run">make demo · затем: grep scoreDynamic jit.log (на слайде первые три переключения)</div>
+<div class="run">java -XX:+PrintCompilation … · здесь: make demo, затем grep scoreDynamic jit.log</div>
 
 <!--
-Клики: пояснение под журналом.
-Сказать: после каждого переключения старая версия перестаёт принимать вызовы, и JIT компилирует новую.
+Клики: по одному переключению веса, с третьим пояснение.
+Сказать: журнал включает флаг -XX:+PrintCompilation. scoreDynamic — метод с нашим циклом. После каждого переключения старая версия перестаёт принимать вызовы, и JIT компилирует новую.
 Если демо показало эти строки живьём, слайд можно пролистать.
 Переход: а если допущение компилятора перестанет быть верным само, без нашей команды?
 Время: полминуты. Можно пропустить, если не хватает времени.

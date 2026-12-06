@@ -634,6 +634,8 @@ charts['06-jit-vs-aot'] = () => {
     'Native Image: с зашитым весом вызов короче 10 нс на всех трёх размерах', ...sizes.map(row => row?.staticFinal));
   expect('06', sizes.every((row, i) => i === 0 || row?.parameter > sizes[i - 1]?.parameter),
     'Native Image: время вызова с параметром растёт вместе с размером', ...sizes.map(row => row?.parameter));
+  const hotspot = jmh('TogglesBench', 'staticFinal', { weight: 0, size: 10000000 });
+  expect('06', hotspot < 10, 'HotSpot: со static final вызов на 10 млн элементов короче 10 нс', hotspot);
   const columns = [370, 770, 1170];
   const cell = (column, top, fill, color, first, second, size = 36) => [
     rect(columns[column], top, 380, 140, fill, { radius: 14 }),
@@ -641,23 +643,26 @@ charts['06-jit-vs-aot'] = () => {
     text(columns[column] + 190, top + 112, second, { size: 30, anchor: 'middle', fill: C.muted }),
   ];
   return frame(
-    'Вес 0 при запуске: -Dfeature.weight=0. AOT: GraalVM Native Image, JIT: HotSpot C2',
+    'Вес 0 при запуске: -Dfeature.weight=0, массив на 10 млн элементов',
     ['Сборка', 'Запуск', 'Работа'].map(
       (label, index) => text(columns[index] + 190, 150, label, { size: 38, weight: 700, anchor: 'middle' }),
     ),
     arrow(370, 180, 1550, 180, C.bar, 4),
-    text(60, 290, 'AOT', { size: 52, weight: 700 }),
-    cell(0, 215, C.panel, C.ink, 'компилирует', 'веса ещё нет'),
-    cell(1, 215, C.panel, C.ink, 'вес читает программа', 'код уже готов', 32),
-    cell(2, 215, C.redBg, C.red, 'цикл остался', 'время растёт с массивом'),
+    text(60, 280, 'AOT', { size: 52, weight: 700 }),
+    text(60, 326, 'Native Image', { size: 30, fill: C.muted }),
+    // One cell a click: the row is read left to right, and the outcome comes last
+    step(1, cell(0, 215, C.panel, C.ink, 'компилирует', 'веса ещё нет')),
+    step(2, cell(1, 215, C.panel, C.ink, 'вес читает программа', 'код уже готов', 32)),
+    step(3, cell(2, 215, C.redBg, C.red, 'цикл остался', `${ru(started.big.staticFinal / 1e6, 1)} мс на вызов`)),
     step(
-      1,
+      4,
       line(60, 390, 1550, 390, C.grid, { width: 3 }),
-      text(60, 500, 'JIT', { size: 52, weight: 700 }),
+      text(60, 490, 'JIT', { size: 52, weight: 700 }),
+      text(60, 536, 'HotSpot C2', { size: 30, fill: C.muted }),
       cell(0, 425, C.panel, C.ink, 'только байткод', 'машинного кода нет'),
-      cell(1, 425, C.panel, C.ink, 'вес читает программа', 'в static final', 32),
-      cell(2, 425, C.greenBg, C.green, 'цикла нет', 'компилирует, зная вес'),
     ),
+    step(5, cell(1, 425, C.panel, C.ink, 'вес читает программа', 'в static final', 32)),
+    step(6, cell(2, 425, C.greenBg, C.green, 'цикла нет', `${ru(hotspot, 1)} нс на вызов`)),
   );
 };
 
@@ -800,6 +805,53 @@ charts['23-java-flags'] = () => {
         row('mapLookup', 'Map.get(…) в цикле', 'поиск на каждом шаге', false, 3),
       ],
     }),
+  );
+};
+
+// The log of the JIT of the recorded demo as a table: after every switch of the weight the version of C2 with the
+// baked weight is closed and a new compilation appears in the same millisecond
+charts['26-jit-log'] = () => {
+  const rows = readFileSync('results/live/jit.txt', 'utf8').split('\n')
+    .map(row => row.match(/^(\d+)\s+(\d+)\s+(\d)\s+meetup\.jit\.Scoring::scoreDynamic \(\d+ bytes\)(?:\s+made not entrant: (.+))?$/))
+    .filter(Boolean)
+    .map(([, ms, id, level, closed]) => ({ ms: Number(ms), id: Number(id), level: Number(level), closed }));
+  const pairs = rows
+    .map((row, i) => [row, rows[i + 1]])
+    .filter(([row, next]) => row.closed === 'marked for deoptimization' && next && !next.closed);
+  expect('26', pairs.length === 3, 'в журнале демо три переключения: версия закрыта, затем новая компиляция',
+    pairs.length);
+  expect('26', pairs.every(([closed, fresh]) => closed.level === 4 && fresh.level === 4 && fresh.ms === closed.ms),
+    'после каждого переключения новая компиляция C2 записана в ту же миллисекунду, что и сброс прежней',
+    ...pairs.flat().map(row => row.ms));
+  expect('26', pairs.every(([closed], i) => i === 0 || closed.id === pairs[i - 1][1].id),
+    'закрыта именно та версия, что скомпилирована после прошлого переключения', ...pairs.flat().map(row => row.id));
+  // The switches of the weight of the same recorded demo head the blocks
+  const { switches } = demoRun('live/toggle.txt');
+  expect('26', pairs.every(([closed], i) => Math.abs(closed.ms / 1000 - switches[i]?.at) < 0.5),
+    'каждый сброс версии записан в пределах полусекунды после смены веса', ...pairs.map(([closed]) => closed.ms));
+  const xs = [60, 330, 600, 800];
+  const [y0, pitch, block] = [200, 76, 220];
+  const line1 = (row, y, fill, color, event, note) => [
+    rect(50, y, 1500, pitch - 10, fill, { radius: 12 }),
+    text(xs[0] + 16, y + 46, row.ms, { size: 34, weight: 700 }),
+    text(xs[1], y + 46, row.id, { size: 34 }),
+    text(xs[2], y + 46, `${row.level} — C2`, { size: 34 }),
+    event ? text(xs[3], y + 46, event, { size: 30, weight: 700, fill: color, mono: true }) : [],
+    text(1524, y + 46, note, { size: 30, anchor: 'end' }),
+  ];
+  return frame(
+    `Журнал -XX:+PrintCompilation в демо, строки метода с циклом. ${machine()}`,
+    ['мс от старта', '№ компиляции', 'уровень', 'что записано'].map(
+      (label, i) => text(xs[i] + (i ? 0 : 16), y0 - 30, label, { size: 30, fill: C.muted }),
+    ),
+    line(50, y0 - 10, 1550, y0 - 10, C.grid, { width: 3 }),
+    pairs.map(([closed, fresh], i) => step(
+      i || undefined,
+      text(60, y0 + 44 + i * block, `${switches[i].at}-я секунда: вес сменили на ${switches[i].weight}`,
+        { size: 32, weight: 700 }),
+      line1(closed, y0 + 60 + i * block, C.redBg, C.red, 'made not entrant', 'старая версия закрыта'),
+      line1(fresh, y0 + 60 + i * block + pitch, C.greenBg, C.green, '', 'новая компиляция'),
+    )),
   );
 };
 
@@ -1207,9 +1259,16 @@ charts['05-live-toggle'] = () => {
   const axis = { size: 30, fill: C.muted, anchor: 'middle' };
   const blue = { size: 30, fill: C.blue, anchor: 'middle', weight: 700 };
   return frame(
-    `scoreDynamic на ${size / 1000} тыс. элементов, окна по 0,5 с. OpenJDK ${jdkLine[1]},`
+    `Цикл на ${size / 1000} тыс. элементов, среднее по окнам 0,5 с. OpenJDK ${jdkLine[1]},`
       + ` ${machine()}`,
-    periods.map(period => [
+    [['1 нс', 1], ['100 нс', 100], ['1 мкс', 1e3], ['100 мкс', 1e5]].map(
+      ([label, ns]) => text(left - 14, y(ns) + 10, label, { size: 30, fill: C.muted, anchor: 'end' }),
+    ),
+    Array.from({ length: seconds + 1 }, (_, t) => text(x(t), bottom + 42, t, axis)),
+    text((left + right) / 2, bottom + 86, 'секунды от старта', axis),
+    // One period of a constant weight a click: its background, its windows and the switch that starts it
+    periods.map((period, index) => step(
+      index || undefined,
       rect(x(period.from), top, x(period.to) - x(period.from), bottom - top, period.weight === 0 ? C.blueBg : C.panel),
       text((x(period.from) + x(period.to)) / 2, top + 46, `вес = ${period.weight}`, {
         size: 40,
@@ -1217,30 +1276,25 @@ charts['05-live-toggle'] = () => {
         anchor: 'middle',
         fill: period.weight === 0 ? C.blue : C.ink,
       }),
-    ]),
-    [['1 нс', 1], ['100 нс', 100], ['1 мкс', 1e3], ['100 мкс', 1e5]].map(
-      ([label, ns]) => text(left - 14, y(ns) + 10, label, { size: 30, fill: C.muted, anchor: 'end' }),
-    ),
-    windows.map(window => rect(
-      x(window.end - 0.5) + 5,
-      y(window.ns),
-      x(window.end) - x(window.end - 0.5) - 10,
-      bottom - y(window.ns),
-      window.weight === 0 ? C.blue : C.dark,
+      windows.filter(window => window.end > period.from && window.end <= period.to).map(window => rect(
+        x(window.end - 0.5) + 5,
+        y(window.ns),
+        x(window.end) - x(window.end - 0.5) - 10,
+        bottom - y(window.ns),
+        window.weight === 0 ? C.blue : C.dark,
+      )),
+      index ? line(x(period.from), top, x(period.from), bottom, C.red, { width: 4, dash: '12 9' }) : [],
+      period === firstFast ? [
+        text(middle, y(noLoop) - 154, 'цикла нет:', blue),
+        text(middle, y(noLoop) - 116, `итерация ≈ ${short(noLoop)} нс,`, blue),
+        text(middle, y(noLoop) - 78, 'вызов nanoTime()', blue),
+        text(middle, y(noLoop) - 40, `— ${short(nanoTime)} нс`, blue),
+      ] : [],
+      lagging.filter(window => window.end > period.from && window.end <= period.to).map(window => [
+        text(x(window.end) + 14, y(window.ns) + 80, 'итерация', { size: 30, fill: C.red, weight: 700 }),
+        text(x(window.end) + 14, y(window.ns) + 118, 'ещё долгая', { size: 30, fill: C.red, weight: 700 }),
+      ]),
     )),
-    switches.filter(change => change.at < seconds).map(
-      change => line(x(change.at), top, x(change.at), bottom, C.red, { width: 4, dash: '12 9' }),
-    ),
-    Array.from({ length: seconds + 1 }, (_, t) => text(x(t), bottom + 42, t, axis)),
-    text((left + right) / 2, bottom + 86, 'секунды от старта', axis),
-    text(middle, y(noLoop) - 154, 'цикла нет:', blue),
-    text(middle, y(noLoop) - 116, `≈ ${short(noLoop)} нс на итерацию.`, blue),
-    text(middle, y(noLoop) - 78, 'Для сравнения: сам вызов', blue),
-    text(middle, y(noLoop) - 40, `nanoTime() — ${short(nanoTime)} нс`, blue),
-    lagging.map(window => [
-      text(x(window.end) + 14, y(window.ns) + 80, 'итерация', { size: 30, fill: C.red, weight: 700 }),
-      text(x(window.end) + 14, y(window.ns) + 118, 'ещё долгая', { size: 30, fill: C.red, weight: 700 }),
-    ]),
   );
 };
 
@@ -2143,8 +2197,7 @@ function slideLines() {
       + ' Каждое сложение ждёт предыдущего, а не память.',
     `После сортировки и молодой сборки Serial объекты снова подряд, а \`if\` по-прежнему предсказуем:`
       + ` ${ru(branchy[0], 1)} мс.`,
-    `Native Image, 10 млн элементов: вес 0 прочитан при запуске — ${ru(native.big.staticFinal / 1e6, 1)} мс на вызов,`
-      + ` зашит при сборке — ${ru(baked.big.staticFinal, 1)} нс.`,
+    `**AOT, вес зашит при сборке:** цикла нет, ${ru(baked.big.staticFinal, 1)} нс на вызов`,
     `Вызов с нулём: в Java ${ru(javaZero, 1)} нс, в Node.js ${ru(nodeZero, 2)} мс.`
       + ' V8 убрал `& 0`, но оставил чтения и умножения.',
     `Здравый смысл трижды ошибся: сортировка замедлила обход **${times(q3)}**, в 8 раз меньше чисел на 512 МБ`

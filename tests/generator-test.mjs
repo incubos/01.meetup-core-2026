@@ -210,7 +210,7 @@ const cases = [
     expected: 'сдвиг сжатых ссылок' },
   { file: 'results/extra/v8-node-version.txt', changes: [[/^v[\d.]+$/m, 'v0.0.1']],
     expected: 'листинги и журнал V8 сняты на той же версии Node' },
-  { file: slides, changes: [['(charts/05-live-toggle.svg)', '(charts/none.svg)']],
+  { file: slides, changes: [['"charts/05-live-toggle.svg"', '"charts/none.svg"']],
     expected: 'ссылается на несуществующий файл' },
   { file: slides, changes: [['src="charts/09-list-sum-times.2.svg"', 'src="charts/09-list-sum-times.7.svg"']],
     expected: 'ссылается на несуществующий файл' },

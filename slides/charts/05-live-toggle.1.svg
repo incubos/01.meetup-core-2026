@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="722" viewBox="0 134 1600 722" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="134" width="1600" height="722" fill="#fff"/>
+<text x="196" y="700" font-size="30" font-weight="400" fill="#64748b" text-anchor="end">1 нс</text>
+<text x="196" y="520" font-size="30" font-weight="400" fill="#64748b" text-anchor="end">100 нс</text>
+<text x="196" y="430" font-size="30" font-weight="400" fill="#64748b" text-anchor="end">1 мкс</text>
+<text x="196" y="250" font-size="30" font-weight="400" fill="#64748b" text-anchor="end">100 мкс</text>
+<text x="210" y="732" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">0</text>
+<text x="321.6666666666667" y="732" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">1</text>
+<text x="433.33333333333337" y="732" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">2</text>
+<text x="545" y="732" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">3</text>
+<text x="656.6666666666667" y="732" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">4</text>
+<text x="768.3333333333334" y="732" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">5</text>
+<text x="880" y="732" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">6</text>
+<text x="991.6666666666666" y="732" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">7</text>
+<text x="1103.3333333333335" y="732" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">8</text>
+<text x="1215" y="732" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">9</text>
+<text x="1326.6666666666667" y="732" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">10</text>
+<text x="1438.3333333333333" y="732" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">11</text>
+<text x="1550" y="732" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">12</text>
+<text x="880" y="776" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">секунды от старта</text>
+<rect x="210" y="150" width="335" height="540" rx="0" fill="#eef1f6"/>
+<text x="377.5" y="196" font-size="40" font-weight="700" fill="#1f2933" text-anchor="middle">вес = 3</text>
+<rect x="215" y="261.932538539381" width="45.833333333333314" height="428.067461460619" rx="0" fill="#64707d"/>
+<rect x="270.8333333333333" y="262.2576410203194" width="45.83333333333337" height="427.7423589796806" rx="0" fill="#64707d"/>
+<rect x="326.6666666666667" y="262.2635130127987" width="45.833333333333314" height="427.7364869872013" rx="0" fill="#64707d"/>
+<rect x="382.5" y="262.28853067577666" width="45.83333333333337" height="427.71146932422334" rx="0" fill="#64707d"/>
+<rect x="438.33333333333337" y="262.2736010827955" width="45.833333333333314" height="427.7263989172045" rx="0" fill="#64707d"/>
+<rect x="494.1666666666667" y="262.2796828212082" width="45.833333333333314" height="427.7203171787918" rx="0" fill="#64707d"/>
+<text x="50" y="840" font-size="32" fill="#64748b">Цикл на 100 тыс. элементов, среднее по окнам 0,5 с. OpenJDK 25, Apple M3</text>
+</svg>
