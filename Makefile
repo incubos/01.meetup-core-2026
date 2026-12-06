@@ -362,7 +362,7 @@ asm: $(JAR) ## Все части: машинный код циклов и лов
 	mv build/asm/asm-*.s build/asm/asm-guard-log.txt build/asm/asm-sums-log.txt results/extra/
 
 # make howto checks that every one of these records is written before it moves any of them
-HOWTO_RECORDS := java-gc jol node-gc node-trace-opt node-same-map node-dictionary node-ic
+HOWTO_RECORDS := java-gc jol node-gc node-trace-opt node-same-map node-dictionary node-ic node-young
 
 howto: $(JAR) ## Память и компилятор: примеры вывода флагов диагностики JVM и Node в results/extra/howto-*
 	@mkdir -p build/howto results/extra
@@ -373,6 +373,7 @@ howto: $(JAR) ## Память и компилятор: примеры вывод
 	node --trace-opt --trace-deopt node/shapes.js 4 > build/howto/node-trace-opt.txt; \
 	node --allow-natives-syntax node/howto-same-map.js > build/howto/howto-node-same-map.txt; \
 	node --allow-natives-syntax node/howto-dictionary.js > build/howto/howto-node-dictionary.txt; \
+	node node/howto-young.js > build/howto/howto-node-young.txt; \
 	node --version | sed 's/^/Node /' > build/howto/howto-node-ic.txt; \
 	for kinds in 4 8; do \
 		node --log-ic --no-logfile-per-isolate --logfile=build/howto/ic-$$kinds.log node/shapes.js $$kinds > /dev/null; \
