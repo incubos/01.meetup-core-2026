@@ -1327,8 +1327,9 @@ charts['05-live-toggle'] = () => {
         text(middle, y(noLoop) - 40, `— ${short(nanoTime)} нс`, blue),
       ] : [],
       lagging.filter(window => window.end > period.from && window.end <= period.to).map(window => [
-        text(x(window.end) + 14, y(window.ns) + 80, 'итерация', { size: 30, fill: C.red, weight: 700 }),
-        text(x(window.end) + 14, y(window.ns) + 118, 'ещё долгая', { size: 30, fill: C.red, weight: 700 }),
+        text(x(window.end) + 14, y(window.ns) + 80, 'после смены:', { size: 30, fill: C.red, weight: 700 }),
+        text(x(window.end) + 14, y(window.ns) + 118, 'итерация', { size: 30, fill: C.red, weight: 700 }),
+        text(x(window.end) + 14, y(window.ns) + 156, 'ещё долгая', { size: 30, fill: C.red, weight: 700 }),
       ]),
     )),
   );
@@ -2275,7 +2276,7 @@ function slideLines() {
     `- Если изредка читать ещё и вторую 64-байтную половину этих 128 байт, проход ускоряется: с ${ru(probe[0], 1)} до`
       + ` ${ru(probe[1], 1)} мс`
       + ` при одном таком чтении на 16 тысяч итераций и до ${ru(probe[2], 1)} мс при чтении раз в 64 итерации`,
-    `- На четырёх проверенных заполнениях массива проход с шагом 128 байт занял ${fillTimes} мс. `
+    `- Массив из нулей, случайных чисел, малых чисел и чисел, похожих на адреса: проход с шагом 128 байт занял ${fillTimes} мс. `
       + `Чтение из другого массива проход не ускорило: ${ru(otherArray[0], 1)} мс`
       + ` против ${ru(otherArray[1], 1)} мс без него.`,
     `## G1 по умолчанию: сборка перенесла ${movedShare} % объектов списка`,
