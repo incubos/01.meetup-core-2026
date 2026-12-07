@@ -3,13 +3,13 @@
 <line x1="760" y1="160" x2="820" y2="160" stroke="#d64545" stroke-width="7" stroke-linecap="round"/>
 <text x="840" y="170" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">прогноз: время шага 1, делённое на шаг</text>
 <line x1="76" y1="700" x2="1564" y2="700" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
-<rect x="122.2857142857143" y="230.00000000000006" width="126.85714285714285" height="469.99999999999994" rx="0" fill="#2563d9"/>
-<line x1="107.06285714285715" y1="230.00000000000006" x2="264.36571428571426" y2="230.00000000000006" stroke="#d64545" stroke-width="7" stroke-linecap="round"/>
-<text x="185.71428571428572" y="212.00000000000006" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">17,9</text>
+<rect x="122.2857142857143" y="230" width="126.85714285714285" height="470" rx="0" fill="#2563d9"/>
+<line x1="107.06285714285715" y1="230" x2="264.36571428571426" y2="230" stroke="#d64545" stroke-width="7" stroke-linecap="round"/>
+<text x="185.71428571428572" y="212" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">26,7</text>
 <text x="185.71428571428572" y="746" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">шаг 1</text>
-<rect x="756.5714285714286" y="488.3578784737309" width="126.85714285714285" height="211.64212152626905" rx="0" fill="#2563d9"/>
+<rect x="756.5714285714286" y="485.32633474696075" width="126.85714285714285" height="214.67366525303925" rx="0" fill="#2563d9"/>
 <line x1="741.3485714285714" y1="641.25" x2="898.6514285714286" y2="641.25" stroke="#d64545" stroke-width="7" stroke-linecap="round"/>
-<text x="820" y="470.3578784737309" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">8,1</text>
+<text x="820" y="467.32633474696075" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">12,2</text>
 <text x="820" y="746" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">шаг 8</text>
-<text x="50" y="810" font-size="32" fill="#64748b">Проход по long[] в 512 МБ, мс. JMH, OpenJDK 25, Apple M3</text>
+<text x="50" y="810" font-size="32" fill="#64748b">Проход по long[] на 100 млн чисел, мс. JMH, OpenJDK 25, Apple M3</text>
 </svg>

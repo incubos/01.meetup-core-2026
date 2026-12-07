@@ -1,30 +1,30 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="658" viewBox="0 102 1600 658" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
 <rect x="0" y="102" width="1600" height="658" fill="#fff"/>
 <rect x="60" y="128" width="34" height="22" rx="0" fill="#2563d9"/>
-<text x="108" y="150" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">массив 32 КБ</text>
+<text x="108" y="150" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">4096 чисел</text>
 <rect x="480" y="128" width="34" height="22" rx="0" fill="#64707d"/>
-<text x="528" y="150" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">массив 512 МБ</text>
+<text x="528" y="150" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">100 млн чисел</text>
 <line x1="56" y1="580" x2="1564" y2="580" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
-<rect x="92.5" y="235.61686799929464" width="150" height="344.38313200070536" rx="0" fill="#2563d9"/>
-<text x="167.5" y="219.61686799929464" font-size="40" font-weight="700" fill="#2563d9" text-anchor="middle">4,20</text>
+<rect x="92.5" y="235.93005640523853" width="150" height="344.06994359476147" rx="0" fill="#2563d9"/>
+<text x="167.5" y="219.93005640523853" font-size="40" font-weight="700" fill="#2563d9" text-anchor="middle">4,20</text>
 <rect x="252.5" y="230" width="150" height="350" rx="0" fill="#64707d"/>
 <text x="327.5" y="214" font-size="40" font-weight="700" fill="#64707d" text-anchor="middle">4,27</text>
 <text x="247.5" y="628" font-size="36" font-weight="700" fill="#1f2933" text-anchor="middle">шаг 1</text>
-<rect x="467.5" y="410.2370741274958" width="150" height="169.76292587250418" rx="0" fill="#2563d9"/>
-<text x="542.5" y="394.2370741274958" font-size="40" font-weight="700" fill="#2563d9" text-anchor="middle">2,07</text>
-<rect x="627.5" y="399.7396181333513" width="150" height="180.2603818666487" rx="0" fill="#64707d"/>
-<text x="702.5" y="383.7396181333513" font-size="40" font-weight="700" fill="#64707d" text-anchor="middle">2,20</text>
+<rect x="467.5" y="410.3395488484584" width="150" height="169.66045115154162" rx="0" fill="#2563d9"/>
+<text x="542.5" y="394.3395488484584" font-size="40" font-weight="700" fill="#2563d9" text-anchor="middle">2,07</text>
+<rect x="627.5" y="396.66567392874265" width="150" height="183.33432607125732" rx="0" fill="#64707d"/>
+<text x="702.5" y="380.66567392874265" font-size="40" font-weight="700" fill="#64707d" text-anchor="middle">2,24</text>
 <text x="622.5" y="628" font-size="36" font-weight="700" fill="#1f2933" text-anchor="middle">шаг 2</text>
-<rect x="842.5" y="497.8977490144297" width="150" height="82.10225098557035" rx="0" fill="#2563d9"/>
-<text x="917.5" y="481.8977490144297" font-size="40" font-weight="700" fill="#2563d9" text-anchor="middle">1,00</text>
-<rect x="1002.5" y="418.63619839816" width="150" height="161.36380160184" rx="0" fill="#64707d"/>
-<text x="1077.5" y="402.63619839816" font-size="40" font-weight="700" fill="#64707d" text-anchor="middle">1,97</text>
+<rect x="842.5" y="497.8785452618907" width="150" height="82.1214547381093" rx="0" fill="#2563d9"/>
+<text x="917.5" y="481.8785452618907" font-size="40" font-weight="700" fill="#2563d9" text-anchor="middle">1,00</text>
+<rect x="1002.5" y="417.1399363967273" width="150" height="162.8600636032727" rx="0" fill="#64707d"/>
+<text x="1077.5" y="401.1399363967273" font-size="40" font-weight="700" fill="#64707d" text-anchor="middle">1,99</text>
 <text x="997.5" y="628" font-size="36" font-weight="700" fill="#1f2933" text-anchor="middle">шаг 4</text>
-<rect x="1217.5" y="541.6286476410826" width="150" height="38.371352358917434" rx="0" fill="#2563d9"/>
-<text x="1292.5" y="525.6286476410826" font-size="40" font-weight="700" fill="#2563d9" text-anchor="middle">0,47</text>
-<rect x="1377.5" y="422.39416482086347" width="150" height="157.60583517913653" rx="0" fill="#64707d"/>
-<text x="1452.5" y="406.39416482086347" font-size="40" font-weight="700" fill="#64707d" text-anchor="middle">1,92</text>
+<rect x="1217.5" y="541.6686380749785" width="150" height="38.33136192502148" rx="0" fill="#2563d9"/>
+<text x="1292.5" y="525.6686380749785" font-size="40" font-weight="700" fill="#2563d9" text-anchor="middle">0,47</text>
+<rect x="1377.5" y="420.136632258375" width="150" height="159.86336774162496" rx="0" fill="#64707d"/>
+<text x="1452.5" y="404.136632258375" font-size="40" font-weight="700" fill="#64707d" text-anchor="middle">1,95</text>
 <text x="1372.5" y="628" font-size="36" font-weight="700" fill="#1f2933" text-anchor="middle">шаг 8</text>
-<text x="50" y="680" font-size="34" font-weight="400" fill="#1f2933" text-anchor="start">Шаги 4 и 8 на 512 МБ читают память со скоростью 65 и 67 ГБ/с</text>
+<text x="50" y="680" font-size="34" font-weight="400" fill="#1f2933" text-anchor="start">Шаги 4 и 8 на 100 млн чисел читают память со скоростью 64 и 66 ГБ/с</text>
 <text x="50" y="744" font-size="32" fill="#64748b">Время прохода в пересчёте на 128 байт массива, нс. JMH, OpenJDK 25, Apple M3</text>
 </svg>

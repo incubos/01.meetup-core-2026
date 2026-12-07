@@ -188,8 +188,8 @@ const cases = [
   { file: 'results/jmh/LocalityBench.json',
     changes: [longer('sumIfLargeBranchy', { order: 'SORTED_THEN_YOUNG_GC', size: '10000000' }, 5)],
     expected: 'в порядке добавления обход больше чем втрое дольше', args: ['11'] },
-  { file: 'results/jmh/StrideBench.json', changes: [longer('stride4', { size: '67108864' }, 1.1)],
-    expected: 'на 512 МБ времена шагов 4 и 8 различаются меньше чем на 5 %' },
+  { file: 'results/jmh/StrideBench.json', changes: [longer('stride4', { size: '100000000' }, 1.1)],
+    expected: 'на 100 млн чисел времена шагов 4 и 8 различаются меньше чем на 5 %' },
   // A listing of a slide, the shift of compressed references, the version of V8 and a chart that is missing
   { file: slides,
     changes: [['mov   x0, xzr                  ; s = 0;  // s: x0',

@@ -1500,6 +1500,9 @@ charts['12-young-gc'] = () => {
 
 const STRIDES = [1, 2, 4, 8, 16, 32, 64];
 
+// The number of longs of the large array of StrideBench and of the sums of the probe of the caches
+const MEMORY_LONGS = 100000000;
+
 function javaStrides(size) {
   return STRIDES.map(step => jmh('StrideBench', `stride${step}`, { size }));
 }
@@ -1529,13 +1532,13 @@ charts['13-stride-32kb'] = () => {
   );
 };
 
-charts['14-stride-512mb'] = () => {
-  const ms = javaStrides(67108864).map(ns => ns / 1e6);
+charts['14-stride-100m'] = () => {
+  const ms = javaStrides(MEMORY_LONGS).map(ns => ns / 1e6);
   const ratio = ms[0] / ms[3];
   expect('14', ratio < 4, 'на большом массиве шаг 8 ускоряет проход против шага 1 менее чем в 4 раза', ratio);
   expect('14', ms[4] > ms[3] * 0.9, 'время шага 16 больше 90 % времени шага 8', ms[4], ms[3]);
   return frame(
-    `Проход по long[] в 512 МБ, мс. JMH, ${jdk('StrideBench')}, ${machine()}`,
+    `Проход по long[] на 100 млн чисел, мс. JMH, ${jdk('StrideBench')}, ${machine()}`,
     forecastLegend(760, 170),
     vbars({
       digits: 1,
@@ -1603,9 +1606,10 @@ charts['15-cache-lines'] = () => {
 // The probe of the caches measured all three in one run.
 function fullPasses() {
   const row = probeLookup('extra/cache-probe.txt');
-  const title = 'sums of all longs of an array of 64 KB and of an array of 512 MB';
-  const [one, four] = ['512 MB, 1 sum', '512 MB, 4 sums'].map(name => row(title, name).ms);
-  return { one, four, eighth: row('content of the array', 'random again, 64 B').ms };
+  const title = 'sums of all longs of an array of 64 KB and of an array of 100 million longs';
+  const [one, four, eighth] = ['1 sum', '4 sums', '1 sum, every eighth long']
+    .map(name => row(title, `100M longs, ${name}`).ms);
+  return { one, four, eighth };
 }
 
 charts['25-step-one-sums'] = () => {
@@ -1615,7 +1619,7 @@ charts['25-step-one-sums'] = () => {
   expect('25', Math.abs(four / eighth - 1) < 0.1,
     'четыре суммы по всем числам и шаг 8 различаются по времени меньше чем на 10 %', four, eighth);
   return frame(
-    `Проход по long[] в 512 МБ, мс. Все варианты за один запуск пробы. ${machine()}`,
+    `Проход по long[] на 100 млн чисел, мс. Все варианты за один запуск пробы. ${machine()}`,
     hbars({
       digits: 1,
       step: 130,
@@ -1654,15 +1658,15 @@ const SUM_LOOPS = {
 
 // The time per long of every loop of the sums on the small and on the large array.
 // The file is the recorded output of the probe or the output of the run that printed the machine code of the loops.
-// The small array has 8192 longs and a pass over it is repeated 1024 times. The large array has 67,108,864 longs.
+// The small array has 8192 longs and a pass over it is repeated 1024 times. The large array has 100 million longs.
 function sums(path = 'extra/cache-probe.txt') {
   const row = probeLookup(path);
-  const title = 'sums of all longs of an array of 64 KB and of an array of 512 MB';
+  const title = 'sums of all longs of an array of 64 KB and of an array of 100 million longs';
   const read = (size, reads) => Object.fromEntries(Object.entries(SUM_LOOPS).map(([key, loop]) => {
     const name = `${size}, ${loop}`;
     return [key, perRead(row(title, name), reads, name)];
   }));
-  return { small: read('64 KB', 8192 * 1024), large: read('512 MB', 67108864) };
+  return { small: read('64 KB', 8192 * 1024), large: read('100M longs', MEMORY_LONGS) };
 }
 
 // The relations between the loops of the sums that the slides and RESEARCH.md state.
@@ -1686,17 +1690,17 @@ function sumClaims(path, run) {
   expect('sums', gain.every(value => value > 1.7 && value < 2.2),
     `${run} две независимые суммы при тех же чтениях идут в 1,7–2,2 раза быстрее одной`, ...gain);
   const { two, four, eight } = sum.large;
-  expect('sums', four <= two && eight <= two, `${run} на 512 МБ четыре и восемь сумм не медленнее двух`,
+  expect('sums', four <= two && eight <= two, `${run} на 100 млн чисел четыре и восемь сумм не медленнее двух`,
     two, four, eight);
   expect('sums', within(eight, four, 0.05),
-    `${run} на 512 МБ времена четырёх и восьми сумм различаются меньше чем на 5 %`, four, eight);
+    `${run} на 100 млн чисел времена четырёх и восьми сумм различаются меньше чем на 5 %`, four, eight);
   expect('sums', sum.small.four < sum.small.two && sum.small.eight < sum.small.two,
     `${run} на 64 КБ четыре и восемь сумм быстрее двух`, sum.small.two, sum.small.four, sum.small.eight);
   expect('sums', sum.small.four < four && sum.small.eight < eight,
-    `${run} четыре и восемь сумм на 64 КБ быстрее, чем на 512 МБ`, sum.small.four, four, sum.small.eight, eight);
+    `${run} четыре и восемь сумм на 64 КБ быстрее, чем на 100 млн чисел`, sum.small.four, four, sum.small.eight, eight);
   const single = ['one', 'pair', 'xorOutside', 'xorInside'];
   expect('sums', single.every(loop => within(sum.large[loop], sum.small[loop], SUM_SHARE)),
-    `${run} у циклов с одной суммой время на 64 КБ и на 512 МБ различается меньше чем на ${percent} %`,
+    `${run} у циклов с одной суммой время на 64 КБ и на 100 млн чисел различается меньше чем на ${percent} %`,
     ...single.flatMap(loop => [sum.small[loop], sum.large[loop]]));
 }
 
@@ -1785,7 +1789,7 @@ charts['17-parallel-chains'] = () => {
 
 charts['16-what-limits-the-step'] = () => {
   const cacheLongs = 4096;
-  const memoryLongs = 67108864;
+  const memoryLongs = MEMORY_LONGS;
   const steps = [1, 2, 4, 8];
   // The time of a pass divided by the number of lines of 128 bytes in the array: 16 longs per line
   const perLine = (size, step) => jmh('StrideBench', `stride${step}`, { size }) / (size / 16);
@@ -1794,8 +1798,8 @@ charts['16-what-limits-the-step'] = () => {
   const ratio = steps.map((_, i) => memory[i] / cache[i]);
   const close = value => value > 0.8 && value < 1.2;
   expect('16', close(ratio[0]) && close(ratio[1]),
-    'на шагах 1 и 2 время на 128 байт на 512 МБ и на 32 КБ различается меньше чем на 20 %', ...ratio);
-  expect('16', ratio[2] > 1 && ratio[3] > 1, 'на шагах 4 и 8 время на 128 байт на 512 МБ больше, чем на 32 КБ',
+    'на шагах 1 и 2 время на 128 байт на 100 млн чисел и на 32 КБ различается меньше чем на 20 %', ...ratio);
+  expect('16', ratio[2] > 1 && ratio[3] > 1, 'на шагах 4 и 8 время на 128 байт на 100 млн чисел больше, чем на 32 КБ',
     ...ratio);
   sumClaims('extra/cache-probe.txt', 'в записи пробы');
   const sum = sums();
@@ -1804,14 +1808,14 @@ charts['16-what-limits-the-step'] = () => {
   const probeOne = [sum.small.one, sum.large.one];
   expect('16', stepOne.every((value, i) => Math.abs(value / probeOne[i] - 1) < 0.1),
     'время на элемент у шага 1 в JMH и у одной суммы в пробе различается меньше чем на 10 %', ...stepOne, ...probeOne);
-  const lineClaim = 'на 512 МБ четыре суммы и шаги 4 и 8 различаются по времени на 128 байт меньше чем на 10 %';
+  const lineClaim = 'на 100 млн чисел четыре суммы и шаги 4 и 8 различаются по времени на 128 байт меньше чем на 10 %';
   const sumLine = sum.large.four * 16;
   expect('16', [memory[2], memory[3]].every(step => Math.abs(sumLine / step - 1) < 0.1), lineClaim,
     sumLine, memory[2], memory[3]);
   const gbPerSecond = [memory[2], memory[3]].map(ns => 128 / ns);
   return frame(
     `Время прохода в пересчёте на 128 байт массива, нс. JMH, ${jdk('StrideBench')}, ${machine()}`,
-    legend(60, 150, [[C.blue, 'массив 32 КБ'], [C.dark, 'массив 512 МБ']], { step: 420 }),
+    legend(60, 150, [[C.blue, '4096 чисел'], [C.dark, '100 млн чисел']], { step: 420 }),
     groupedBars({
       digits: 2,
       top: 230,
@@ -1823,7 +1827,7 @@ charts['16-what-limits-the-step'] = () => {
     }),
     notes(
       680,
-      [`Шаги 4 и 8 на 512 МБ читают память со скоростью ${gbPerSecond.map(short).join(' и ')} ГБ/с`, { size: 34 }],
+      [`Шаги 4 и 8 на 100 млн чисел читают память со скоростью ${gbPerSecond.map(short).join(' и ')} ГБ/с`, { size: 34 }],
     ),
   );
 };
@@ -2099,7 +2103,7 @@ function voteAnswers() {
     const text = ratio > bound ? slower : ratio < 1 / bound ? faster : same;
     return options.find(option => option.text === text).letter;
   };
-  const inMemory = javaStrides(67108864);
+  const inMemory = javaStrides(MEMORY_LONGS);
   const q1 = toggle('beanField') / toggle('staticFinal');
   const q3 = list('sum', 'SORTED') / list('sum', 'ALLOCATION');
   const q6 = inMemory[0] / inMemory[3];
@@ -2111,8 +2115,8 @@ function voteAnswers() {
     ['## Обход списка до и после сортировки',
       change('## Список отсортировали. Что станет с его обходом?', q3, 1.25,
         ['Станет быстрее', 'Не изменится', 'Станет медленнее'])],
-    ['## Шаг 1 и шаг 8 на 512 МБ',
-      fitting('## Тот же код на 512 МБ: насколько быстрее теперь?', q6)],
+    ['## Шаг 1 и шаг 8 на 100 млн чисел',
+      fitting('## Тот же код на 100 млн чисел: насколько быстрее теперь?', q6)],
     ['## Цикл с if до и после сортировки',
       `${sortedIf('Java', branchBench('sumIfLarge', true) / branchBench('sumIfLarge', false))},`
         + ` ${sortedIf('Node.js', nodeBranch[0] / nodeBranch[1])}`],
@@ -2153,7 +2157,7 @@ function slideLines() {
   const q3 = list('sum', 'SORTED', big) / list('sum', 'ALLOCATION', big);
   const small = [list('sum', 'ALLOCATION', 10000), list('sum', 'SORTED', 10000)];
   const inCache = javaStrides(4096);
-  const inMemory = javaStrides(67108864);
+  const inMemory = javaStrides(MEMORY_LONGS);
   const q5 = times(inCache[0] / inCache[3]);
   const q6 = times(inMemory[0] / inMemory[3]);
   const sixteen = stepSixteen(inMemory[4] / inMemory[3]);
@@ -2211,8 +2215,8 @@ function slideLines() {
   expect('slides', answered.toSorted().join('\n') === titles.toSorted().join('\n'),
     'каждый слайд результата называет один ответ, а другие слайды ответов не называют', ...answered);
   const repeated = `Тоже примерно ${q5}`;
-  const options = voteOptions('## Тот же код на 512 МБ: насколько быстрее теперь?').map(option => option.text);
-  expect('slides', options.includes(repeated), `в вопросе про 512 МБ есть вариант «${repeated}»`, ...options);
+  const options = voteOptions('## Тот же код на 100 млн чисел: насколько быстрее теперь?').map(option => option.text);
+  expect('slides', options.includes(repeated), `в вопросе про 100 млн чисел есть вариант «${repeated}»`, ...options);
   const lineBytes = Number(cacheLineBytes());
   expect('slides', lineBytes >= 128, 'шаг 16 не пропускает линии, которые читает шаг 8', lineBytes);
   const cacheSize = name => Number(
@@ -2233,23 +2237,23 @@ function slideLines() {
   const javaZero = jmh('TrustBench', 'staticFinalLong', { size: 1000000 });
   const nodeZero = node('constant', 'литерал 0 в коде') / 1e6;
   expect('slides', Math.abs(inMemory[2] / inMemory[3] - 1) < 0.05,
-    'на 512 МБ времена шагов 4 и 8 различаются меньше чем на 5 %', inMemory[2], inMemory[3]);
+    'на 100 млн чисел времена шагов 4 и 8 различаются меньше чем на 5 %', inMemory[2], inMemory[3]);
   // The time of one number of the plain pass in the cache and in memory
-  const perNumber = [inCache[0] / 4096, inMemory[0] / 67108864];
+  const perNumber = [inCache[0] / 4096, inMemory[0] / MEMORY_LONGS];
   expect('slides', perNumber[1] < perNumber[0] * 1.1,
-    'на 512 МБ время на число у шага 1 превышает время в L1 меньше чем на 10 %', ...perNumber);
+    'на 100 млн чисел время на число у шага 1 превышает время в L1 меньше чем на 10 %', ...perNumber);
   // The pass with step 1 without the vectorizer, and the listings of the sums without vector registers
-  const scalar = jmh('StrideBench', 'stride1NoSimd', { size: 67108864 });
+  const scalar = jmh('StrideBench', 'stride1NoSimd', { size: MEMORY_LONGS });
   expect('slides', ru(scalar / 1e6, 1) === ru(inMemory[0] / 1e6, 1),
-    'без векторизации шаг 1 на 512 МБ идёт столько же', scalar, inMemory[0]);
+    'без векторизации шаг 1 на 100 млн чисел идёт столько же', scalar, inMemory[0]);
   const vector = ['asm-sum-one.s', 'asm-sum-four.s']
     .filter(name => /\b(v\d+\.|[qdz]\d+\b|ld1|addv)/i.test(lines(`extra/${name}`).join('\n')));
   expect('slides', vector.length === 0, 'в листингах сумм нет векторных регистров', ...vector);
   return [
     `- 4096 чисел \`long\`, 32 КБ: массив в кэше L1\n- Шаг 8: чисел в 8 раз меньше, идёт ${q5} быстрее`,
-    `- Шаги 4 и 8: ${short(inMemory[2] / 1e6)} и ${short(inMemory[3] / 1e6)} мс, хотя чисел у шага 8 вдвое меньше`,
+    `- Шаги 4 и 8: ${ru(inMemory[2] / 1e6, 1)} и ${ru(inMemory[3] / 1e6, 1)} мс, хотя чисел у шага 8 вдвое меньше`,
     `- Векторных инструкций в листингах нет\n- Без векторизации (\`-XX:-UseSuperWord\`) время то же: ${ru(inMemory[0] / 1e6, 1)} мс`,
-    `- Одна сумма: ${ru(perNumber[0], 2)} нс на число на 32 КБ, ${ru(perNumber[1], 2)} на 512 МБ`
+    `- Одна сумма: ${ru(perNumber[0], 2)} нс на число на 4096 числах, ${ru(perNumber[1], 2)} на 100 млн`
       + '\n- Сложение ждёт не память, а предыдущее сложение',
     `После сортировки и сборки: объекты снова подряд, \`if\` предсказуем,`
       + ` ${ru(branchy[0], 1)} мс`,
@@ -2763,7 +2767,7 @@ function extraClaims() {
   checkedBranchCounts();
   sumClaims('extra/asm-sums-log.txt', 'в запуске с листингами');
   const { eighth } = fullPasses();
-  const eighthJmh = jmh('StrideBench', 'stride8', { size: 67108864 }) / 1e6;
+  const eighthJmh = jmh('StrideBench', 'stride8', { size: MEMORY_LONGS }) / 1e6;
   const sameStep = 'шаг 8 в пробе и в JMH различается меньше чем на 10 %';
   expect('25', Math.abs(eighth / eighthJmh - 1) < 0.1, sameStep, eighth, eighthJmh);
   const gc = order => jmhIn('extra/GcDefault.json', 'LocalityBench', 'sum', { size: 10000000, order });

@@ -34,7 +34,8 @@ NATIVE_IMAGE ?= $(shell brew --prefix graalvm)/bin/native-image
 
 # The probe of the strides runs in a JVM with a heap like the one of StrideBench
 PROBE := "$(JAVA)" -Xms2g -Xmx2g -XX:+AlwaysPreTouch -cp $(JAR) meetup.cpu.StrideProbe
-# The probe of the caches needs the same heap: two arrays of 512 MB are alive at the same time.
+# The probe of the caches needs the same heap: an array of 512 MB and an array of 100 million longs (800 MB) are alive
+# at the same time.
 # The JIT must not inline the loops of the sums into their callers.
 # So make asm prints the machine code of the method that a pass calls.
 SUM_LOOPS := meetup.cpu.CacheProbe::sum*
@@ -71,7 +72,7 @@ TRACE := build/trace
 
 .DEFAULT_GOAL := help
 .PHONY: help slides pdf build bench measure check-full check-quiet measure-jmh measure-node measure-live measure-extra \
-	check-tools results/machine.txt charts test toggle trust flags demo demo-jit branch locality locality-branch gc-serial gc-g1 stride-32kb stride-512mb probe steady \
+	check-tools results/machine.txt charts test toggle trust flags demo demo-jit branch locality locality-branch gc-serial gc-g1 stride-32kb stride-100m probe steady \
 	native native-baked demo-trace asm howto slides-fit probe-cache probe-gc probe-misses probe-branches node-constant \
 	node-asm node-branch-asm node-shapes node-shapes-real node-branch node-locality node-stride clean
 
@@ -311,8 +312,8 @@ gc-g1: $(JAR) ## Обход списка в порядке добавления,
 stride-32kb: $(JAR) ## Шаг 1 и шаг 8 на массиве в 32 КБ
 	@$(SHOW) 'StrideBench.stride(1|8)$$' -p size=4096 $(BRIEF)
 
-stride-512mb: $(JAR) ## Шаги 1, 8 и 16 на массиве в 512 МБ
-	@$(SHOW) 'StrideBench.stride(1|8|16)$$' -p size=67108864 -tu ms $(BRIEF)
+stride-100m: $(JAR) ## Шаги 1, 8 и 16 на массиве из 100 млн чисел
+	@$(SHOW) 'StrideBench.stride(1|8|16)$$' -p size=100000000 -tu ms $(BRIEF)
 
 probe: $(JAR) ## Память: время обхода 512 МБ при разных шагах и с дополнительными чтениями, секунды
 	@$(PROBE)
@@ -358,7 +359,7 @@ asm: $(JAR) ## Все части: машинный код циклов и лов
 		ONLY=1 tools/hsdis-listing.sh "CacheProbe::$${loop%%:*}" < build/asm/sums.txt > build/asm/asm-sum-$${loop#*:}.s; \
 	done; \
 	grep -E '^(sums of all longs|  .* ms +[0-9.,]+ ns per read$$)' build/asm/sums.txt > build/asm/asm-sums-log.txt; \
-	test "$$(grep -c 'ns per read' build/asm/asm-sums-log.txt)" -eq 14
+	test "$$(grep -c 'ns per read' build/asm/asm-sums-log.txt)" -eq 15
 	mv build/asm/asm-*.s build/asm/asm-guard-log.txt build/asm/asm-sums-log.txt results/extra/
 
 # make howto checks that every one of these records is written before it moves any of them

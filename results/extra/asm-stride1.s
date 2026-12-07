@@ -67,7 +67,7 @@
 +0x108: b.lt #+0x80
 +0x10c: ldr x13, [x28, #0x30]  ; ImmutableOopMap {c_rarg1=Oop }
     ;*goto {reexecute=1 rethrow=0 return_oop=0}
-    ; - (reexecute) meetup.cpu.StrideBench::stride1@27 (line 59)
+    ; - (reexecute) meetup.cpu.StrideBench::stride1@27 (line 60)
 +0x110: ldr wzr, [x13]  ;   {poll}
 +0x114: cmp w10, w12
 +0x118: b.lt #+0x58
@@ -91,7 +91,7 @@
 +0x160: str w17, [sp]
 +0x164: bl #<outside>  ; ImmutableOopMap {rfp=NarrowOop }
     ;*if_icmpge {reexecute=1 rethrow=0 return_oop=0}
-    ; - (reexecute) meetup.cpu.StrideBench::stride1@14 (line 59)
+    ; - (reexecute) meetup.cpu.StrideBench::stride1@14 (line 60)
     ;   {runtime_call UncommonTrapBlob}
 +0x168: nop  ;   {post_call_nop}
 +0x16c: movk xzr, #0x280
@@ -99,7 +99,7 @@
 +0x174: mov w1, #-0xa
 +0x178: bl #<outside>  ; ImmutableOopMap {}
     ;*arraylength {reexecute=0 rethrow=0 return_oop=0}
-    ; - meetup.cpu.StrideBench::stride1@13 (line 59)
+    ; - meetup.cpu.StrideBench::stride1@13 (line 60)
     ;   {runtime_call UncommonTrapBlob}
 +0x17c: nop  ;   {post_call_nop}
 +0x180: movk xzr, #0x294
@@ -108,7 +108,7 @@
 +0x18c: str x8, [x28, #0x4c0]
 +0x190: b #<outside>  ;   {runtime_call SafepointBlob}
 +0x194: mov x8, #0xc180  ;   {runtime_call Stub::method_entry_barrier}
-+0x198: movk x8, #0x179d, lsl #16
++0x198: movk x8, #0x2051, lsl #16
 +0x19c: movk x8, #1, lsl #32
 +0x1a0: blr x8
 +0x1a4: b #+0x24

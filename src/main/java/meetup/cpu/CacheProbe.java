@@ -17,9 +17,10 @@ import java.util.SplittableRandom;
  * Other groups add a second read or other work to every iteration, shift the stream,
  * read another array and change the content of the array.
  *
- * <p>The last two groups sum all elements of an array of 64 KB and of an array of 512 MB and walk from 1 to 48 chains
- * of dependent reads at once.
+ * <p>The last two groups sum all elements of an array of 64 KB and of an array of 100 million longs
+ * and walk from 1 to 48 chains of dependent reads at once.
  * The loops of the sums differ in the number of independent sums and in the operations between two values of a sum.
+ * One more loop sums every eighth long of the large array, as the step 8 of {@link StrideBench} does.
  *
  * <p>The groups of the burst and of the reads of other lines compare the times of whole passes.
  * They show whether the gain in the time of a pass stays, not in which iterations the mode was on.
@@ -72,6 +73,11 @@ public final class CacheProbe {
     private static final int SMALL_LONGS = 8 * 1024;
 
     /**
+     * The number of longs of the large array of the sums, the same as the large array of {@link StrideBench}.
+     */
+    private static final int SUM_LONGS = 100_000_000;
+
+    /**
      * The value that two loops of the sums xor with. It is not final, so the compiler reads it as a variable.
      */
     private static long mask = 0x5555_5555_5555_5555L;
@@ -96,7 +102,7 @@ public final class CacheProbe {
                             // The seed
                             1),
                     fill(
-                            LARGE_LONGS,
+                            SUM_LONGS,
                             // The seed
                             42));
             return;
@@ -147,7 +153,10 @@ public final class CacheProbe {
                 large);
         sums(
                 small,
-                large);
+                fill(
+                        SUM_LONGS,
+                        // The seed
+                        42));
         parallelChains();
     }
 
@@ -564,7 +573,7 @@ public final class CacheProbe {
     private static void sums(
             long[] small,
             long[] large) {
-        System.out.println("sums of all longs of an array of 64 KB and of an array of 512 MB");
+        System.out.println("sums of all longs of an array of 64 KB and of an array of 100 million longs");
         Pass[] loops = {
                 CacheProbe::sum1, CacheProbe::sumPair, CacheProbe::sumXorOutside, CacheProbe::sumXorInside,
                 CacheProbe::sum2, CacheProbe::sum4, CacheProbe::sum8};
@@ -580,16 +589,29 @@ public final class CacheProbe {
                     loops[i],
                     small,
                     // A pass over the small array is repeated to be long enough for the clock
-                    1024);
+                    1024,
+                    // Every long
+                    1);
         }
         for (int i = 0; i < loops.length; i++) {
             reportEachRead(
-                    "512 MB, " + names[i],
+                    "100M longs, " + names[i],
                     loops[i],
                     large,
                     // One pass over the large array is long enough
+                    1,
+                    // Every long
                     1);
         }
+        // The same pass over the large array as the step 8 of StrideBench
+        reportEachRead(
+                "100M longs, 1 sum, every eighth long",
+                CacheProbe::strided8,
+                large,
+                // One pass
+                1,
+                // Every eighth long
+                8);
     }
 
     private static void parallelChains() {
@@ -1116,13 +1138,15 @@ public final class CacheProbe {
 
     /**
      * Times {@code repeats} passes of a loop over one array.
+     * The loop reads every {@code step}-th long of the array.
      * It prints the time of all repeats and the time per long that the loop reads.
      */
     private static void reportEachRead(
             String name,
             Pass pass,
             long[] a,
-            int repeats) {
+            int repeats,
+            int step) {
         long total = 0;
         // About 100 million reads before the timer on the small array
         int warmUp = Math.max(
@@ -1145,10 +1169,10 @@ public final class CacheProbe {
         sink = total;
         System.out.printf(
                 // The time of all repeats of the pass and the time per long
-                "  %-38s %8.3f ms   %6.3f ns per read%n",
+                "  %-42s %8.3f ms   %6.3f ns per read%n",
                 name,
                 best,
-                best * 1e6 / ((double) a.length * repeats));
+                best * 1e6 / ((double) a.length / step * repeats));
     }
 
     private static void report(
