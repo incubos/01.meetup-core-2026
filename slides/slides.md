@@ -2257,7 +2257,7 @@ a и c: false
 
 <!-- _class: memory -->
 
-## В Node.js на 512 МБ шаг 32 медленнее шага 16
+## В Node.js на 100 млн чисел шаг 32 медленнее шага 16
 
 ![](charts/22-node-stride.svg)
 

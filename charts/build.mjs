@@ -2045,10 +2045,10 @@ charts['21-node-gc'] = () => {
 
 charts['22-node-stride'] = () => {
   const steps = [1, 2, 4, 8, 16, 32, 64, 128];
-  const ms = nodeStrides('524288 КБ', steps).map(ns => ns / 1e6);
+  const ms = nodeStrides('100 млн чисел', steps).map(ns => ns / 1e6);
   expect('22', ms[5] > ms[4] * 1.15, 'время шага 32 превышает время шага 16 более чем в 1,15 раза', ms[5], ms[4]);
   return frame(
-    `Int32Array в 512 МБ, мс. В int 4 байта: 128 байт — это шаг 32. ${nodeVersion()}, ${machine()}`,
+    `Int32Array, 100 млн чисел, мс. В int 4 байта: 128 байт — шаг 32. ${nodeVersion()}, ${machine()}`,
     forecastLegend(760, 170),
     vbars({
       digits: 1,
