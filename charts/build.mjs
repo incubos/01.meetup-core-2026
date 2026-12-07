@@ -1502,13 +1502,15 @@ const STRIDES = [1, 2, 4, 8, 16, 32, 64];
 
 // The number of longs of the large array of StrideBench and of the sums of the probe of the caches
 const MEMORY_LONGS = 100000000;
+// The number of longs of the small array of StrideBench
+const CACHE_LONGS = 4000;
 
 function javaStrides(size) {
   return STRIDES.map(step => jmh('StrideBench', `stride${step}`, { size }));
 }
 
-charts['13-stride-32kb'] = () => {
-  const us = javaStrides(4096).map(ns => ns / 1e3);
+charts['13-stride-4000'] = () => {
+  const us = javaStrides(CACHE_LONGS).map(ns => ns / 1e3);
   const ratio = us[0] / us[3];
   expect('13', ratio > 6, 'в кэше шаг 8 ускоряет проход против шага 1 более чем в 6 раз', ratio);
   const followsWork = STRIDES.slice(0, 4).every((step, i) => Math.abs(us[i] * step / us[0] - 1) < 0.3);
@@ -1517,7 +1519,7 @@ charts['13-stride-32kb'] = () => {
   const faster = us.every((value, i) => i === 0 || value < us[i - 1]);
   expect('13', faster, 'с каждым шагом проход быстрее', ...us);
   return frame(
-    `Проход по long[] на 4096 чисел, мкс. JMH, ${jdk('StrideBench')}, ${machine()}`,
+    `Проход по long[] на 4000 чисел, мкс. JMH, ${jdk('StrideBench')}, ${machine()}`,
     forecastLegend(760, 170),
     vbars({
       digits: 2,
@@ -1788,7 +1790,7 @@ charts['17-parallel-chains'] = () => {
 };
 
 charts['16-what-limits-the-step'] = () => {
-  const cacheLongs = 4096;
+  const cacheLongs = CACHE_LONGS;
   const memoryLongs = MEMORY_LONGS;
   const steps = [1, 2, 4, 8];
   // The time of a pass divided by the number of lines of 128 bytes in the array: 16 longs per line
@@ -1798,8 +1800,8 @@ charts['16-what-limits-the-step'] = () => {
   const ratio = steps.map((_, i) => memory[i] / cache[i]);
   const close = value => value > 0.8 && value < 1.2;
   expect('16', close(ratio[0]) && close(ratio[1]),
-    'на шагах 1 и 2 время на 128 байт на 100 млн чисел и на 32 КБ различается меньше чем на 20 %', ...ratio);
-  expect('16', ratio[2] > 1 && ratio[3] > 1, 'на шагах 4 и 8 время на 128 байт на 100 млн чисел больше, чем на 32 КБ',
+    'на шагах 1 и 2 время на 128 байт на 100 млн чисел и на 4000 числах различается меньше чем на 20 %', ...ratio);
+  expect('16', ratio[2] > 1 && ratio[3] > 1, 'на шагах 4 и 8 время на 128 байт на 100 млн чисел больше, чем на 4000 числах',
     ...ratio);
   sumClaims('extra/cache-probe.txt', 'в записи пробы');
   const sum = sums();
@@ -1815,7 +1817,7 @@ charts['16-what-limits-the-step'] = () => {
   const gbPerSecond = [memory[2], memory[3]].map(ns => 128 / ns);
   return frame(
     `Время прохода в пересчёте на 128 байт массива, нс. JMH, ${jdk('StrideBench')}, ${machine()}`,
-    legend(60, 150, [[C.blue, '4096 чисел'], [C.dark, '100 млн чисел']], { step: 420 }),
+    legend(60, 150, [[C.blue, '4000 чисел'], [C.dark, '100 млн чисел']], { step: 420 }),
     groupedBars({
       digits: 2,
       top: 230,
@@ -2156,7 +2158,7 @@ function slideLines() {
   const big = 10000000;
   const q3 = list('sum', 'SORTED', big) / list('sum', 'ALLOCATION', big);
   const small = [list('sum', 'ALLOCATION', 10000), list('sum', 'SORTED', 10000)];
-  const inCache = javaStrides(4096);
+  const inCache = javaStrides(CACHE_LONGS);
   const inMemory = javaStrides(MEMORY_LONGS);
   const q5 = times(inCache[0] / inCache[3]);
   const q6 = times(inMemory[0] / inMemory[3]);
@@ -2223,7 +2225,10 @@ function slideLines() {
     lines('extra/cache-sizes.txt').join('\n').match(new RegExp(`^hw\\.${name}cachesize: (\\d+)$`, 'm'))?.[1]);
   const level1 = cacheSize('perflevel0.l1d');
   const smallLevel1 = cacheSize('perflevel1.l1d');
-  expect('slides', Math.min(level1, smallLevel1) >= 32 * 1024, 'массив на 32 КБ помещается в L1 любого ядра',
+  // A long takes 8 bytes
+  // A long takes 8 bytes
+  const cacheBytes = CACHE_LONGS * 8;
+  expect('slides', Math.min(level1, smallLevel1) >= cacheBytes, 'массив из 4000 чисел помещается в L1 любого ядра',
     level1, smallLevel1);
   // The reference of the list takes 4 bytes with compressed references
   const listBytes = (longSize + 4) * 10000;
@@ -2239,7 +2244,7 @@ function slideLines() {
   expect('slides', Math.abs(inMemory[2] / inMemory[3] - 1) < 0.05,
     'на 100 млн чисел времена шагов 4 и 8 различаются меньше чем на 5 %', inMemory[2], inMemory[3]);
   // The time of one number of the plain pass in the cache and in memory
-  const perNumber = [inCache[0] / 4096, inMemory[0] / MEMORY_LONGS];
+  const perNumber = [inCache[0] / CACHE_LONGS, inMemory[0] / MEMORY_LONGS];
   expect('slides', perNumber[1] < perNumber[0] * 1.1,
     'на 100 млн чисел время на число у шага 1 превышает время в L1 меньше чем на 10 %', ...perNumber);
   // The pass with step 1 without the vectorizer, and the listings of the sums without vector registers
@@ -2250,10 +2255,10 @@ function slideLines() {
     .filter(name => /\b(v\d+\.|[qdz]\d+\b|ld1|addv)/i.test(lines(`extra/${name}`).join('\n')));
   expect('slides', vector.length === 0, 'в листингах сумм нет векторных регистров', ...vector);
   return [
-    `- 4096 чисел \`long\`, 32 КБ: массив в кэше L1\n- Шаг 8: чисел в 8 раз меньше, идёт ${q5} быстрее`,
+    `- 4000 чисел \`long\`: массив целиком в кэше L1\n- Шаг 8: чисел в 8 раз меньше, идёт ${q5} быстрее`,
     `- Шаги 4 и 8: ${ru(inMemory[2] / 1e6, 1)} и ${ru(inMemory[3] / 1e6, 1)} мс, хотя чисел у шага 8 вдвое меньше`,
     `- Векторных инструкций в листингах нет\n- Без векторизации (\`-XX:-UseSuperWord\`) время то же: ${ru(inMemory[0] / 1e6, 1)} мс`,
-    `- Одна сумма: ${ru(perNumber[0], 2)} нс на число на 4096 числах, ${ru(perNumber[1], 2)} на 100 млн`
+    `- Одна сумма: ${ru(perNumber[0], 2)} нс на число на 4000 числах, ${ru(perNumber[1], 2)} на 100 млн`
       + '\n- Сложение ждёт не память, а предыдущее сложение',
     `После сортировки и сборки: объекты снова подряд, \`if\` предсказуем,`
       + ` ${ru(branchy[0], 1)} мс`,

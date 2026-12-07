@@ -40,10 +40,10 @@ import java.util.concurrent.TimeUnit;
 public class StrideBench {
 
     /**
-     * 4096 longs take 32 KB and fit into L1.
+     * 4000 longs take 32 000 bytes and fit into L1.
      * 100 million longs take 800 MB, far more than the L2 caches of the measured machine.
      */
-    @Param({"4096", "100000000"})
+    @Param({"4000", "100000000"})
     public int size;
 
     private long[] data;

@@ -5,15 +5,11 @@
 <line x1="76" y1="700" x2="1564" y2="700" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
 <rect x="122.2857142857143" y="230" width="126.85714285714285" height="470" rx="0" fill="#2563d9"/>
 <line x1="107.06285714285715" y1="230" x2="264.36571428571426" y2="230" stroke="#d64545" stroke-width="7" stroke-linecap="round"/>
-<text x="185.71428571428572" y="212" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">1,07</text>
+<text x="185.71428571428572" y="212" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">1,03</text>
 <text x="185.71428571428572" y="746" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">шаг 1</text>
-<rect x="333.71428571428567" y="468.24359835644003" width="126.85714285714285" height="231.75640164355997" rx="0" fill="#b8c2cc"/>
+<rect x="333.71428571428567" y="465.1428505505388" width="126.85714285714285" height="234.85714944946116" rx="0" fill="#b8c2cc"/>
 <line x1="318.4914285714285" y1="465" x2="475.7942857142857" y2="465" stroke="#d64545" stroke-width="7" stroke-linecap="round"/>
-<text x="397.1428571428571" y="447" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">0,53</text>
+<text x="397.1428571428571" y="447" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">0,51</text>
 <text x="397.1428571428571" y="746" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">шаг 2</text>
-<rect x="545.1428571428571" y="587.8219837406948" width="126.85714285714285" height="112.17801625930518" rx="0" fill="#b8c2cc"/>
-<line x1="529.92" y1="582.5" x2="687.2228571428572" y2="582.5" stroke="#d64545" stroke-width="7" stroke-linecap="round"/>
-<text x="608.5714285714286" y="564.5" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">0,26</text>
-<text x="608.5714285714286" y="746" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">шаг 4</text>
-<text x="50" y="810" font-size="32" fill="#64748b">Проход по long[] на 4096 чисел, мкс. JMH, OpenJDK 25, Apple M3</text>
+<text x="50" y="810" font-size="32" fill="#64748b">Проход по long[] на 4000 чисел, мкс. JMH, OpenJDK 25, Apple M3</text>
 </svg>

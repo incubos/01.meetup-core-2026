@@ -72,7 +72,7 @@ TRACE := build/trace
 
 .DEFAULT_GOAL := help
 .PHONY: help slides pdf build bench measure check-full check-quiet measure-jmh measure-node measure-live measure-extra \
-	check-tools results/machine.txt charts test toggle trust flags demo demo-jit branch locality locality-branch gc-serial gc-g1 stride-32kb stride-100m probe steady \
+	check-tools results/machine.txt charts test toggle trust flags demo demo-jit branch locality locality-branch gc-serial gc-g1 stride-4000 stride-100m probe steady \
 	native native-baked demo-trace asm howto slides-fit probe-cache probe-gc probe-misses probe-branches node-constant \
 	node-asm node-branch-asm node-shapes node-shapes-real node-branch node-locality node-stride clean
 
@@ -309,8 +309,8 @@ gc-g1: $(JAR) ## Обход списка в порядке добавления,
 	@$(SHOW) 'LocalityBench.sum$$' -p size=10000000 -p order=ALLOCATION,SORTED,SORTED_THEN_YOUNG_GC \
 		-jvmArgsAppend "-XX:+UseG1GC -Xms3g -Xmx3g" -tu ms $(BRIEF)
 
-stride-32kb: $(JAR) ## Шаг 1 и шаг 8 на массиве в 32 КБ
-	@$(SHOW) 'StrideBench.stride(1|8)$$' -p size=4096 $(BRIEF)
+stride-4000: $(JAR) ## Шаг 1 и шаг 8 на массиве из 4000 чисел
+	@$(SHOW) 'StrideBench.stride(1|8)$$' -p size=4000 $(BRIEF)
 
 stride-100m: $(JAR) ## Шаги 1, 8 и 16 на массиве из 100 млн чисел
 	@$(SHOW) 'StrideBench.stride(1|8|16)$$' -p size=100000000 -tu ms $(BRIEF)

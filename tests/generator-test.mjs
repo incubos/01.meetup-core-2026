@@ -77,10 +77,10 @@ const longer = (benchmark, params, factor) => text => {
 const twoRuns = (variant, column) => new RegExp(
   `(${variant} +\\d+ iterations +\\d+ cycles +\\d+ branch misses\\n +${variant} +${column})\\d+`);
 
-// The record where the passes of the steps 1 and 8 over 32 KB are 15 % faster, so the ratio of their vote stays
+// The record where the passes of the steps 1 and 8 over 4000 longs are 15 % faster, so the ratio of their vote stays
 const fasterInCache = text => {
   const rows = JSON.parse(text);
-  for (const row of rows.filter(each => /[.]stride(1|8)$/.test(each.benchmark) && each.params.size === '4096')) {
+  for (const row of rows.filter(each => /[.]stride(1|8)$/.test(each.benchmark) && each.params.size === '4000')) {
     scale(row.primaryMetric, row.primaryMetric.score * 0.85);
   }
   return JSON.stringify(rows, null, 4);
@@ -92,8 +92,8 @@ const score = (file, benchmark, params) => JSON.parse(readFileSync(join(root, `r
     && Object.entries(params).every(([name, value]) => row.params[name] === value)).primaryMetric.score;
 
 // The ratios that the votes about the steps and about the static final field ask about
-const stride = Math.round(score('StrideBench', 'stride1', { size: '4096' })
-  / score('StrideBench', 'stride8', { size: '4096' }));
+const stride = Math.round(score('StrideBench', 'stride1', { size: '4000' })
+  / score('StrideBench', 'stride8', { size: '4000' }));
 const weightless = { weight: '0', size: '10000000' };
 const millions = Math.round(score('TogglesBench', 'beanField', weightless)
   / score('TogglesBench', 'staticFinal', weightless) / 1e6);
@@ -215,9 +215,9 @@ const cases = [
   { file: slides, changes: [['src="charts/09-list-sum-times.2.svg"', 'src="charts/09-list-sum-times.7.svg"']],
     expected: 'ссылается на несуществующий файл' },
   { file: 'results/extra/cache-sizes.txt', changes: [[/(perflevel0\.l1dcachesize: )\d+/, '$116384']],
-    expected: 'массив на 32 КБ помещается в L1' },
+    expected: 'массив из 4000 чисел помещается в L1' },
   { file: 'results/extra/cache-sizes.txt', changes: [[/(perflevel1\.l1dcachesize: )\d+/, '$116384']],
-    expected: 'массив на 32 КБ помещается в L1' },
+    expected: 'массив из 4000 чисел помещается в L1' },
   { file: 'results/extra/cache-sizes.txt', changes: [[/(perflevel1\.l2cachesize: )\d+/, '$1131072']],
     expected: 'список на 10 тыс. объектов меньше кэша L2' },
   { file: 'results/extra/native.txt', changes: [['static final=0,', 'static final=3,']],

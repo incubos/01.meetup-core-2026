@@ -13,7 +13,7 @@ public final class AsmStride {
 
     public static void main(String[] args) {
         StrideBench bench = new StrideBench();
-        bench.size = 4096;
+        bench.size = 4000;
         bench.setup();
         long total = 0;
         for (int i = 0; i < CALLS; i++) {
