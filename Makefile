@@ -34,12 +34,12 @@ NATIVE_IMAGE ?= $(shell brew --prefix graalvm)/bin/native-image
 
 # The probe of the strides runs in a JVM with a heap like the one of StrideBench
 PROBE := "$(JAVA)" -Xms2g -Xmx2g -XX:+AlwaysPreTouch -cp $(JAR) meetup.cpu.StrideProbe
-# The probe of the caches needs the same heap: an array of 512 MB and an array of 100 million longs (800 MB) are alive
-# at the same time.
+# The probe of the caches keeps a large array of 100 million longs (800 MB) and allocates more arrays of that size.
+# Several groups keep two of them alive at once, so the heap is 3 GB.
 # The JIT must not inline the loops of the sums into their callers.
 # So make asm prints the machine code of the method that a pass calls.
 SUM_LOOPS := meetup.cpu.CacheProbe::sum*
-PROBE_CACHE_JVM := -Xms2g -Xmx2g -XX:+AlwaysPreTouch -XX:CompileCommand=quiet \
+PROBE_CACHE_JVM := -Xms3g -Xmx3g -XX:+AlwaysPreTouch -XX:CompileCommand=quiet \
 	"-XX:CompileCommand=dontinline,$(SUM_LOOPS)"
 PROBE_CACHE := "$(JAVA)" $(PROBE_CACHE_JVM) -cp $(JAR) meetup.cpu.CacheProbe
 
@@ -315,7 +315,7 @@ stride-4000: $(JAR) ## Шаг 1 и шаг 8 на массиве из 4000 чис
 stride-100m: $(JAR) ## Шаги 1, 8 и 16 на массиве из 100 млн чисел
 	@$(SHOW) 'StrideBench.stride(1|8|16)$$' -p size=100000000 -tu ms $(BRIEF)
 
-probe: $(JAR) ## Память: время обхода 512 МБ при разных шагах и с дополнительными чтениями, секунды
+probe: $(JAR) ## Память: время обхода 100 млн чисел при разных шагах и с дополнительными чтениями, секунды
 	@$(PROBE)
 
 probe-cache: $(JAR) ## Память: время чтения по размеру массива, быстрый режим шага 128 байт, суммы и цепочки чтений

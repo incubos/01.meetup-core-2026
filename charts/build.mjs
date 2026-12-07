@@ -1712,7 +1712,7 @@ const CHAIN_COUNTS = [1, 4, 8, 16, 32, 48];
 // All the chains together make 6 million reads per pass.
 function parallelChains() {
   const row = probeLookup('extra/cache-probe.txt');
-  const title = 'chains of dependent reads at once over a random cycle of 128-byte blocks of 512 MB';
+  const title = 'chains of dependent reads at once over a random cycle of 128-byte blocks of 100 million longs';
   return CHAIN_COUNTS.map(count => {
     const name = `${count} chains`;
     return perRead(row(title, name), Math.floor(6e6 / count) * count, name);
@@ -1760,15 +1760,15 @@ charts['17-parallel-chains'] = () => {
     probeLookup('extra/cache-probe.txt')(
       'one read of every 128-byte block in random order, no address depends on a value of the array',
       independentName),
-    // One read of every 128-byte block of 512 MB
-    4194304,
+    // One read of every 128-byte block of 100 million longs: 16 longs per block
+    MEMORY_LONGS / 16,
     independentName,
     'block',
   );
   // Reads per microsecond
   const rate = ns.map(value => 1000 / value);
   return frame(
-    `Чтений в микросекунду, цепочки зависимых чтений. Массив 512 МБ, ${machine()}`,
+    `Чтений в микросекунду, цепочки зависимых чтений. Массив из 100 млн чисел, ${machine()}`,
     line(760, 160, 820, 160, C.red, { width: 7 }),
     text(840, 170, 'прогноз: темп одной цепочки × число цепочек', { size: 32 }),
     vbars({

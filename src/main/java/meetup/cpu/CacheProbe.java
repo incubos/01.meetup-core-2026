@@ -66,16 +66,11 @@ public final class CacheProbe {
     private static final int WHOLE_PASS = Integer.MAX_VALUE;
 
     /**
-     * The number of longs of the large array: 512 MB.
+     * The number of longs of the large array, the same as the large array of {@link StrideBench}: 800 MB.
      */
-    private static final int LARGE_LONGS = 64 * 1024 * 1024;
+    private static final int LARGE_LONGS = 100_000_000;
 
     private static final int SMALL_LONGS = 8 * 1024;
-
-    /**
-     * The number of longs of the large array of the sums, the same as the large array of {@link StrideBench}.
-     */
-    private static final int SUM_LONGS = 100_000_000;
 
     /**
      * The value that two loops of the sums xor with. It is not final, so the compiler reads it as a variable.
@@ -102,7 +97,7 @@ public final class CacheProbe {
                             // The seed
                             1),
                     fill(
-                            SUM_LONGS,
+                            LARGE_LONGS,
                             // The seed
                             42));
             return;
@@ -154,7 +149,7 @@ public final class CacheProbe {
         sums(
                 small,
                 fill(
-                        SUM_LONGS,
+                        LARGE_LONGS,
                         // The seed
                         42));
         parallelChains();
@@ -548,7 +543,24 @@ public final class CacheProbe {
             long[] large) {
         String title = "one read of every 128-byte block in random order, no address depends on a value of the array";
         System.out.println(title);
-        int blocks = large.length / BLOCK_LONGS;
+        int[] smallIndex = randomBlocks(small);
+        int[] largeIndex = randomBlocks(large);
+        report(
+                // The name in the report
+                "independent reads",
+                // The loop
+                a -> independent(
+                        a,
+                        a == large ? largeIndex : smallIndex),
+                small,
+                large);
+    }
+
+    /**
+     * The index of the first long of every 128-byte block of the array, in the order of a random cycle over the blocks.
+     */
+    private static int[] randomBlocks(long[] a) {
+        int blocks = a.length / BLOCK_LONGS;
         int[] next = cycle(
                 blocks,
                 // The seed
@@ -559,15 +571,7 @@ public final class CacheProbe {
             index[i] = block * BLOCK_LONGS;
             block = next[block];
         }
-        report(
-                // The name in the report
-                "independent reads",
-                // The loop
-                a -> independent(
-                        a,
-                        index),
-                small,
-                large);
+        return index;
     }
 
     private static void sums(
@@ -615,7 +619,8 @@ public final class CacheProbe {
     }
 
     private static void parallelChains() {
-        System.out.println("chains of dependent reads at once over a random cycle of 128-byte blocks of 512 MB");
+        System.out.println(
+                "chains of dependent reads at once over a random cycle of 128-byte blocks of 100 million longs");
         int blocks = LARGE_LONGS / BLOCK_LONGS;
         int[] next = cycle(
                 blocks,
@@ -804,9 +809,7 @@ public final class CacheProbe {
     }
 
     /**
-     * Reads one long at each index from {@code index}, one per 128-byte block of the array. In the warm-up on the small
-     * array the mask maps the indexes of the large array into the small one. The length of both arrays is a power of
-     * two.
+     * Reads one long at each index from {@code index}, one per 128-byte block of the array.
      */
     private static long independent(
             long[] a,
@@ -814,7 +817,7 @@ public final class CacheProbe {
         long s = 0;
         int blocks = a.length / BLOCK_LONGS;
         for (int i = 0; i < blocks; i++) {
-            s += a[index[i] & (a.length - 1)];
+            s += a[index[i]];
         }
         return s;
     }

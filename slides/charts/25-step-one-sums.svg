@@ -4,10 +4,10 @@
 <rect x="600" y="180" width="780" height="84" rx="0" fill="#64707d"/>
 <text x="1400" y="238" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">26,6</text>
 <text x="576" y="364" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">четыре суммы</text>
-<rect x="600" y="310" width="371.5108291730791" height="84" rx="0" fill="#2563d9"/>
-<text x="991.5108291730792" y="368" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">12,7</text>
+<rect x="600" y="310" width="367.91347453808027" height="84" rx="0" fill="#2563d9"/>
+<text x="987.9134745380802" y="368" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">12,6</text>
 <text x="576" y="494" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">шаг 8, одна сумма</text>
-<rect x="600" y="440" width="347.5319995495664" height="84" rx="0" fill="#b8c2cc"/>
-<text x="967.5319995495664" y="498" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">11,9</text>
+<rect x="600" y="440" width="348.02388463271745" height="84" rx="0" fill="#b8c2cc"/>
+<text x="968.0238846327175" y="498" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">11,9</text>
 <text x="50" y="588" font-size="32" fill="#64748b">Проход по long[] на 100 млн чисел, мс. Все варианты за один запуск пробы. Apple M3</text>
 </svg>

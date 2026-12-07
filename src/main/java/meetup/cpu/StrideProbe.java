@@ -27,6 +27,11 @@ public final class StrideProbe {
 
     private static final int BLOCK_LONGS = 16;
 
+    /**
+     * The number of longs of the main array, the same as the large array of {@link StrideBench}: 800 MB.
+     */
+    private static final int LARGE_LONGS = 100_000_000;
+
     static volatile long sink;
 
     interface Pass {
@@ -61,8 +66,8 @@ public final class StrideProbe {
         long[] small = fill(8 * 1024);
         StrideProbe probe = new StrideProbe(
                 small,
-                fill(64 * 1024 * 1024));
-        System.out.printf("Array of %d MB, best of %d passes%n", probe.array.length / (128 * 1024), PASSES);
+                fill(LARGE_LONGS));
+        System.out.printf("Array of 100 million longs, best of %d passes%n", PASSES);
         probe.stepInBytes();
         probe.literalOrVariable();
         probe.readsInBlock();

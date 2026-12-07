@@ -3,31 +3,31 @@
 <line x1="760" y1="160" x2="820" y2="160" stroke="#d64545" stroke-width="7" stroke-linecap="round"/>
 <text x="840" y="170" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">прогноз: темп одной цепочки × число цепочек</text>
 <line x1="76" y1="700" x2="1564" y2="700" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
-<rect x="129.33333333333331" y="690.2083333333334" width="148" height="9.791666666666666" rx="0" fill="#b8c2cc"/>
+<rect x="129.33333333333331" y="690.2083333333334" width="148" height="9.791666666666668" rx="0" fill="#b8c2cc"/>
 <line x1="111.57333333333331" y1="690.2083333333334" x2="295.0933333333333" y2="690.2083333333334" stroke="#d64545" stroke-width="7" stroke-linecap="round"/>
-<text x="203.33333333333331" y="672.2083333333334" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">9</text>
+<text x="203.33333333333331" y="672.2083333333334" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">10</text>
 <text x="203.33333333333331" y="746" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">1 цепочка</text>
-<rect x="376" y="662.134578716655" width="148" height="37.865421283344936" rx="0" fill="#b8c2cc"/>
+<rect x="376" y="661.2809527418702" width="148" height="38.71904725812971" rx="0" fill="#b8c2cc"/>
 <line x1="358.24" y1="660.8333333333334" x2="541.76" y2="660.8333333333334" stroke="#d64545" stroke-width="7" stroke-linecap="round"/>
-<text x="450" y="642.8333333333334" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">37</text>
+<text x="450" y="642.8333333333334" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">39</text>
 <text x="450" y="746" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">4 цепочки</text>
-<rect x="622.6666666666666" y="627.5000755298786" width="148" height="72.49992447012136" rx="0" fill="#b8c2cc"/>
+<rect x="622.6666666666666" y="625.9229620968107" width="148" height="74.07703790318931" rx="0" fill="#b8c2cc"/>
 <line x1="604.9066666666666" y1="621.6666666666666" x2="788.4266666666666" y2="621.6666666666666" stroke="#d64545" stroke-width="7" stroke-linecap="round"/>
-<text x="696.6666666666666" y="603.6666666666666" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">70</text>
+<text x="696.6666666666666" y="603.6666666666666" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">74</text>
 <text x="696.6666666666666" y="746" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">8 цепочек</text>
-<rect x="869.3333333333333" y="571.5207759079259" width="148" height="128.4792240920741" rx="0" fill="#b8c2cc"/>
-<line x1="851.5733333333333" y1="543.3333333333334" x2="1035.0933333333332" y2="543.3333333333334" stroke="#d64545" stroke-width="7" stroke-linecap="round"/>
-<text x="943.3333333333333" y="525.3333333333334" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">124</text>
+<rect x="869.3333333333333" y="566.0865505458385" width="148" height="133.91344945416148" rx="0" fill="#b8c2cc"/>
+<line x1="851.5733333333333" y1="543.3333333333333" x2="1035.0933333333332" y2="543.3333333333333" stroke="#d64545" stroke-width="7" stroke-linecap="round"/>
+<text x="943.3333333333333" y="525.3333333333333" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">134</text>
 <text x="943.3333333333333" y="746" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">16 цепочек</text>
-<rect x="1116" y="487.682339829212" width="148" height="212.31766017078797" rx="0" fill="#2563d9"/>
-<line x1="1098.24" y1="386.6666666666667" x2="1281.76" y2="386.6666666666667" stroke="#d64545" stroke-width="7" stroke-linecap="round"/>
-<text x="1190" y="469.682339829212" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">205</text>
+<rect x="1116" y="482.8472448327425" width="148" height="217.15275516725754" rx="0" fill="#2563d9"/>
+<line x1="1098.24" y1="386.66666666666663" x2="1281.76" y2="386.66666666666663" stroke="#d64545" stroke-width="7" stroke-linecap="round"/>
+<text x="1190" y="464.8472448327425" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">217</text>
 <text x="1190" y="746" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">32 цепочки</text>
-<rect x="1362.6666666666665" y="488.6811071152622" width="148" height="211.31889288473778" rx="0" fill="#b8c2cc"/>
+<rect x="1362.6666666666665" y="484.4303660142455" width="148" height="215.56963398575448" rx="0" fill="#b8c2cc"/>
 <line x1="1344.9066666666665" y1="230" x2="1528.4266666666665" y2="230" stroke="#d64545" stroke-width="7" stroke-linecap="round"/>
-<text x="1436.6666666666665" y="470.6811071152622" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">205</text>
+<text x="1436.6666666666665" y="466.4303660142455" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">215</text>
 <text x="1436.6666666666665" y="746" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">48 цепочек</text>
-<text x="50" y="810" font-size="34" font-weight="400" fill="#1f2933" text-anchor="start">1 цепочка: одно чтение за 106 нс</text>
-<text x="50" y="860" font-size="34" font-weight="400" fill="#1f2933" text-anchor="start">32 цепочки: одно чтение каждые 4,9 нс</text>
-<text x="50" y="924" font-size="32" fill="#64748b">Чтений в микросекунду, цепочки зависимых чтений. Массив 512 МБ, Apple M3</text>
+<text x="50" y="810" font-size="34" font-weight="400" fill="#1f2933" text-anchor="start">1 цепочка: одно чтение за 102 нс</text>
+<text x="50" y="860" font-size="34" font-weight="400" fill="#1f2933" text-anchor="start">32 цепочки: одно чтение каждые 4,6 нс</text>
+<text x="50" y="924" font-size="32" fill="#64748b">Чтений в микросекунду, цепочки зависимых чтений. Массив из 100 млн чисел, Apple M3</text>
 </svg>
