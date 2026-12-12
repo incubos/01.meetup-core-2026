@@ -21,6 +21,12 @@ function fromConfig(data) {
 }
 function literalZero(data)  { let s = 0; for (let i = 0; i < data.length; i++) s ^= mix(data[i]) & 0; return s; }
 function emptyLoop(data)    { let s = 0; for (let i = 0; i < data.length; i++) s ^= 0; return s; }
+// The loop of literalZero with one more statement in its body: a store into another array
+function zeroAndStore(data, out) {
+  let s = 0;
+  for (let i = 0; i < data.length; i++) { s ^= mix(data[i]) & 0; out[0] = 1; }
+  return s;
+}
 
 const N = 1_000_000;
 const big = new Int32Array(N);
@@ -47,3 +53,4 @@ measure('значение из const', fromConst);
 measure('значение из config.mask', fromConfig);
 measure('литерал 0 в коде', literalZero);
 measure('пустой цикл', emptyLoop);
+measure('литерал 0 и запись в массив', zeroAndStore, new Int32Array(1));

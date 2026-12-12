@@ -42,6 +42,12 @@ SUM_LOOPS := meetup.cpu.CacheProbe::sum*
 PROBE_CACHE_JVM := -Xms3g -Xmx3g -XX:+AlwaysPreTouch -XX:CompileCommand=quiet \
 	"-XX:CompileCommand=dontinline,$(SUM_LOOPS)"
 PROBE_CACHE := "$(JAVA)" $(PROBE_CACHE_JVM) -cp $(JAR) meetup.cpu.CacheProbe
+# The JIT must not inline the methods sum1, sum2, sum4 and sum8 of OverlapProbe into the passes.
+# So both kinds of passes call the same machine code, and make asm prints it for step 8.
+PASS_LOOPS := meetup.cpu.OverlapProbe::sum*
+PASS_8 := meetup.cpu.OverlapProbe::sum8
+PROBE_OVERLAP_JVM := -XX:CompileCommand=quiet "-XX:CompileCommand=dontinline,$(PASS_LOOPS)"
+PROBE_OVERLAP := "$(JAVA)" $(PROBE_OVERLAP_JVM) -cp $(JAR) meetup.cpu.OverlapProbe
 
 # HotSpot prints the machine code of a method with the library hsdis: the output goes to build/asm and
 # tools/hsdis-listing.sh cuts the listing out of it
@@ -58,7 +64,6 @@ VECTORIZE := -XX:AutoVectorizationOverrideProfitability=2
 STRIDE := meetup.cpu.StrideBench::stride1
 # The loops with vector sums use the Vector API, which is an incubator module
 VECTOR_API := --add-modules=jdk.incubator.vector
-VECTOR_SUM := meetup.cpu.VectorSumBench::oneVectorSum
 
 # Runs a class with the machine code of one method printed and cuts out the last C2 version of the method.
 # Arguments: JVM options, the method for PrintAssembly, the class and its arguments, the method as the log names it, the
@@ -66,6 +71,11 @@ VECTOR_SUM := meetup.cpu.VectorSumBench::oneVectorSum
 define listing
 	$(ASM) $(1) "-XX:CompileCommand=PrintAssembly,$(2)" -cp $(JAR) $(3) > build/asm/$(5).txt
 	$(6) tools/hsdis-listing.sh '$(4)' < build/asm/$(5).txt > build/asm/asm-$(5).s
+endef
+
+# The listing of one loop of VectorSumBench. Arguments: the method with the loop and the name of the files.
+define sum_listing
+	$(call listing,$(VECTOR_API),meetup.cpu.VectorSumBench::$(1),meetup.cpu.AsmVectorSum $(1),VectorSumBench::$(1),$(2))
 endef
 
 # JIT output goes to jit.log so it does not mix with the demo output
@@ -81,9 +91,9 @@ TRACE := build/trace
 .DEFAULT_GOAL := help
 .PHONY: help slides pdf build bench measure check-full check-quiet measure-jmh measure-node measure-live measure-extra \
 	check-tools results/machine.txt charts test toggle trust flags demo demo-jit branch locality locality-branch gc-serial gc-g1 stride-4000 stride-100m probe steady \
-	native native-baked demo-trace asm howto slides-fit probe-cache probe-gc probe-misses probe-branches node-constant \
-	node-asm node-branch-asm node-shapes node-shapes-real node-branch node-locality node-stride measure-vectorized \
-	measure-vector-sums clean
+	native native-baked demo-trace asm howto slides-fit probe-cache probe-overlap probe-gc probe-misses probe-branches \
+	node-constant node-asm node-branch-asm node-shapes node-shapes-real node-branch node-locality node-stride \
+	measure-vectorized measure-vector-sums clean
 
 help: ## Показать этот список
 	@awk -F ':.*## ' '/^[a-z0-9-]+:.*## / { printf "  make %-18s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
@@ -237,6 +247,8 @@ measure-extra: check-tools $(JAR) results/machine.txt demo-trace probe-gc ## О�
 	mv $(NEW)/stride-probe.txt results/extra/stride-probe.txt; \
 	$(PROBE_CACHE) | tee $(NEW)/cache-probe.txt; \
 	mv $(NEW)/cache-probe.txt results/extra/cache-probe.txt; \
+	$(PROBE_OVERLAP) | tee $(NEW)/overlap-probe.txt; \
+	mv $(NEW)/overlap-probe.txt results/extra/overlap-probe.txt; \
 	sysctl hw.perflevel0.l1dcachesize hw.perflevel0.l2cachesize hw.perflevel1.l1dcachesize \
 		hw.perflevel1.l2cachesize > $(NEW)/cache-sizes.txt; \
 	mv $(NEW)/cache-sizes.txt results/extra/cache-sizes.txt; \
@@ -345,6 +357,9 @@ probe: $(JAR) ## Память: время обхода 100 млн чисел п�
 probe-cache: $(JAR) ## Память: время чтения по размеру массива, быстрый режим шага 128 байт, суммы и цепочки чтений
 	@$(PROBE_CACHE)
 
+probe-overlap: $(JAR) ## Процессор: проходы по 4000 числам с независимыми суммами и с одной общей суммой, секунды
+	@$(PROBE_OVERLAP)
+
 probe-gc: $(JAR) ## Память: какие объекты списка переносит молодая сборка у G1 и Serial, около минуты
 	@set -e -o pipefail; \
 	for flags in "-XX:+UseG1GC -Xms3g -Xmx3g" "-XX:+UseG1GC -Xms3g -Xmx3g -Xmn2g" \
@@ -377,7 +392,13 @@ asm: $(JAR) ## Все части: машинный код циклов и лов
 	$(call listing,,$(SUM)Mixed,meetup.memory.AsmBranch sumIfLargeMixed,BranchBench::sumIfLargeMixed,sum-mixed)
 	$(call listing,,$(STRIDE),meetup.cpu.AsmStride,StrideBench::stride1,stride1)
 	$(call listing,$(VECTORIZE),$(STRIDE),meetup.cpu.AsmStride,StrideBench::stride1,stride1-vectorized)
-	$(call listing,$(VECTOR_API),$(VECTOR_SUM),meetup.cpu.AsmVectorSum,VectorSumBench::oneVectorSum,vector-sum)
+	$(call listing,,meetup.cpu.StrideBench::stride8,meetup.cpu.AsmStride 8,StrideBench::stride8,stride8)
+	$(call listing,$(PROBE_OVERLAP_JVM),$(PASS_8),meetup.cpu.OverlapProbe,OverlapProbe::sum8,overlap-sum8)
+	$(call sum_listing,oneVectorSum,vector-sum)
+	$(call sum_listing,twoVectorSums,vector-sum-two)
+	$(call sum_listing,fourVectorSums,vector-sum-four)
+	$(call sum_listing,oneSum,plain-sum-one)
+	$(call sum_listing,twoSums,plain-sum-two)
 	$(call listing,$(FLAG_NOINLINE),$(FLAG),meetup.jit.AsmFlags,FlagsBench::plainField,flags-plain)
 	$(ASM) $(PROBE_CACHE_JVM) "-XX:CompileCommand=PrintAssembly,$(SUM_LOOPS)" -cp $(JAR) meetup.cpu.CacheProbe sums \
 		> build/asm/sums.txt
@@ -451,23 +472,33 @@ node-constant: ## Компилятор, Node: цикл остаётся даже
 # The log of the optimizations is made by a separate run with OSR.
 # The log has no addresses and no times, and the order of its lines depends on the concurrent compilation.
 # The listings are for ARM64: the tool counts 4 bytes for an instruction.
+# Two more runs, one for each of two loops, write the graphs of TurboFan into build/v8,
+# and tools/v8-frame-states.mjs prints what the frame states of the overflow checks hold.
 # The recipe moves the files from build/v8 to results/extra/ at its end, so a failed step keeps the earlier records.
-node-asm: ## Компилятор, Node: машинный код циклов V8 и журнал оптимизаций в results/extra/
+node-asm: ## Компилятор, Node: машинный код циклов V8, журнал оптимизаций и состояния кадра в results/extra/
 	@test "$$(node -p process.arch)" = arm64 || \
 		{ echo "Листинги записаны для ARM64, Node здесь $$(node -p process.arch)" >&2; exit 1; }
 	@mkdir -p build/v8 results/extra
 	@set -e -o pipefail; \
 	node --version > build/v8/v8-node-version.txt; \
-	for loop in literalZero:literal-zero emptyLoop:empty-loop fromParam:from-param; do \
+	for loop in literalZero:literal-zero emptyLoop:empty-loop fromParam:from-param zeroAndStore:zero-and-store; do \
 		MASK=0 node --no-use-osr --print-opt-code --print-opt-code-filter=$${loop%%:*} node/constant.js \
 			> build/v8/$${loop#*:}.txt; \
 		tools/v8-listing.sh $${loop%%:*} < build/v8/$${loop#*:}.txt > build/v8/asm-v8-$${loop#*:}.s; \
 	done; \
 	MASK=0 node --trace-opt --trace-deopt node/constant.js \
-		| grep -E 'literalZero|emptyLoop|fromParam' | sed -E 's/0x[0-9a-f]+/ADDR/g; s/ - took [^]]*//' \
-		> build/v8/v8-trace-opt.txt; \
+		| grep -E 'literalZero|emptyLoop|fromParam|zeroAndStore' \
+		| sed -E 's/0x[0-9a-f]+/ADDR/g; s/ - took [^]]*//' > build/v8/v8-trace-opt.txt; \
+	rm -f build/v8/turbo-*.json; \
+	for loop in literalZero zeroAndStore; do \
+		MASK=0 node --no-use-osr --trace-turbo --trace-turbo-filter=$$loop --trace-turbo-path=build/v8 \
+			--trace-turbo-cfg-file=build/v8/turbo.cfg --print-bytecode --print-bytecode-filter=$$loop \
+			node/constant.js > build/v8/bytecode-$$loop.txt; \
+		tools/v8-frame-states.mjs build/v8/turbo-$$loop-*.json build/v8/bytecode-$$loop.txt; \
+	done > build/v8/v8-frame-states.txt; \
 	mv build/v8/asm-v8-literal-zero.s build/v8/asm-v8-empty-loop.s build/v8/asm-v8-from-param.s \
-		build/v8/v8-trace-opt.txt build/v8/v8-node-version.txt results/extra/
+		build/v8/asm-v8-zero-and-store.s build/v8/v8-frame-states.txt build/v8/v8-trace-opt.txt \
+		build/v8/v8-node-version.txt results/extra/
 
 # The listings, the log of the optimizations and the times come from one version of Node, and the log names it.
 # For the log the recipe runs node/branch.js once for every order of the data, so every order gets its own process.

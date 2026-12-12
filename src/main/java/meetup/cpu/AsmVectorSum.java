@@ -1,8 +1,10 @@
 package meetup.cpu;
 
+import java.util.function.LongSupplier;
+
 /**
- * Calls the loop with one vector sum of {@link VectorSumBench} many times,
- * so that {@code make asm} can capture its machine code.
+ * Calls a loop of {@link VectorSumBench} many times, so that {@code make asm} can capture its machine code.
+ * The argument is the name of the method with the loop.
  */
 public final class AsmVectorSum {
 
@@ -11,13 +13,23 @@ public final class AsmVectorSum {
     private AsmVectorSum() {
     }
 
-    static void main() {
+    static void main(String[] args) {
         VectorSumBench bench = new VectorSumBench();
         bench.size = 4000;
         bench.setup();
+
+        LongSupplier loop = switch (args[0]) {
+            case "oneSum" -> bench::oneSum;
+            case "twoSums" -> bench::twoSums;
+            case "oneVectorSum" -> bench::oneVectorSum;
+            case "twoVectorSums" -> bench::twoVectorSums;
+            case "fourVectorSums" -> bench::fourVectorSums;
+            default -> throw new IllegalArgumentException("VectorSumBench has no loop " + args[0]);
+        };
+
         long total = 0;
         for (int i = 0; i < CALLS; i++) {
-            total += bench.oneVectorSum();
+            total += loop.getAsLong();
         }
         System.out.println(total);
     }

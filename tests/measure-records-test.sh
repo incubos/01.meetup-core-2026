@@ -25,18 +25,22 @@ holds() {
 # The records of the machine of the repository would stop a partial measurement on another machine
 rm results/machine.txt results/node/version.txt
 
-# Writes the files of the options -rff and a file jit.log, then fails for the benchmark Bad or when FAIL is set
+# With -rff the stub writes a result at the path after it. In every run it writes a file jit.log.
+# The stub fails for the benchmark Bad or when FAIL is nonempty.
+# For OverlapProbe it prints a line of its own, and it fails when OVERLAP_FAILS is nonempty.
 cat > fake-java <<'JAVA'
 #!/bin/bash
 bench=
+output='new output'
 while [ $# -gt 0 ]; do
   case $1 in
     -rff) printf '[ { "jvm" : "/path/java", "new" : true } ]\n' > "$2"; shift ;;
     Good|Bad) bench=$1 ;;
+    meetup.cpu.OverlapProbe) output='new passes'; [ -z "${OVERLAP_FAILS:-}" ] || bench=Bad ;;
   esac
   shift
 done
-echo 'new output'
+echo "$output"
 echo 'scoreDynamic new event' > jit.log
 if [ "$bench" = Bad ] || [ -n "${FAIL:-}" ]; then
   echo 'fake-java fails' >&2
@@ -91,6 +95,8 @@ holds results/extra/VectorSums.json '[ { "jvm" : "java", "new" : true } ]'
 
 # The test skips demo-trace and probe-gc, so it creates the two files that measure-extra copies.
 # A run of measure-extra must replace the records of measure-vectorized and of measure-vector-sums.
+# If OverlapProbe fails after printing a line, measure-extra must keep the earlier record.
+# When OverlapProbe passes in the next run, measure-extra replaces the record.
 # Fake counters of branches fail, so make must keep their earlier record. Counters that pass replace it.
 # A fake Native Image stands for the compiler.
 # The images that an earlier compiler built are newer than the jar, and the measurement builds them anew.
@@ -122,9 +128,15 @@ mkdir sysctl-stub
 printf '#!/bin/sh\necho "$*"\n' > sysctl-stub/sysctl
 chmod +x sysctl-stub/sysctl
 echo old > results/extra/branch-misses.txt
+echo old > results/extra/overlap-probe.txt
 rm results/machine.txt
+OVERLAP_FAILS=1 BRANCHES_PASS=1 PATH="$here/sysctl-stub:$PATH" make_fake -o check-tools -o demo-trace -o probe-gc \
+  measure-extra NATIVE_IMAGE="$here/fake-native-image" && fail "measure-extra succeeded with OVERLAP_FAILS set"
+grep -q 'fake-java fails' make.log || fail "make.log has no failure of fake-java: $(cat make.log)"
+holds results/extra/overlap-probe.txt old
 PATH="$here/sysctl-stub:$PATH" make_fake -o check-tools -o demo-trace -o probe-gc measure-extra \
   NATIVE_IMAGE="$here/fake-native-image" && fail "measure-extra passes with failing counters"
+holds results/extra/overlap-probe.txt 'new passes'
 holds results/extra/native.txt 'new image'
 holds results/extra/l1d-misses.txt 'counts of l1d'
 holds results/extra/branch-misses.txt old

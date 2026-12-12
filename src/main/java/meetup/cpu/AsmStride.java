@@ -1,8 +1,9 @@
 package meetup.cpu;
 
 /**
- * Calls the loop of step 1 of {@link StrideBench} on a small array many times, so that {@code make asm} can capture its
- * machine code.
+ * Calls a loop of {@link StrideBench} on a small array many times,
+ * so that {@code make asm} can capture its machine code.
+ * With the argument {@code 8} it is the loop of step 8, otherwise the loop of step 1.
  */
 public final class AsmStride {
 
@@ -11,13 +12,15 @@ public final class AsmStride {
     private AsmStride() {
     }
 
-    static void main() {
+    static void main(String[] args) {
         StrideBench bench = new StrideBench();
         bench.size = 4000;
         bench.setup();
+
+        boolean eighth = args.length > 0 && args[0].equals("8");
         long total = 0;
         for (int i = 0; i < CALLS; i++) {
-            total += bench.stride1();
+            total += eighth ? bench.stride8() : bench.stride1();
         }
         System.out.println(total);
     }

@@ -16,6 +16,18 @@
 - `make howto` записывает в `results/extra/howto-node-ic.txt`, как меняется кэш V8 при чтении `arr[i].x` у объектов
   четырёх и восьми форм
 - `make asm` снимает и листинг `TrustBench.staticFinalDouble` в `results/extra/asm-trust-double.s`
+- `make asm` снимает листинг цикла с шагом 8 на 4000 числах в `results/extra/asm-stride8.s`
+- `make asm` снимает листинги всех циклов `VectorSumBench`: к `asm-vector-sum.s` добавились `asm-vector-sum-two.s`,
+  `asm-vector-sum-four.s`, `asm-plain-sum-one.s` и `asm-plain-sum-two.s` в `results/extra/`
+- Новая команда `make probe-overlap` сравнивает два варианта проходов по массиву из 4000 чисел: в одном каждый проход
+  начинает суммирование с нуля, в другом — с результата предыдущего прохода. Полный замер пишет её вывод в
+  `results/extra/overlap-probe.txt`. Команда запрещает JIT-компилятору встраивать методы с циклами, поэтому оба
+  варианта проходов вызывают один и тот же машинный код. `make asm` снимает листинг цикла с шагом 8 в
+  `results/extra/asm-overlap-sum8.s`.
+- В `node/constant.js` новый цикл: `s ^= mix(data[i]) & 0` с записью в другой массив. `make node-constant` печатает
+  его время, а `make node-asm` снимает его листинг в `results/extra/asm-v8-zero-and-store.s`.
+- `make node-asm` записывает в `results/extra/v8-frame-states.txt`, что V8 хранит для проверок переполнения `i++`
+  в двух циклах. Запись делает скрипт `tools/v8-frame-states.mjs` по графу TurboFan (`--trace-turbo`).
 - `make gc-g1` явно выбирает G1 и показывает обход в порядке добавления, после сортировки и после молодой сборки
 - Новая команда `make test` проверяет генератор графиков, скрипты и пробы счётчиков
 - `make howto` для каждого варианта `node/shapes-real.js` считает объекты, свойства которых V8 хранит в словаре. Запись
