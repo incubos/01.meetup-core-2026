@@ -15,6 +15,8 @@ const slideLine = 'в slides/slides.md нет строки';
 const branches = 'results/extra/branch-misses.txt';
 const slides = 'slides/slides.md';
 const vectorized = 'results/extra/StrideVectorized.json';
+const sums = 'results/extra/VectorSums.json';
+const sumListing = { file: 'results/extra/asm-vector-sum.s', fixture: 'tests/fixtures/asm-vector-sum.s' };
 
 // Gives the change that keeps the first group of the match and replaces the rest of the match with the value
 const after = (pattern, value) => text => text.replace(
@@ -65,14 +67,24 @@ const fasterSorted = text => {
   return JSON.stringify(rows, null, 4);
 };
 
-// Changes the time of the chosen row of a JMH record and keeps its relative error
-const retimed = (benchmark, params, change) => text => {
-  const rows = JSON.parse(text);
-  const { primaryMetric } = rows.find(row => row.benchmark.endsWith(`.${benchmark}`)
-    && Object.entries(params).every(([name, value]) => row.params[name] === value));
-  scale(primaryMetric, change(primaryMetric.score));
-  return JSON.stringify(rows, null, 4);
+// Changes the time of the chosen row of a JMH record and keeps its relative error.
+// The name of the returned function lets the report tell apart the cases of one benchmark with the same parameters.
+const retimed = (benchmark, params, change) => {
+  const retime = text => {
+    const rows = JSON.parse(text);
+    const { primaryMetric } = rows.find(row => row.benchmark.endsWith(`.${benchmark}`)
+      && Object.entries(params).every(([name, value]) => row.params[name] === value));
+    scale(primaryMetric, change(primaryMetric.score));
+    return JSON.stringify(rows, null, 4);
+  };
+  const name = [benchmark, ...Object.values(params), change.name].filter(Boolean).join(' ');
+  return Object.defineProperty(retime, 'name', { value: name });
 };
+
+const slower = time => time * 1.4;
+const faster = time => time / 1.4;
+const slightlySlower = time => time * 1.03;
+const slightlyFaster = time => time / 1.03;
 
 // A time that a probe printed with a decimal point or with a decimal comma
 const decimal = time => Number(time.replace(',', '.'));
@@ -104,7 +116,7 @@ const score = (file, benchmark, params) => JSON.parse(readFileSync(join(root, `r
 const strideAgainstMain = (size, factor) =>
   retimed('stride1', { size }, () => score('StrideBench', 'stride1', { size }) * factor);
 
-// The end of the message of the generator about the times of stride1 with the flag and without it that differ 1.3 times
+// Both stride1 cases expect the generator to report a ratio of 1.3
 const apart = 'чисел отличается от времени без флага меньше чем в 1,25 раза». Значения: отношение 1,300';
 
 // The ratios that the votes about the steps and about the static final field ask about
@@ -188,6 +200,33 @@ const cases = [
   // The time with the flag is beyond the tolerance in both directions: 1.3 times less and 1.3 times more
   { file: vectorized, changes: [strideAgainstMain('4000', 1 / 1.3)], expected: `на массиве из 4000 ${apart}` },
   { file: vectorized, changes: [strideAgainstMain('100000000', 1.3)], expected: `на массиве из 100000000 ${apart}` },
+  // Each case makes one pass of VectorSumBench 1.4 times slower or faster, which takes a ratio out of the range of
+  // its claim.
+  // Either of the passes with one sum is the slower one.
+  { file: sums, changes: [retimed('oneSum', { size: '4000' }, slower)],
+    expected: 'на 4000 числах времена одной векторной и одной обычной суммы различаются меньше чем в 1,15 раза' },
+  { file: sums, changes: [retimed('oneVectorSum', { size: '4000' }, slower)],
+    expected: 'на 4000 числах времена одной векторной и одной обычной суммы различаются меньше чем в 1,15 раза' },
+  // A slower pass with more sums gains too little from the added sums and a faster one gains too much
+  { file: sums, changes: [retimed('twoSums', { size: '4000' }, slower)],
+    expected: 'вторая независимая сумма ускоряет обычный проход 4000 чисел в 1,8–2,2 раза' },
+  { file: sums, changes: [retimed('twoSums', { size: '4000' }, faster)],
+    expected: 'вторая независимая сумма ускоряет обычный проход 4000 чисел в 1,8–2,2 раза' },
+  { file: sums, changes: [retimed('twoVectorSums', { size: '4000' }, slower)],
+    expected: 'вторая независимая сумма ускоряет векторный проход 4000 чисел в 1,8–2,2 раза' },
+  { file: sums, changes: [retimed('twoVectorSums', { size: '4000' }, faster)],
+    expected: 'вторая независимая сумма ускоряет векторный проход 4000 чисел в 1,8–2,2 раза' },
+  { file: sums, changes: [retimed('fourVectorSums', { size: '4000' }, slower)],
+    expected: 'четыре векторные суммы проходят 4000 чисел в 1,7–2,2 раза быстрее двух' },
+  { file: sums, changes: [retimed('fourVectorSums', { size: '4000' }, faster)],
+    expected: 'четыре векторные суммы проходят 4000 чисел в 1,7–2,2 раза быстрее двух' },
+  // The pass with one vector sum over 100 million longs is 3 % slower and 3 % faster than in its record
+  { file: sums, changes: [retimed('oneVectorSum', { size: '100000000' }, slightlySlower)],
+    expected: 'на 100 млн чисел времена одной векторной и одной обычной суммы различаются меньше чем на 1 %' },
+  { file: sums, changes: [retimed('oneVectorSum', { size: '100000000' }, slightlyFaster)],
+    expected: 'на 100 млн чисел времена одной векторной и одной обычной суммы различаются меньше чем на 1 %' },
+  { file: slides, changes: [otherNumber(/(На 100 млн чисел: одна сумма )(\d+,\d)/)],
+    expected: `${slideLine} с числами из замера: - На 100 млн чисел: одна сумма` },
   { file: 'results/extra/native-baked.txt', changes: [[/(size=\s*100\D?000\s+static final:\s+)\S+/, '$1NaN']],
     expected: 'не время «NaN»' },
   { file: 'results/live/toggle.txt', changes: [[/(t= +3[.,]5 с +weight=0 +)\S+/, '$1NaN']],
@@ -284,6 +323,21 @@ const cases = [
   { file: 'results/extra/asm-stride1-vectorized.s', fixture: 'tests/fixtures/asm-stride1-vectorized.s',
     changes: [['add w13, w13, #0x20', 'add w13, w13, #0x40']],
     expected: 'с AutoVectorizationOverrideProfitability=2 цикл шага 1 складывает векторы из двух long' },
+  // Each case changes the register that one vector addition writes and reads
+  { file: 'results/extra/asm-stride1-vectorized.s', fixture: 'tests/fixtures/asm-stride1-vectorized.s',
+    changes: [['+0xdc: add v16.2d, v17.2d, v16.2d', '+0xdc: add v19.2d, v17.2d, v19.2d']],
+    expected: 'с AutoVectorizationOverrideProfitability=2 цикл шага 1 прибавляет все векторы к одному регистру' },
+  { ...sumListing, changes: [['+0xc4: add v16.2d, v18.2d, v16.2d', '+0xc4: add v19.2d, v18.2d, v19.2d']],
+    expected: 'цикл с одной векторной суммой прибавляет все векторы к одному регистру' },
+  // One vector addition writes the register of the sum but does not read it, and the message shows that addition
+  { ...sumListing, changes: [['+0xc4: add v16.2d, v18.2d, v16.2d', '+0xc4: add v16.2d, v18.2d, v17.2d']],
+    expected: 'все векторы к одному регистру». Значения: v16.2d, add v16.2d, v18.2d, v17.2d' },
+  { ...sumListing, changes: [['add w13, w13, #0x20', 'add w13, w13, #0x40']],
+    expected: 'цикл с одной векторной суммой складывает векторы из двух long' },
+  // The loop with one vector sum loses an addition, and its counter moves by two elements less
+  { ...sumListing,
+    changes: [['+0x130: add v16.2d, v18.2d, v16.2d\n', ''], ['add w13, w13, #0x20', 'add w13, w13, #0x1e']],
+    expected: 'циклы одной векторной суммы и шага 1 с флагом делают поровну векторных сложений за итерацию' },
   { file: 'results/extra/asm-stride1.s', fixture: 'tests/fixtures/asm-stride1.s',
     changes: [['movk x8, #1, lsl #32', 'add v16.2d, v16.2d, v17.2d']],
     expected: 'без этого флага в листинге шага 1 векторных сложений нет' },

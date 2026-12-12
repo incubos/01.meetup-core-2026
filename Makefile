@@ -56,6 +56,9 @@ FLAG_NOINLINE := "-XX:CompileCommand=dontinline,$(FLAG)"
 # With this diagnostic option C2 also vectorizes the loops that its heuristics consider unprofitable
 VECTORIZE := -XX:AutoVectorizationOverrideProfitability=2
 STRIDE := meetup.cpu.StrideBench::stride1
+# The loops with vector sums use the Vector API, which is an incubator module
+VECTOR_API := --add-modules=jdk.incubator.vector
+VECTOR_SUM := meetup.cpu.VectorSumBench::oneVectorSum
 
 # Runs a class with the machine code of one method printed and cuts out the last C2 version of the method.
 # Arguments: JVM options, the method for PrintAssembly, the class and its arguments, the method as the log names it, the
@@ -79,7 +82,8 @@ TRACE := build/trace
 .PHONY: help slides pdf build bench measure check-full check-quiet measure-jmh measure-node measure-live measure-extra \
 	check-tools results/machine.txt charts test toggle trust flags demo demo-jit branch locality locality-branch gc-serial gc-g1 stride-4000 stride-100m probe steady \
 	native native-baked demo-trace asm howto slides-fit probe-cache probe-gc probe-misses probe-branches node-constant \
-	node-asm node-branch-asm node-shapes node-shapes-real node-branch node-locality node-stride measure-vectorized clean
+	node-asm node-branch-asm node-shapes node-shapes-real node-branch node-locality node-stride measure-vectorized \
+	measure-vector-sums clean
 
 help: ## Показать этот список
 	@awk -F ':.*## ' '/^[a-z0-9-]+:.*## / { printf "  make %-18s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
@@ -271,7 +275,13 @@ measure-vectorized: $(JAR) results/machine.txt ## Шаг 1 с векториза
 	sed -E 's#("jvm" : )"[^"]*"#\1"java"#' $(NEW)/StrideVectorized.json > $(NEW)/StrideVectorized.json.tmp; \
 	mv $(NEW)/StrideVectorized.json.tmp results/extra/StrideVectorized.json
 
-measure-extra: measure-vectorized
+measure-vector-sums: $(JAR) results/machine.txt ## Обычные и векторные суммы long[], время в results/extra/
+	@mkdir -p $(NEW) results/extra
+	@set -e; "$(JAVA)" -jar $(JAR) -foe true VectorSumBench -rf json -rff $(NEW)/VectorSums.json; \
+	sed -E 's#("jvm" : )"[^"]*"#\1"java"#' $(NEW)/VectorSums.json > $(NEW)/VectorSums.json.tmp; \
+	mv $(NEW)/VectorSums.json.tmp results/extra/VectorSums.json
+
+measure-extra: measure-vectorized measure-vector-sums
 
 charts: ## Перерисовать графики в slides/charts/ по результатам из results/
 	node charts/build.mjs
@@ -367,6 +377,7 @@ asm: $(JAR) ## Все части: машинный код циклов и лов
 	$(call listing,,$(SUM)Mixed,meetup.memory.AsmBranch sumIfLargeMixed,BranchBench::sumIfLargeMixed,sum-mixed)
 	$(call listing,,$(STRIDE),meetup.cpu.AsmStride,StrideBench::stride1,stride1)
 	$(call listing,$(VECTORIZE),$(STRIDE),meetup.cpu.AsmStride,StrideBench::stride1,stride1-vectorized)
+	$(call listing,$(VECTOR_API),$(VECTOR_SUM),meetup.cpu.AsmVectorSum,VectorSumBench::oneVectorSum,vector-sum)
 	$(call listing,$(FLAG_NOINLINE),$(FLAG),meetup.jit.AsmFlags,FlagsBench::plainField,flags-plain)
 	$(ASM) $(PROBE_CACHE_JVM) "-XX:CompileCommand=PrintAssembly,$(SUM_LOOPS)" -cp $(JAR) meetup.cpu.CacheProbe sums \
 		> build/asm/sums.txt

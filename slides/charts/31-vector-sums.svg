@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="608" viewBox="0 164 1600 608" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="164" width="1600" height="608" fill="#fff"/>
+<text x="576" y="228" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">одна сумма</text>
+<rect x="600" y="180" width="780" height="72" rx="0" fill="#64707d"/>
+<text x="1400" y="232" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">1,06</text>
+<text x="576" y="338" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">одна векторная сумма</text>
+<rect x="600" y="290" width="727.5849856760786" height="72" rx="0" fill="#2563d9"/>
+<text x="1347.5849856760788" y="342" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">0,99</text>
+<text x="576" y="448" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">две суммы</text>
+<rect x="600" y="400" width="400.8867403611996" height="72" rx="0" fill="#64707d"/>
+<text x="1020.8867403611996" y="452" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">0,54</text>
+<text x="576" y="558" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">две векторные суммы</text>
+<rect x="600" y="510" width="369.1178460480851" height="72" rx="0" fill="#2563d9"/>
+<text x="989.1178460480851" y="562" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">0,50</text>
+<text x="576" y="668" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">четыре векторные суммы</text>
+<rect x="600" y="620" width="193.44561993718602" height="72" rx="0" fill="#2563d9"/>
+<text x="813.445619937186" y="672" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">0,26</text>
+<text x="50" y="756" font-size="32" fill="#64748b">Проход по long[] на 4000 чисел, мкс. JMH, OpenJDK 25, Apple M3</text>
+</svg>

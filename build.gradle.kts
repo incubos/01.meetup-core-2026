@@ -27,11 +27,15 @@ tasks.test {
     useJUnitPlatform()
     // The test of MissProbe runs a pass over its array of 256 MB
     maxHeapSize = "1g"
+    // The test of VectorSumBench runs its loops, which use the Vector API
+    jvmArgs("--add-modules=jdk.incubator.vector")
 }
 
 tasks.withType<JavaCompile>().configureEach {
     options.release = 25
     options.encoding = "UTF-8"
+    // VectorSumBench uses the Vector API, which is an incubator module
+    options.compilerArgs.add("--add-modules=jdk.incubator.vector")
 }
 
 // One self-contained jar: the benchmarks, the live demos and JMH with its dependencies.

@@ -140,9 +140,14 @@ function jmh(bench, method, params = {}) {
   return jmhIn(`jmh/${bench}.json`, bench, method, params);
 }
 
-// JDK version the benchmark ran on, for example "OpenJDK 25"
+// JDK version that a JMH record was measured on, for example "OpenJDK 25"
+function jdkIn(path) {
+  return `OpenJDK ${jmhRows(path)[0].jdkVersion.split('.')[0]}`;
+}
+
+// JDK version of the main measurement of the benchmark
 function jdk(bench) {
-  return `OpenJDK ${jmhRows(`jmh/${bench}.json`)[0].jdkVersion.split('.')[0]}`;
+  return jdkIn(`jmh/${bench}.json`);
 }
 
 function lines(path) {
@@ -1721,6 +1726,40 @@ charts['25-step-one-sums'] = () => {
   );
 };
 
+// The recorded time of one pass of the loop at the given array size, in nanoseconds
+const vectorSum = (loop, size) => jmhIn('extra/VectorSums.json', 'VectorSumBench', loop, { size });
+
+charts['31-vector-sums'] = () => {
+  const [one, oneVector, two, twoVector, fourVector] =
+    ['oneSum', 'oneVectorSum', 'twoSums', 'twoVectorSums', 'fourVectorSums']
+      .map(loop => vectorSum(loop, CACHE_LONGS) / 1e3);
+  const apart = Math.max(one, oneVector) / Math.min(one, oneVector);
+  expect('31', apart < 1.15,
+    'на 4000 числах времена одной векторной и одной обычной суммы различаются меньше чем в 1,15 раза',
+    `отношение ${ru(apart, 3)}`, one, oneVector);
+  for (const [kind, single, double] of [['обычный', one, two], ['векторный', oneVector, twoVector]]) {
+    expect('31', single / double > 1.8 && single / double < 2.2,
+      `вторая независимая сумма ускоряет ${kind} проход 4000 чисел в 1,8–2,2 раза`, single, double);
+  }
+  expect('31', twoVector / fourVector > 1.7 && twoVector / fourVector < 2.2,
+    'четыре векторные суммы проходят 4000 чисел в 1,7–2,2 раза быстрее двух', twoVector, fourVector);
+  return frame(
+    `Проход по long[] на 4000 чисел, мкс. JMH, ${jdkIn('extra/VectorSums.json')}, ${machine()}`,
+    hbars({
+      digits: 2,
+      step: 110,
+      thick: 72,
+      rows: [
+        { label: ['одна сумма'], value: one, color: C.dark },
+        { label: ['одна векторная сумма'], value: oneVector, color: C.blue },
+        { label: ['две суммы'], value: two, color: C.dark },
+        { label: ['две векторные суммы'], value: twoVector, color: C.blue },
+        { label: ['четыре векторные суммы'], value: fourVector, color: C.blue },
+      ],
+    }),
+  );
+};
+
 // The time per read or per block of a probe row, computed from the time of the pass.
 // The row must be given in the expected unit and its two columns must agree: the time of the pass divided by the number
 // of reads of the pass is the printed time per read, up to the rounding of both columns.
@@ -2328,6 +2367,11 @@ function slideLines() {
   const vector = ['asm-sum-one.s', 'asm-sum-four.s']
     .filter(name => /\b(v\d+\.|[qdz]\d+\b|ld1|addv)/i.test(lines(`extra/${name}`).join('\n')));
   expect('slides', vector.length === 0, 'в листингах сумм нет векторных регистров', ...vector);
+  // The passes over the large array with one sum of longs and with one sum of vectors of two longs, in milliseconds
+  const [plainSum, pairSum] = ['oneSum', 'oneVectorSum'].map(loop => vectorSum(loop, MEMORY_LONGS) / 1e6);
+  expect('slides', Math.abs(pairSum / plainSum - 1) < 0.01,
+    'на 100 млн чисел времена одной векторной и одной обычной суммы различаются меньше чем на 1 %',
+    ru(plainSum, 2), ru(pairSum, 2));
   return [
     `- 4000 чисел \`long\`: массив целиком в кэше L1\n- Шаг 8: чисел в 8 раз меньше, идёт ${q5} быстрее`,
     `- Шаги 4 и 8: ${ru(inMemory[2] / 1e6, 1)} и ${ru(inMemory[3] / 1e6, 1)} мс, хотя чисел у шага 8 вдвое меньше`,
@@ -2372,6 +2416,8 @@ function slideLines() {
       + `Чтение из другого массива проход не ускорило: ${ru(otherArray[0], 1)} мс`
       + ` против ${ru(otherArray[1], 1)} мс без него.`,
     `## G1 по умолчанию: сборка перенесла ${movedShare} % объектов списка`,
+    `- На 100 млн чисел: одна сумма ${ru(plainSum, 1)} мс, одна векторная ${ru(pairSum, 1)} мс`
+      + '\n- Векторных сложений вдвое меньше, но в цепочке каждое идёт как два обычных',
     ...branchSlideLines(),
   ];
 }
@@ -3442,20 +3488,42 @@ function asmClaims() {
     stride.step, ...stride.sums.map(sum => sum.shape.length));
   expect('asm', stride.array === 'x1#0x10',
     'цикл шага 1 читает массив из поля объекта, который метод получает в x1', stride.array);
-  // The listing of stride1 with the profitability heuristics of the vectorizer overridden.
-  // The vector loop is the shortest loop that adds vectors of two longs.
   const vectorAdd = row => row.op === 'add' && /^v\d+\.2d, v\d+\.2d, v\d+\.2d$/.test(row.args);
-  const forced = instructions('stride1-vectorized');
-  const [vectorLoop = []] = forced.filter(backward)
-    .map(jump => forced.filter(row => row.at >= jump.target && row.at <= jump.at))
-    .filter(body => body.some(vectorAdd))
-    .sort((a, c) => a.length - c.length);
-  const vectorAdds = vectorLoop.filter(vectorAdd).length;
-  const counterSteps = vectorLoop.filter(row => row.op === 'add' && /^(w\d+), \1, #\w+$/.test(row.args))
-    .map(row => immediate(row.args.split(', ')[2]));
-  expect('asm', vectorAdds > 0 && counterSteps.length === 1 && counterSteps[0] === vectorAdds * 2,
-    'с AutoVectorizationOverrideProfitability=2 цикл шага 1 складывает векторы из двух long: сложений вдвое меньше,'
-      + ' чем элементов за итерацию', vectorAdds, ...counterSteps);
+  // The main vector loop of a listing: of the loops with no loop inside, the one with the most additions of vectors
+  // of two longs.
+  // The additions form a chain only if each one reads the result of the previous addition.
+  // The diagnostic lists the additions that do not read their destination register.
+  const vectorLoop = name => {
+    const rows = instructions(name);
+    const jumps = rows.filter(backward);
+    const [body = []] = jumps
+      .filter(jump => !jumps.some(inner => inner !== jump && inner.target >= jump.target && inner.at <= jump.at))
+      .map(jump => rows.filter(row => row.at >= jump.target && row.at <= jump.at))
+      .sort((a, c) => c.filter(vectorAdd).length - a.filter(vectorAdd).length);
+    const adds = body.filter(vectorAdd).map(row => row.args.split(', '));
+    return {
+      adds: adds.length,
+      sums: [...new Set(adds.map(([written]) => written))],
+      stray: adds.filter(([written, ...read]) => !read.includes(written)).map(args => `add ${args.join(', ')}`),
+      steps: body.filter(row => row.op === 'add' && /^(w\d+), \1, #\w+$/.test(row.args))
+        .map(row => immediate(row.args.split(', ')[2])),
+    };
+  };
+  const [forced, manual] = [
+    ['stride1-vectorized', 'с AutoVectorizationOverrideProfitability=2 цикл шага 1'],
+    ['vector-sum', 'цикл с одной векторной суммой'],
+  ].map(([name, title]) => {
+    const loop = vectorLoop(name);
+    expect('asm', loop.adds > 0 && loop.steps.length === 1 && loop.steps[0] === loop.adds * 2,
+      `${title} складывает векторы из двух long: сложений вдвое меньше, чем элементов за итерацию`,
+      loop.adds, ...loop.steps);
+    expect('asm', loop.sums.length === 1 && loop.stray.length === 0,
+      `${title} прибавляет все векторы к одному регистру`, ...loop.sums, ...loop.stray);
+    return loop;
+  });
+  expect('asm', manual.adds === forced.adds,
+    'циклы одной векторной суммы и шага 1 с флагом делают поровну векторных сложений за итерацию',
+    manual.adds, forced.adds);
   expect('asm', !instructions('stride1').some(vectorAdd), 'без этого флага в листинге шага 1 векторных сложений нет');
   const [pair, two, xorOutside, xorInside] = ['pair', 'two', 'xor-outside', 'xor-inside']
     .map(loop => sumLoop(`sum-${loop}`));
