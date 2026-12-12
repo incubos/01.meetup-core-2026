@@ -14,6 +14,7 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const slideLine = 'в slides/slides.md нет строки';
 const branches = 'results/extra/branch-misses.txt';
 const slides = 'slides/slides.md';
+const vectorized = 'results/extra/StrideVectorized.json';
 
 // Gives the change that keeps the first group of the match and replaces the rest of the match with the value
 const after = (pattern, value) => text => text.replace(
@@ -99,6 +100,13 @@ const score = (file, benchmark, params) => JSON.parse(readFileSync(join(root, `r
   .find(row => row.benchmark.endsWith(`.${benchmark}`)
     && Object.entries(params).every(([name, value]) => row.params[name] === value)).primaryMetric.score;
 
+// Sets the time of stride1 for the size to its time without the flag multiplied by the factor
+const strideAgainstMain = (size, factor) =>
+  retimed('stride1', { size }, () => score('StrideBench', 'stride1', { size }) * factor);
+
+// The end of the message of the generator about the times of stride1 with the flag and without it that differ 1.3 times
+const apart = 'чисел отличается от времени без флага меньше чем в 1,25 раза». Значения: отношение 1,300';
+
 // The ratios that the votes about the steps and about the static final field ask about
 const stride = Math.round(score('StrideBench', 'stride1', { size: '4000' })
   / score('StrideBench', 'stride8', { size: '4000' }));
@@ -173,6 +181,13 @@ const cases = [
     expected: 'замер без векторизации снят с -XX:-UseSuperWord' },
   { file: 'results/extra/GcDefault.json', changes: [[/"-XX:\+UseG1GC"/g, '"-XX:+UseSerialGC"']],
     expected: 'замер GcDefault идёт с G1' },
+  { file: vectorized, changes: [[/(AutoVectorizationOverrideProfitability=)2/g, '$10']],
+    expected: 'замер StrideVectorized идёт с AutoVectorizationOverrideProfitability=2' },
+  { file: vectorized, changes: [[/("vmVersion" : ")[^"]+/g, '$10.0.1']],
+    expected: 'записи StrideBench.json и StrideVectorized.json сняты одной версией JVM' },
+  // The time with the flag is beyond the tolerance in both directions: 1.3 times less and 1.3 times more
+  { file: vectorized, changes: [strideAgainstMain('4000', 1 / 1.3)], expected: `на массиве из 4000 ${apart}` },
+  { file: vectorized, changes: [strideAgainstMain('100000000', 1.3)], expected: `на массиве из 100000000 ${apart}` },
   { file: 'results/extra/native-baked.txt', changes: [[/(size=\s*100\D?000\s+static final:\s+)\S+/, '$1NaN']],
     expected: 'не время «NaN»' },
   { file: 'results/live/toggle.txt', changes: [[/(t= +3[.,]5 с +weight=0 +)\S+/, '$1NaN']],

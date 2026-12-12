@@ -77,6 +77,9 @@ const RECORD_FLAGS = {
   'extra/GcDefault.json': [['замер GcDefault идёт с G1 и молодым поколением по умолчанию',
     run => switchedOn(run.args, 'UseG1GC') && !switchedOn(run.args, 'UseSerialGC')
       && !run.args.some(arg => /^-Xmn|^-XX:(NewSize|MaxNewSize|NewRatio)/.test(arg))]],
+  'extra/StrideVectorized.json': [['замер StrideVectorized идёт с AutoVectorizationOverrideProfitability=2',
+    run => lastFlag(run.args, '-XX:AutoVectorizationOverrideProfitability=')
+      === '-XX:AutoVectorizationOverrideProfitability=2']],
 };
 
 // Rows of a JMH result file, for example jmh/TogglesBench.json
@@ -2889,6 +2892,18 @@ function extraClaims() {
   });
   const noGain = 'без векторизации сортировка не ускоряет цикл больше чем на 5 %';
   expect('slides', ordered > unsorted * 0.95, noGain, unsorted, ordered);
+
+  const records = ['jmh/StrideBench.json', 'extra/StrideVectorized.json'];
+  const jvms = new Set(records.flatMap(path => jmhRows(path).map(row => row.vmVersion)));
+  expect('slides', jvms.size === 1, 'записи StrideBench.json и StrideVectorized.json сняты одной версией JVM', ...jvms);
+  for (const size of [CACHE_LONGS, MEMORY_LONGS]) {
+    const [plain, forced] = records.map(path => jmhIn(path, 'StrideBench', 'stride1', { size }));
+    const ratio = Math.max(forced, plain) / Math.min(forced, plain);
+    expect('slides', ratio < 1.25,
+      `с AutoVectorizationOverrideProfitability=2 время шага 1 на массиве из ${size} чисел отличается от времени без`
+        + ' флага меньше чем в 1,25 раза',
+      `отношение ${ru(ratio, 3)}`, `с флагом ${time(forced)}`, `без флага ${time(plain)}`);
+  }
 }
 
 // Checks the slide titles that the documents quote.

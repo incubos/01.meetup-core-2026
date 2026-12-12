@@ -79,7 +79,7 @@ TRACE := build/trace
 .PHONY: help slides pdf build bench measure check-full check-quiet measure-jmh measure-node measure-live measure-extra \
 	check-tools results/machine.txt charts test toggle trust flags demo demo-jit branch locality locality-branch gc-serial gc-g1 stride-4000 stride-100m probe steady \
 	native native-baked demo-trace asm howto slides-fit probe-cache probe-gc probe-misses probe-branches node-constant \
-	node-asm node-branch-asm node-shapes node-shapes-real node-branch node-locality node-stride clean
+	node-asm node-branch-asm node-shapes node-shapes-real node-branch node-locality node-stride measure-vectorized clean
 
 help: ## Показать этот список
 	@awk -F ':.*## ' '/^[a-z0-9-]+:.*## / { printf "  make %-18s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
@@ -263,6 +263,15 @@ measure-extra: check-tools $(JAR) results/machine.txt demo-trace probe-gc ## О�
 	mv $(NEW)/l1d-misses.txt results/extra/l1d-misses.txt; \
 	VARIANTS= JAVA="$(JAVA)" tools/xctrace-counts.sh branches $(JAR) | tee $(NEW)/branch-misses.txt; \
 	mv $(NEW)/branch-misses.txt results/extra/branch-misses.txt
+
+measure-vectorized: $(JAR) results/machine.txt ## Шаг 1 с векторизацией вопреки оценке C2, время в results/extra/
+	@mkdir -p $(NEW) results/extra
+	@set -e; "$(JAVA)" -jar $(JAR) -foe true 'StrideBench.stride1$$' \
+		-jvmArgsPrepend "-XX:+UnlockDiagnosticVMOptions $(VECTORIZE)" -rf json -rff $(NEW)/StrideVectorized.json; \
+	sed -E 's#("jvm" : )"[^"]*"#\1"java"#' $(NEW)/StrideVectorized.json > $(NEW)/StrideVectorized.json.tmp; \
+	mv $(NEW)/StrideVectorized.json.tmp results/extra/StrideVectorized.json
+
+measure-extra: measure-vectorized
 
 charts: ## Перерисовать графики в slides/charts/ по результатам из results/
 	node charts/build.mjs

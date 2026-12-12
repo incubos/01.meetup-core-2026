@@ -210,6 +210,7 @@ make charts     # графики по результатам
 make measure-jmh BENCHES=StrideBench
 make measure-node NODE_SCRIPTS=branch
 make measure-live
+make measure-vectorized
 make charts
 ```
 

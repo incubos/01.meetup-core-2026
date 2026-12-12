@@ -77,7 +77,14 @@ make_fake measure-live || fail "measure-live: $(cat make.log)"
 holds results/live/toggle.txt 'new output'
 holds results/live/jit.txt 'scoreDynamic new event'
 
-# The test skips the prerequisites of measure-extra and writes their files itself.
+echo old > results/extra/StrideVectorized.json
+FAIL=1 make_fake measure-vectorized && fail "measure-vectorized passes with a failing benchmark"
+holds results/extra/StrideVectorized.json old
+make_fake measure-vectorized || fail "measure-vectorized: $(cat make.log)"
+holds results/extra/StrideVectorized.json '[ { "jvm" : "java", "new" : true } ]'
+
+# The test skips demo-trace and probe-gc, so it creates the two files that measure-extra copies.
+# A run of measure-extra must replace the record of measure-vectorized.
 # Fake counters of branches fail, so make must keep their earlier record. Counters that pass replace it.
 # A fake Native Image stands for the compiler.
 # The images that an earlier compiler built are newer than the jar, and the measurement builds them anew.
@@ -115,9 +122,11 @@ PATH="$here/sysctl-stub:$PATH" make_fake -o check-tools -o demo-trace -o probe-g
 holds results/extra/native.txt 'new image'
 holds results/extra/l1d-misses.txt 'counts of l1d'
 holds results/extra/branch-misses.txt old
+echo old > results/extra/StrideVectorized.json
 BRANCHES_PASS=1 PATH="$here/sysctl-stub:$PATH" make_fake -o check-tools -o demo-trace -o probe-gc measure-extra \
   NATIVE_IMAGE="$here/fake-native-image" || fail "measure-extra with passing counters: $(cat make.log)"
 holds results/extra/branch-misses.txt 'counts of branches'
+holds results/extra/StrideVectorized.json '[ { "jvm" : "java", "new" : true } ]'
 rm results/machine.txt
 
 # A full measurement checks its tools before the first of its parts runs
