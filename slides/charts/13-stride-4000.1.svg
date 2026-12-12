@@ -7,5 +7,9 @@
 <line x1="107.06285714285715" y1="230" x2="264.36571428571426" y2="230" stroke="#d64545" stroke-width="7" stroke-linecap="round"/>
 <text x="185.71428571428572" y="212" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">1,03</text>
 <text x="185.71428571428572" y="746" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">шаг 1</text>
+<rect x="756.5714285714286" y="647.4558496202267" width="126.85714285714285" height="52.54415037977329" rx="0" fill="#2563d9"/>
+<line x1="741.3485714285714" y1="641.25" x2="898.6514285714286" y2="641.25" stroke="#d64545" stroke-width="7" stroke-linecap="round"/>
+<text x="820" y="623.25" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">0,12</text>
+<text x="820" y="746" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">шаг 8</text>
 <text x="50" y="810" font-size="32" fill="#64748b">Проход по long[] на 4000 чисел, мкс. JMH, OpenJDK 25, Apple M3</text>
 </svg>

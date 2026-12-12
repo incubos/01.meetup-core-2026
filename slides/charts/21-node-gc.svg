@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="698" viewBox="0 92 1600 698" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
 <rect x="0" y="92" width="1600" height="698" fill="#fff"/>
 <rect x="60" y="118" width="34" height="22" rx="0" fill="#64707d"/>
-<text x="108" y="140" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">порядок создания</text>
+<text x="108" y="140" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">порядок добавления</text>
 <rect x="520" y="118" width="34" height="22" rx="0" fill="#d64545"/>
 <text x="568" y="140" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">после сортировки</text>
 <rect x="980" y="118" width="34" height="22" rx="0" fill="#1f9458"/>

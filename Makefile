@@ -51,6 +51,11 @@ SUM := meetup.memory.BranchBench::sumIfLarge
 # A variable holds the comma of the option, which $(call) would take as the end of an argument
 TRUST := meetup.jit.TrustBench::staticFinalDouble
 NOINLINE := "-XX:CompileCommand=dontinline,$(TRUST)"
+FLAG := meetup.jit.FlagsBench::plainField
+FLAG_NOINLINE := "-XX:CompileCommand=dontinline,$(FLAG)"
+# With this diagnostic option C2 also vectorizes the loops that its heuristics consider unprofitable
+VECTORIZE := -XX:AutoVectorizationOverrideProfitability=2
+STRIDE := meetup.cpu.StrideBench::stride1
 
 # Runs a class with the machine code of one method printed and cuts out the last C2 version of the method.
 # Arguments: JVM options, the method for PrintAssembly, the class and its arguments, the method as the log names it, the
@@ -351,7 +356,9 @@ asm: $(JAR) ## Все части: машинный код циклов и лов
 	$(call listing,,$(SUM),meetup.memory.AsmBranch sumIfLarge sorted,BranchBench::sumIfLarge,sum-cmov-sorted)
 	$(call listing,-XX:ConditionalMoveLimit=0,$(SUM),meetup.memory.AsmBranch,BranchBench::sumIfLarge,sum-if)
 	$(call listing,,$(SUM)Mixed,meetup.memory.AsmBranch sumIfLargeMixed,BranchBench::sumIfLargeMixed,sum-mixed)
-	$(call listing,,meetup.cpu.StrideBench::stride1,meetup.cpu.AsmStride,StrideBench::stride1,stride1)
+	$(call listing,,$(STRIDE),meetup.cpu.AsmStride,StrideBench::stride1,stride1)
+	$(call listing,$(VECTORIZE),$(STRIDE),meetup.cpu.AsmStride,StrideBench::stride1,stride1-vectorized)
+	$(call listing,$(FLAG_NOINLINE),$(FLAG),meetup.jit.AsmFlags,FlagsBench::plainField,flags-plain)
 	$(ASM) $(PROBE_CACHE_JVM) "-XX:CompileCommand=PrintAssembly,$(SUM_LOOPS)" -cp $(JAR) meetup.cpu.CacheProbe sums \
 		> build/asm/sums.txt
 	@set -e -o pipefail; \
@@ -363,7 +370,7 @@ asm: $(JAR) ## Все части: машинный код циклов и лов
 	mv build/asm/asm-*.s build/asm/asm-guard-log.txt build/asm/asm-sums-log.txt results/extra/
 
 # make howto checks that every one of these records is written before it moves any of them
-HOWTO_RECORDS := java-gc jol node-gc node-trace-opt node-same-map node-dictionary node-ic node-young
+HOWTO_RECORDS := java-gc jol node-gc node-trace-opt node-deopt node-same-map node-dictionary node-ic node-young
 
 howto: $(JAR) ## Память и компилятор: примеры вывода флагов диагностики JVM и Node в results/extra/howto-*
 	@mkdir -p build/howto results/extra
@@ -372,6 +379,7 @@ howto: $(JAR) ## Память и компилятор: примеры вывод
 	"$(JAVA)" -cp $(JAR) meetup.memory.JolLong > build/howto/jol.txt 2> /dev/null; \
 	node --trace-gc node/howto-gc.js > build/howto/node-gc.txt; \
 	node --trace-opt --trace-deopt node/shapes.js 4 > build/howto/node-trace-opt.txt; \
+	node --no-use-osr --trace-opt --trace-deopt node/howto-deopt.js > build/howto/node-deopt.txt; \
 	node --allow-natives-syntax node/howto-same-map.js > build/howto/howto-node-same-map.txt; \
 	node --allow-natives-syntax node/howto-dictionary.js > build/howto/howto-node-dictionary.txt; \
 	node node/howto-young.js > build/howto/howto-node-young.txt; \
@@ -388,6 +396,13 @@ howto: $(JAR) ## Память и компилятор: примеры вывод
 	grep Scavenge build/howto/node-gc.txt | sed -n 1,3p | sed -E 's/, pooled.*//' > build/howto/howto-node-gc.txt; \
 	grep sumX build/howto/node-trace-opt.txt | sed -n 1,3p \
 		| sed -E 's/ \(sfi = 0x[0-9a-f]+\)//; s/ 0x[0-9a-f]+//g' > build/howto/howto-node-trace-opt.txt; \
+	grep -E '(completed optimizing|bailout) .*<JSFunction (score|getX) |^Node |^warm |^call with ' \
+		build/howto/node-deopt.txt \
+		| sed -E 's/ \(sfi = 0x[0-9a-f]+\)//; s/ 0x[0-9a-f]+//g; s/ - took [^]]*//; s/, opt id [0-9]+//' \
+		| sed -E 's/, deopt exit .*/]/' > build/howto/howto-node-deopt.txt; \
+	thrown=$$(grep -c deoptimizing build/howto/howto-node-deopt.txt || true); \
+	test "$$thrown" = 2 || { echo "В журнале build/howto/node-deopt.txt строк deoptimizing для score и getX:" \
+		"$$thrown, нужно две" >&2; exit 1; }; \
 	for file in $(HOWTO_RECORDS); do test -s build/howto/howto-$$file.txt; done; \
 	mv $(HOWTO_RECORDS:%=build/howto/howto-%.txt) results/extra/
 

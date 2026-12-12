@@ -1,0 +1,11 @@
+Node v26.15.0
+[completed optimizing <JSFunction score> (target TURBOFAN_JS)]
+warm 95000000
+[bailout (kind: deopt-eager, reason: Insufficient type feedback for binary operation): begin. deoptimizing <JSFunction score>, <Code TURBOFAN_JS>, bytecode offset 12]
+call with 42: -1
+[completed optimizing <JSFunction score> (target TURBOFAN_JS)]
+[completed optimizing <JSFunction getX> (target TURBOFAN_JS)]
+warm getX 31000000
+[bailout (kind: deopt-eager, reason: wrong map): begin. deoptimizing <JSFunction getX>, <Code TURBOFAN_JS>, bytecode offset 0]
+call with another shape: 42
+[completed optimizing <JSFunction getX> (target TURBOFAN_JS)]

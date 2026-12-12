@@ -64,14 +64,22 @@ const fasterSorted = text => {
   return JSON.stringify(rows, null, 4);
 };
 
-// The record where the time of one row is multiplied by the factor, and its error keeps the same share of the time
-const longer = (benchmark, params, factor) => text => {
+// Changes the time of the chosen row of a JMH record and keeps its relative error
+const retimed = (benchmark, params, change) => text => {
   const rows = JSON.parse(text);
   const { primaryMetric } = rows.find(row => row.benchmark.endsWith(`.${benchmark}`)
     && Object.entries(params).every(([name, value]) => row.params[name] === value));
-  scale(primaryMetric, primaryMetric.score * factor);
+  scale(primaryMetric, change(primaryMetric.score));
   return JSON.stringify(rows, null, 4);
 };
+
+// A time that a probe printed with a decimal point or with a decimal comma
+const decimal = time => Number(time.replace(',', '.'));
+
+// The record of the probe where a read of the 512 MB array takes twice as long
+const slowerMemory = text => text.replace(
+  /(512 MB +)([\d.,]+)( ms +)([\d.,]+)/,
+  (match, size, ms, unit, ns) => `${size}${(decimal(ms) * 2).toFixed(3)}${unit}${(decimal(ns) * 2).toFixed(2)}`);
 
 // A line of the first run of a variant of BranchProbe and the line of the second one up to the given column
 const twoRuns = (variant, column) => new RegExp(
@@ -186,9 +194,9 @@ const cases = [
   { file: 'results/extra/howto-node-ic.txt', changes: [[/^Node v[\d.]+$/m, 'Node v0.0.1']],
     expected: 'состояния места чтения записаны той же версией Node.js', args: ['19'] },
   { file: 'results/jmh/LocalityBench.json',
-    changes: [longer('sumIfLargeBranchy', { order: 'SORTED_THEN_YOUNG_GC', size: '10000000' }, 5)],
+    changes: [retimed('sumIfLargeBranchy', { order: 'SORTED_THEN_YOUNG_GC', size: '10000000' }, time => time * 5)],
     expected: 'в порядке добавления обход больше чем втрое дольше', args: ['11'] },
-  { file: 'results/jmh/StrideBench.json', changes: [longer('stride4', { size: '100000000' }, 1.1)],
+  { file: 'results/jmh/StrideBench.json', changes: [retimed('stride4', { size: '100000000' }, time => time * 1.1)],
     expected: 'на 100 млн чисел времена шагов 4 и 8 различаются меньше чем на 5 %' },
   // A listing of a slide, the shift of compressed references, the version of V8 and a chart that is missing
   { file: slides,
@@ -224,6 +232,51 @@ const cases = [
     expected: 'вес обоих образов Native Image равен 0' },
   { file: 'results/jmh/StrideBench.json', changes: [fasterInCache],
     expected: 'превышает время в L1 меньше чем на 10 %' },
+  { file: 'results/extra/cache-sizes.txt', changes: [[/(perflevel0\.l2cachesize: )\d+/, '$11099511627776']],
+    expected: 'в пробе есть массивы не больше L1, не больше L2 и больше L2' },
+  { file: 'results/extra/cache-probe.txt', changes: [rowTimes('128 KB', '512 KB')],
+    expected: 'в массивах не больше L1 чтение быстрее, чем в любом массиве больше L1' },
+  { file: 'results/extra/cache-probe.txt', changes: [rowTimes('16 MB', '32 MB')],
+    expected: 'в массивах не больше L2 чтение быстрее, чем в любом массиве больше L2' },
+  { file: 'results/extra/cache-probe.txt', changes: [slowerMemory],
+    expected: `${slideLine} с числами из замера: **Вывод.** Одно чтение из памяти` },
+  { file: 'results/extra/gc-layout.txt',
+    changes: [after(/(after the forced young collection +collections +\d+ +moved +\d+ [^\n]*pass +)([\d.,]+)/,
+      ms => (decimal(ms) - 5).toFixed(2))],
+    expected: `${slideLine} с числами из замера: - С G1 по умолчанию сборка перенесла` },
+  { file: slides, changes: [otherNumber(/(\*\*Загадка\.\*\* Линии те же, а шаг 1 в )(\d+(?:,\d+)?)/)],
+    expected: `${slideLine} с числами из замера: **Загадка.**` },
+  { file: slides, changes: [otherNumber(/(\*\*одна сумма: )(\d+)/)],
+    expected: `${slideLine} с числами из замера: **одна сумма:` },
+  { file: slides, changes: [otherNumber(/(\*\*четыре суммы: )(\d+)/)],
+    expected: `${slideLine} с числами из замера: **четыре суммы:` },
+  // The generator must reject a 50 ns record when the chart says that the method still passes over the array
+  { file: 'results/jmh/FlagsBench.json', changes: [retimed('numericField', { size: '1000000' }, () => 50)],
+    expected: 'long-поле с весом 0: проход по массиву идёт' },
+  { file: 'results/jmh/TrustBench.json', changes: [retimed('staticFinalDouble', { size: '1000000' }, () => 50)],
+    expected: 'static final double: проход по массиву идёт' },
+  { file: 'results/extra/asm-flags-plain.s',
+    changes: [[/(ldrb (w\d+), \[x1, #0x[0-9a-f]+\][^\n]*\n\+0x[0-9a-f]+: )cbnz( \2,)/, '$1cbz$3']],
+    expected: 'в plainField флаг загружен один раз, и сразу за загрузкой стоит cbnz по нему' },
+  // Replaces UncommonTrapBlob at the call on the path of the cbnz jump and leaves this name at another call,
+  // so a search for the name in the whole method would wrongly accept the listing
+  { file: 'results/extra/asm-flags-plain.s',
+    changes: [[/(cbnz w\d+, #\+(0x[0-9a-f]+)\n[^]*?\n\+\2: [^]*?\{runtime_call )UncommonTrapBlob/, '$1OtherBlob']],
+    expected: 'в plainField переход для включённого флага ведёт за ret, в вызов UncommonTrapBlob' },
+  { file: 'results/extra/asm-flags-plain.s',
+    changes: [[/(cbnz w\d+, #\+0x[0-9a-f]+\n\+0x[0-9a-f]+: )[^\n]+/, '$1mul x0, x0, x0']],
+    expected: 'в plainField с выключенным флагом нет умножений и нет переходов назад до ret' },
+  { file: 'results/extra/asm-stride1-vectorized.s', fixture: 'tests/fixtures/asm-stride1-vectorized.s',
+    changes: [['add w13, w13, #0x20', 'add w13, w13, #0x40']],
+    expected: 'с AutoVectorizationOverrideProfitability=2 цикл шага 1 складывает векторы из двух long' },
+  { file: 'results/extra/asm-stride1.s', fixture: 'tests/fixtures/asm-stride1.s',
+    changes: [['movk x8, #1, lsl #32', 'add v16.2d, v16.2d, v17.2d']],
+    expected: 'без этого флага в листинге шага 1 векторных сложений нет' },
+  { file: 'results/extra/howto-node-deopt.txt',
+    changes: [[/(reason: )[^)]+(\): begin\. deoptimizing <JSFunction score>)/, '$1wrong map$2']],
+    expected: 'V8 один раз выбросил код TurboFan функции score' },
+  { file: 'results/extra/howto-node-deopt.txt', changes: [[/(.*deoptimizing <JSFunction getX>.*\n)/, '$1$1']],
+    expected: 'V8 один раз выбросил код TurboFan функции getX' },
 ];
 
 const copy = mkdtempSync(join(tmpdir(), 'generator-test.'));
