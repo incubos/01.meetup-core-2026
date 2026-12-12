@@ -16,7 +16,7 @@ public final class AsmBranch {
     private AsmBranch() {
     }
 
-    public static void main(String[] args) {
+    static void main(String[] args) {
         long[] data = Data.randomValues(SIZE);
         if (args.length > 1 && args[1].equals("sorted")) {
             Arrays.sort(data);

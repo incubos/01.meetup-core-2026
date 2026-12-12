@@ -88,7 +88,7 @@ public final class CacheProbe {
         long run(long[] a);
     }
 
-    public static void main(String[] args) {
+    static void main(String[] args) {
         System.out.println("Best of " + PASSES + " passes");
         if (args.length > 0 && args[0].equals("sums")) {
             sums(

@@ -52,7 +52,7 @@ public final class MissProbe {
 
     static volatile long sink;
 
-    public static void main(String[] args) throws IOException {
+    static void main(String[] args) throws IOException {
         String variant = args[0];
         int passes = Integer.parseInt(args[1]);
         if (passes < 1) {

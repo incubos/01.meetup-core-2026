@@ -26,7 +26,7 @@ public final class BranchProbe {
     private BranchProbe() {
     }
 
-    public static void main(String[] args) throws IOException {
+    static void main(String[] args) throws IOException {
         String order = args[0];
         if (!order.equals("random") && !order.equals("sorted")) {
             throw new IllegalArgumentException("The order must be random or sorted: " + order);

@@ -10,7 +10,7 @@ public final class JolLong {
     private JolLong() {
     }
 
-    public static void main(String[] args) {
+    static void main() {
         System.out.println(ClassLayout.parseClass(Long.class).toPrintable());
     }
 }

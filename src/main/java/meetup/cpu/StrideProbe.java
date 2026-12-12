@@ -62,7 +62,7 @@ public final class StrideProbe {
         this.array = array;
     }
 
-    public static void main(String[] args) {
+    static void main() {
         long[] small = fill(8 * 1024);
         StrideProbe probe = new StrideProbe(
                 small,

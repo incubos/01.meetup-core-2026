@@ -11,7 +11,7 @@ public final class AsmStride {
     private AsmStride() {
     }
 
-    public static void main(String[] args) {
+    static void main() {
         StrideBench bench = new StrideBench();
         bench.size = 4000;
         bench.setup();

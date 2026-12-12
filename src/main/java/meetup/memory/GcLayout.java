@@ -40,7 +40,7 @@ public final class GcLayout {
     private GcLayout() {
     }
 
-    public static void main(String[] args) {
+    static void main() {
         VirtualMachine vm = VM.current();
         // The addresses of the previous row lie outside the Java heap, so they take no space in it
         LongBuffer before = ByteBuffer.allocateDirect(SIZE * Long.BYTES).asLongBuffer();
@@ -106,7 +106,7 @@ public final class GcLayout {
             ArrayList<Long> list,
             LongBuffer before,
             boolean compare) {
-        long size = vm.sizeOf(list.get(0));
+        long size = vm.sizeOf(list.getFirst());
         long collections = collections();
         long previous = 0;
         int after = 0;

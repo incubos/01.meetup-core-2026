@@ -11,7 +11,7 @@ public final class AsmFlags {
     private AsmFlags() {
     }
 
-    public static void main(String[] args) {
+    static void main() {
         FlagsBench bench = new FlagsBench();
         bench.size = 1_000_000;
         bench.setup();

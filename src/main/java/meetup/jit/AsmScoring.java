@@ -13,7 +13,7 @@ public final class AsmScoring {
     private AsmScoring() {
     }
 
-    public static void main(String[] args) {
+    static void main() {
         long[] data = new SplittableRandom(42).longs(1000).toArray();
         long total = 0;
         for (int i = 0; i < CALLS; i++) {

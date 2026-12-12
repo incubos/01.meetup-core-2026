@@ -21,7 +21,7 @@ public final class AsmGuard {
         return x * 3 + 1;
     }
 
-    public static void main(String[] args) {
+    static void main() {
         long sum = 0;
         for (int i = 0; i < CALLS; i++) {
             // Values below 32, so the branch is never taken while the code is compiled

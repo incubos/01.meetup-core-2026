@@ -23,7 +23,7 @@ public final class ToggleSteadyMain {
 
     static long sink;
 
-    public static void main(String[] args) {
+    static void main() {
         // The same weight passed as a parameter, like a bean field
         long beanWeight = Long.getLong(
                 StaticFlags.PROPERTY,

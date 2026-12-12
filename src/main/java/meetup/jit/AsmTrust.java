@@ -11,7 +11,7 @@ public final class AsmTrust {
     private AsmTrust() {
     }
 
-    public static void main(String[] args) {
+    static void main() {
         TrustBench bench = new TrustBench();
         bench.size = 1_000_000;
         bench.setup();

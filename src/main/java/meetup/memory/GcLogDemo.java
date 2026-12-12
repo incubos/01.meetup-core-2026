@@ -16,7 +16,7 @@ public final class GcLogDemo {
     private GcLogDemo() {
     }
 
-    public static void main(String[] args) {
+    static void main() {
         List<Long> kept = new ArrayList<>();
         long sum = 0;
         for (int i = 0; i < NUMBERS; i++) {

@@ -31,7 +31,7 @@ public final class ToggleLiveDemo {
      */
     private static volatile long consumed;
 
-    public static void main(String[] args) {
+    static void main(String[] args) {
         int size = args.length > 0 ? Integer.parseInt(args[0]) : 100_000;
         long runNs = (args.length > 1 ? Long.parseLong(args[1]) : 30) * 1_000_000_000L;
         long switchEveryNs = 3_000_000_000L;

@@ -11,7 +11,7 @@ public final class AsmVectorSum {
     private AsmVectorSum() {
     }
 
-    public static void main(String[] args) {
+    static void main() {
         VectorSumBench bench = new VectorSumBench();
         bench.size = 4000;
         bench.setup();
