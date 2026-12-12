@@ -82,16 +82,40 @@ const RECORD_FLAGS = {
       === '-XX:AutoVectorizationOverrideProfitability=2']],
 };
 
-// Rows of a JMH result file, for example jmh/TogglesBench.json
+// Returns the JMH rows of the file after checking the flags that RECORD_FLAGS lists for it
 function jmhRows(path) {
-  if (!jmhFiles.has(path)) jmhFiles.set(path, JSON.parse(result(path)));
-  const rows = jmhFiles.get(path);
+  const rows = recordedRows(path);
   const runs = rows.map(row => ({ name: row.benchmark.split('.').pop(), args: row.jvmArgs }));
   for (const [claim, holds] of RECORD_FLAGS[path] ?? []) {
     const wrong = runs.filter(run => !holds(run));
     expect('flags', runs.length > 0 && wrong.length === 0, claim, ...new Set(wrong.map(run => run.args.join(' '))));
   }
   return rows;
+}
+
+// The slides put times of different records side by side, so all the records must come from one version of the JVM.
+// The function takes the rows with no check of their flags, so it reports a version mismatch even when a flag is wrong.
+function jvmClaims() {
+  const records = new Map();
+  for (const path of jmhRecords()) {
+    for (const version of new Set(recordedRows(path).map(row => row.vmVersion))) {
+      records.set(version, [...records.get(version) ?? [], path]);
+    }
+  }
+  if (records.size < 2) return;
+  const found = [...records].map(([version, paths]) => `${version}: ${paths.join(', ')}`);
+  throw new Error(`Записи JMH сняты разными версиями JVM, нужна одна. ${found.join('. ')}`);
+}
+
+// Every JMH record of results/, as a path from there
+const jmhRecords = () => ['jmh', 'extra'].flatMap(dir => readdirSync(`${RESULTS}/${dir}`)
+  .filter(file => file.endsWith('.json'))
+  .map(file => `${dir}/${file}`));
+
+// Returns the rows of a JMH result file with no check of the flags. The file is read once.
+function recordedRows(path) {
+  if (!jmhFiles.has(path)) jmhFiles.set(path, JSON.parse(result(path)));
+  return jmhFiles.get(path);
 }
 
 // The largest acceptable measurement error as a share of the result.
@@ -2940,8 +2964,6 @@ function extraClaims() {
   expect('slides', ordered > unsorted * 0.95, noGain, unsorted, ordered);
 
   const records = ['jmh/StrideBench.json', 'extra/StrideVectorized.json'];
-  const jvms = new Set(records.flatMap(path => jmhRows(path).map(row => row.vmVersion)));
-  expect('slides', jvms.size === 1, 'записи StrideBench.json и StrideVectorized.json сняты одной версией JVM', ...jvms);
   for (const size of [CACHE_LONGS, MEMORY_LONGS]) {
     const [plain, forced] = records.map(path => jmhIn(path, 'StrideBench', 'stride1', { size }));
     const ratio = Math.max(forced, plain) / Math.min(forced, plain);
@@ -3689,6 +3711,12 @@ if (!wanted.length) {
   } catch (error) {
     failed++;
     console.error(`ОШИБКА   сверка текста слайдов: ${error.message}`);
+  }
+  try {
+    jvmClaims();
+  } catch (error) {
+    failed++;
+    console.error(`ОШИБКА   версии JVM: ${error.message}`);
   }
   try {
     extraClaims();

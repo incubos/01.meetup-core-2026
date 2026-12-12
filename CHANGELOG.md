@@ -67,8 +67,10 @@
   первого акта.
 - Новая команда `make measure-vectorized` записывает в `results/extra/StrideVectorized.json` время
   `StrideBench.stride1` с флагом `-XX:AutoVectorizationOverrideProfitability=2` на 4000 и 100 млн чисел. Её запускает
-  и `make measure-extra`. `make charts` требует, чтобы эта запись и основной замер `StrideBench` были сняты одной
-  версией JVM, а время шага 1 в них различалось меньше чем в 1,25 раза.
+  и `make measure-extra`. `make charts` требует, чтобы время шага 1 в этой записи и в основном замере `StrideBench`
+  различалось меньше чем в 1,25 раза.
+- `make charts` завершается с ошибкой, если записи JMH в `results/jmh/` и `results/extra/` сняты разными версиями JVM, и
+  называет записи каждой версии
 - Новый бонусный слайд «Почему векторная сумма не вдвое быстрее». Новая команда `make measure-vector-sums` записывает
   в `results/extra/VectorSums.json` время бенчмарка `VectorSumBench`: проходы по 4000 и 100 млн чисел с одной и двумя
   обычными суммами и с одной, двумя и четырьмя векторными суммами на Vector API. Её запускает и `make measure-extra`.

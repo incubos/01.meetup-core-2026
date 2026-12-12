@@ -195,8 +195,15 @@ const cases = [
     expected: 'замер GcDefault идёт с G1' },
   { file: vectorized, changes: [[/(AutoVectorizationOverrideProfitability=)2/g, '$10']],
     expected: 'замер StrideVectorized идёт с AutoVectorizationOverrideProfitability=2' },
+  // The generator compares the versions of the JVM across the records of both directories and names the odd record
+  { file: 'results/jmh/TrustBench.json', changes: [[/("vmVersion" : ")[^"]+/g, '$10.0.1']],
+    expected: '0.0.1: jmh/TrustBench.json' },
   { file: vectorized, changes: [[/("vmVersion" : ")[^"]+/g, '$10.0.1']],
-    expected: 'записи StrideBench.json и StrideVectorized.json сняты одной версией JVM' },
+    expected: '0.0.1: extra/StrideVectorized.json' },
+  // The generator reports the JVM version mismatch even when the flag value is wrong
+  { file: vectorized,
+    changes: [[/(AutoVectorizationOverrideProfitability=)2/g, '$10'], [/("vmVersion" : ")[^"]+/g, '$10.0.1']],
+    expected: '0.0.1: extra/StrideVectorized.json' },
   // The time with the flag is beyond the tolerance in both directions: 1.3 times less and 1.3 times more
   { file: vectorized, changes: [strideAgainstMain('4000', 1 / 1.3)], expected: `на массиве из 4000 ${apart}` },
   { file: vectorized, changes: [strideAgainstMain('100000000', 1.3)], expected: `на массиве из 100000000 ${apart}` },
