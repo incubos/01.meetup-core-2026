@@ -1,8 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="560" viewBox="0 146 1600 560" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
-<rect x="0" y="146" width="1600" height="560" fill="#fff"/>
-<text x="576" y="198" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">после сортировки и сборки:</text>
-<text x="576" y="242" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">память подряд,</text>
-<text x="576" y="286" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">if предсказуем</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="582" viewBox="0 124 1600 582" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="124" width="1600" height="582" fill="#fff"/>
+<text x="576" y="176" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">после сортировки</text>
+<text x="576" y="220" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">и сборки мусора:</text>
+<text x="576" y="264" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">память подряд,</text>
+<text x="576" y="308" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">if предсказуем</text>
 <rect x="600" y="180" width="63.93516117543727" height="100" rx="0" fill="#1f9458"/>
 <text x="683.9351611754373" y="246" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">4,6</text>
 <text x="576" y="368" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">до сортировки:</text>

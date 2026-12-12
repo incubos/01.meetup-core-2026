@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="560" viewBox="0 146 1600 560" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
-<rect x="0" y="146" width="1600" height="560" fill="#fff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="582" viewBox="0 124 1600 582" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="124" width="1600" height="582" fill="#fff"/>
 <text x="576" y="368" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">до сортировки:</text>
 <text x="576" y="412" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">память подряд,</text>
 <text x="576" y="456" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">if непредсказуем</text>

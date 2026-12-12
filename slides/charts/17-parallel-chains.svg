@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="818" viewBox="0 122 1600 818" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
 <rect x="0" y="122" width="1600" height="818" fill="#fff"/>
 <line x1="760" y1="160" x2="820" y2="160" stroke="#d64545" stroke-width="7" stroke-linecap="round"/>
-<text x="840" y="170" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">прогноз: темп одной цепочки × число цепочек</text>
+<text x="840" y="170" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">прогноз: скорость одной цепочки × их число</text>
 <line x1="76" y1="700" x2="1564" y2="700" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
 <rect x="129.33333333333331" y="690.2083333333334" width="148" height="9.791666666666668" rx="0" fill="#b8c2cc"/>
 <line x1="111.57333333333331" y1="690.2083333333334" x2="295.0933333333333" y2="690.2083333333334" stroke="#d64545" stroke-width="7" stroke-linecap="round"/>
@@ -29,5 +29,5 @@
 <text x="1436.6666666666665" y="746" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">48 цепочек</text>
 <text x="50" y="810" font-size="34" font-weight="400" fill="#1f2933" text-anchor="start">1 цепочка: одно чтение за 102 нс</text>
 <text x="50" y="860" font-size="34" font-weight="400" fill="#1f2933" text-anchor="start">32 цепочки: одно чтение каждые 4,6 нс</text>
-<text x="50" y="924" font-size="32" fill="#64748b">Чтений в микросекунду, цепочки зависимых чтений. Массив из 100 млн чисел, Apple M3</text>
+<text x="50" y="924" font-size="32" fill="#64748b">Чтений в микросекунду. Цепочки зависимых чтений, 100 млн чисел, Apple M3</text>
 </svg>

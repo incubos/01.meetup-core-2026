@@ -1,19 +1,23 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="624" viewBox="0 110 1600 624" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
-<rect x="0" y="110" width="1600" height="624" fill="#fff"/>
-<text x="60" y="160" font-size="34" font-weight="400" fill="#64748b" text-anchor="start">Обход в порядке добавления 4,9 мс, после сортировки 57 мс</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="778" viewBox="0 100 1600 778" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="100" width="1600" height="778" fill="#fff"/>
+<text x="60" y="150" font-size="34" font-weight="400" fill="#1f2933" text-anchor="start">Опыт: заполнили список → отсортировали → вызвали молодую сборку мусора → обошли</text>
 <text x="60" y="250" font-size="40" font-weight="700" fill="#1f2933" text-anchor="start">G1, молодое поколение по умолчанию</text>
-<text x="60" y="294" font-size="30" font-weight="400" fill="#64748b" text-anchor="start">при заполнении списка прошла 1 сборка</text>
-<rect x="60" y="320" width="492.624392" height="84" rx="0" fill="#1f9458"/>
-<text x="80" y="374" font-size="34" font-weight="700" fill="#fff" text-anchor="start">перенесено 47 %</text>
-<rect x="552.624392" y="320" width="547.3756079999999" height="84" rx="0" fill="#b8c2cc"/>
-<text x="572.624392" y="374" font-size="34" font-weight="700" fill="#1f2933" text-anchor="start">на месте 53 %</text>
-<text x="1140" y="358" font-size="30" font-weight="400" fill="#64748b" text-anchor="start">обход</text>
-<text x="1140" y="402" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">33 мс</text>
-<text x="60" y="500" font-size="40" font-weight="700" fill="#1f2933" text-anchor="start">G1, молодое поколение 2 ГБ</text>
-<text x="60" y="544" font-size="30" font-weight="400" fill="#64748b" text-anchor="start">при заполнении списка сборок не было</text>
-<rect x="60" y="570" width="1040" height="84" rx="0" fill="#1f9458"/>
-<text x="80" y="624" font-size="34" font-weight="700" fill="#fff" text-anchor="start">перенесено 100 %</text>
-<text x="1140" y="608" font-size="30" font-weight="400" fill="#64748b" text-anchor="start">обход</text>
-<text x="1140" y="652" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">4,9 мс</text>
-<text x="50" y="718" font-size="32" fill="#64748b">Список на 10 млн, молодая сборка после сортировки. make probe-gc, Apple M3</text>
+<text x="60" y="294" font-size="30" font-weight="400" fill="#64748b" text-anchor="start">пока список заполняли, G1 сам провёл 1 сборку мусора</text>
+<text x="60" y="334" font-size="30" font-weight="400" fill="#64748b" text-anchor="start">обход в порядке добавления 4,9 мс, после сортировки 57 мс</text>
+<text x="60" y="374" font-size="30" font-weight="400" fill="#64748b" text-anchor="start">сборка мусора, вызванная после сортировки:</text>
+<rect x="60" y="394" width="492.624392" height="84" rx="0" fill="#1f9458"/>
+<text x="80" y="448" font-size="34" font-weight="700" fill="#fff" text-anchor="start">перенесла 47 %</text>
+<rect x="552.624392" y="394" width="547.3756079999999" height="84" rx="0" fill="#b8c2cc"/>
+<text x="572.624392" y="448" font-size="34" font-weight="700" fill="#1f2933" text-anchor="start">на месте 53 %</text>
+<text x="1140" y="432" font-size="30" font-weight="400" fill="#64748b" text-anchor="start">обход</text>
+<text x="1140" y="476" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">33 мс</text>
+<text x="60" y="570" font-size="40" font-weight="700" fill="#1f2933" text-anchor="start">G1, молодое поколение 2 ГБ</text>
+<text x="60" y="614" font-size="30" font-weight="400" fill="#64748b" text-anchor="start">пока список заполняли, сборок мусора не было</text>
+<text x="60" y="654" font-size="30" font-weight="400" fill="#64748b" text-anchor="start">обход в порядке добавления 4,2 мс, после сортировки 56 мс</text>
+<text x="60" y="694" font-size="30" font-weight="400" fill="#64748b" text-anchor="start">сборка мусора, вызванная после сортировки:</text>
+<rect x="60" y="714" width="1040" height="84" rx="0" fill="#1f9458"/>
+<text x="80" y="768" font-size="34" font-weight="700" fill="#fff" text-anchor="start">перенесла 100 %</text>
+<text x="1140" y="752" font-size="30" font-weight="400" fill="#64748b" text-anchor="start">обход</text>
+<text x="1140" y="796" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">4,9 мс</text>
+<text x="50" y="862" font-size="32" fill="#64748b">Список на 10 млн. Адреса объектов читает JOL. make probe-gc, Apple M3</text>
 </svg>

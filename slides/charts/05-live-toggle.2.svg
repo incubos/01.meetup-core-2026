@@ -39,5 +39,5 @@
 <text x="712.5" y="486.41849317602714" font-size="30" font-weight="700" fill="#2563d9" text-anchor="middle">вместе с nanoTime()</text>
 <text x="712.5" y="524.4184931760271" font-size="30" font-weight="700" fill="#2563d9" text-anchor="middle">≈ 9,4 нс, а сам</text>
 <text x="712.5" y="562.4184931760271" font-size="30" font-weight="700" fill="#2563d9" text-anchor="middle">nanoTime() — 9,3 нс</text>
-<text x="50" y="840" font-size="32" fill="#64748b">Цикл на 100 тыс. элементов, среднее по окнам 0,5 с. OpenJDK 25, Apple M3</text>
+<text x="50" y="840" font-size="32" fill="#64748b">Среднее время вызова за 0,5 с. Цикл на 100 тыс. чисел. OpenJDK 25, Apple M3</text>
 </svg>

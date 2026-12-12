@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="726" viewBox="0 104 1600 726" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
 <rect x="0" y="104" width="1600" height="726" fill="#fff"/>
-<text x="369" y="162" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">До сборки: после сортировки</text>
+<text x="369" y="162" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">После сортировки</text>
 <text x="30" y="210" font-size="32" font-weight="400" fill="#64748b" text-anchor="start">массив ссылок в ArrayList</text>
 <rect x="30" y="232" width="76" height="62" rx="0" fill="#fff" stroke="#1f2933" stroke-width="2"/>
 <circle cx="68" cy="263" r="7" fill="#1f2933"/>

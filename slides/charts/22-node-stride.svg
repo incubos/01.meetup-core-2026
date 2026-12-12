@@ -35,5 +35,5 @@
 <line x1="1398.68" y1="696.328125" x2="1536.32" y2="696.328125" stroke="#d64545" stroke-width="7" stroke-linecap="round"/>
 <text x="1467.5" y="650.9063906390639" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">2,9</text>
 <text x="1467.5" y="746" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">шаг 128</text>
-<text x="50" y="810" font-size="32" fill="#64748b">Int32Array, 100 млн чисел, мс. В int 4 байта: 128 байт — шаг 32. Node 26, Apple M3</text>
+<text x="50" y="810" font-size="32" fill="#64748b">Int32Array на 100 млн, мс. В int 4 байта: 128 байт — шаг 32. Node 26, Apple M3</text>
 </svg>

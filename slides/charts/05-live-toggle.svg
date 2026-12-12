@@ -59,6 +59,6 @@
 <line x1="1215" y1="150" x2="1215" y2="690" stroke="#d64545" stroke-width="4" stroke-dasharray="12 9" stroke-linecap="round"/>
 <text x="1284.8333333333333" y="336.05865378187906" font-size="30" font-weight="700" fill="#d64545" text-anchor="start">после смены:</text>
 <text x="1284.8333333333333" y="374.05865378187906" font-size="30" font-weight="700" fill="#d64545" text-anchor="start">вызов</text>
-<text x="1284.8333333333333" y="412.05865378187906" font-size="30" font-weight="700" fill="#d64545" text-anchor="start">ещё долгий</text>
-<text x="50" y="840" font-size="32" fill="#64748b">Цикл на 100 тыс. элементов, среднее по окнам 0,5 с. OpenJDK 25, Apple M3</text>
+<text x="1284.8333333333333" y="412.05865378187906" font-size="30" font-weight="700" fill="#d64545" text-anchor="start">ещё долгий*</text>
+<text x="50" y="840" font-size="32" fill="#64748b">Среднее время вызова за 0,5 с. Цикл на 100 тыс. чисел. OpenJDK 25, Apple M3</text>
 </svg>

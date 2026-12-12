@@ -1,6 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="670" viewBox="0 128 1600 670" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
-<rect x="0" y="128" width="1600" height="670" fill="#fff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="714" viewBox="0 128 1600 714" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="128" width="1600" height="714" fill="#fff"/>
 <line x1="56" y1="640" x2="1564" y2="640" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
+<text x="810" y="762" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">размер массива a</text>
 <text x="236.47058823529412" y="180" font-size="36" font-weight="700" fill="#1f9458" text-anchor="middle">помещается в L1</text>
 <rect x="73.23529411764707" y="632.6501766784452" width="61.764705882352935" height="7.34982332155477" rx="0" fill="#1f9458"/>
 <text x="104.11764705882354" y="618.6501766784452" font-size="32" font-weight="700" fill="#1f2933" text-anchor="middle">1,9</text>
@@ -18,5 +19,5 @@
 <text x="368.8235294117647" y="618.7267373380448" font-size="32" font-weight="700" fill="#1f2933" text-anchor="middle">1,9</text>
 <text x="368.8235294117647" y="682" font-size="32" font-weight="400" fill="#1f2933" text-anchor="middle">128</text>
 <text x="368.8235294117647" y="718" font-size="26" font-weight="400" fill="#64748b" text-anchor="middle">КБ</text>
-<text x="50" y="782" font-size="32" fill="#64748b">Одно чтение цепочки i = a[i], нс. Кэши: L1 128 КБ, L2 16 МБ (sysctl). Apple M3</text>
+<text x="50" y="826" font-size="32" fill="#64748b">Время одного чтения i = a[i], нс. Кэши: L1 128 КБ, L2 16 МБ (sysctl). Apple M3</text>
 </svg>

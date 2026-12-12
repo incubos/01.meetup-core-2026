@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="658" viewBox="0 102 1600 658" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
 <rect x="0" y="102" width="1600" height="658" fill="#fff"/>
 <rect x="60" y="128" width="34" height="22" rx="0" fill="#2563d9"/>
-<text x="108" y="150" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">4000 чисел</text>
-<rect x="480" y="128" width="34" height="22" rx="0" fill="#64707d"/>
-<text x="528" y="150" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">100 млн чисел</text>
+<text x="108" y="150" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">4000 чисел: массив в кэше L1</text>
+<rect x="700" y="128" width="34" height="22" rx="0" fill="#64707d"/>
+<text x="748" y="150" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">100 млн чисел: массив в памяти</text>
 <line x1="56" y1="580" x2="1564" y2="580" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
 <rect x="92.5" y="242.09434562714006" width="150" height="337.90565437285994" rx="0" fill="#2563d9"/>
 <text x="167.5" y="226.09434562714006" font-size="40" font-weight="700" fill="#2563d9" text-anchor="middle">4,12</text>
@@ -25,6 +25,6 @@
 <rect x="1377.5" y="420.136632258375" width="150" height="159.86336774162496" rx="0" fill="#64707d"/>
 <text x="1452.5" y="404.136632258375" font-size="40" font-weight="700" fill="#64707d" text-anchor="middle">1,95</text>
 <text x="1372.5" y="628" font-size="36" font-weight="700" fill="#1f2933" text-anchor="middle">шаг 8</text>
-<text x="50" y="680" font-size="34" font-weight="400" fill="#1f2933" text-anchor="start">Шаги 4 и 8 на 100 млн чисел читают память со скоростью 64 и 66 ГБ/с</text>
+<text x="50" y="680" font-size="34" font-weight="400" fill="#1f2933" text-anchor="start">Шаги 4 и 8 проходят массив из 100 млн чисел со скоростью 64 и 66 ГБ/с</text>
 <text x="50" y="744" font-size="32" fill="#64748b">Время прохода в пересчёте на 128 байт массива, нс. JMH, OpenJDK 25, Apple M3</text>
 </svg>

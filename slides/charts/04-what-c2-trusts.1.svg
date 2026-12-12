@@ -12,5 +12,12 @@
 <text x="76" y="402" font-size="34" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">record в static final</text>
 <text x="690" y="402" font-size="34" font-weight="400" fill="#1f2933" text-anchor="start">обхода нет</text>
 <text x="1524" y="406" font-size="46" font-weight="700" fill="#1f9458" text-anchor="end">0,5 нс</text>
+<rect x="50" y="462" width="1500" height="112" rx="14" fill="#fad9d7"/>
+<text x="76" y="530" font-size="34" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">обычное поле объекта</text>
+<text x="690" y="530" font-size="34" font-weight="400" fill="#1f2933" text-anchor="start">обход идёт</text>
+<text x="1524" y="534" font-size="46" font-weight="700" fill="#d64545" text-anchor="end">0,49 мс</text>
+<rect x="50" y="590" width="1500" height="112" rx="14" fill="#eef1f6"/>
+<text x="76" y="658" font-size="34" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">final-поле объекта</text>
+<text x="1524" y="662" font-size="46" font-weight="700" fill="#64748b" text-anchor="end">?</text>
 <text x="50" y="766" font-size="32" fill="#64748b">Вес 0, цикл на 1 млн элементов. Зелёный: обхода нет. JMH, OpenJDK 25, Apple M3</text>
 </svg>

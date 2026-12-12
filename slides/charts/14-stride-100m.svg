@@ -2,6 +2,10 @@
 <rect x="0" y="122" width="1600" height="704" fill="#fff"/>
 <line x1="760" y1="160" x2="820" y2="160" stroke="#d64545" stroke-width="7" stroke-linecap="round"/>
 <text x="840" y="170" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">прогноз: время шага 1, делённое на шаг</text>
+<rect x="760" y="200" width="34" height="22" rx="0" fill="#2563d9"/>
+<text x="808" y="222" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">шаги 1 и 8 из кода</text>
+<rect x="1160" y="200" width="34" height="22" rx="0" fill="#b8c2cc"/>
+<text x="1208" y="222" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">остальные шаги</text>
 <line x1="76" y1="700" x2="1564" y2="700" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
 <rect x="122.2857142857143" y="230" width="126.85714285714285" height="470" rx="0" fill="#2563d9"/>
 <line x1="107.06285714285715" y1="230" x2="264.36571428571426" y2="230" stroke="#d64545" stroke-width="7" stroke-linecap="round"/>
@@ -22,7 +26,7 @@
 <rect x="967.9999999999999" y="410.5529836234661" width="126.85714285714285" height="289.4470163765339" rx="0" fill="#b8c2cc"/>
 <line x1="952.7771428571427" y1="670.625" x2="1110.08" y2="670.625" stroke="#d64545" stroke-width="7" stroke-linecap="round"/>
 <text x="1031.4285714285713" y="392.5529836234661" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">16,4</text>
-<text x="1031.4285714285713" y="746" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">шаг 16</text>
+<text x="1031.4285714285713" y="746" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">шаг 16*</text>
 <rect x="1179.4285714285716" y="533.1506101195448" width="126.85714285714285" height="166.84938988045522" rx="0" fill="#b8c2cc"/>
 <line x1="1164.2057142857143" y1="685.3125" x2="1321.5085714285715" y2="685.3125" stroke="#d64545" stroke-width="7" stroke-linecap="round"/>
 <text x="1242.857142857143" y="515.1506101195448" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">9,5</text>

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="726" viewBox="0 104 1600 726" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
 <rect x="0" y="104" width="1600" height="726" fill="#fff"/>
-<text x="369" y="162" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">До сборки: после сортировки</text>
+<text x="369" y="162" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">После сортировки</text>
 <text x="30" y="210" font-size="32" font-weight="400" fill="#64748b" text-anchor="start">массив ссылок в ArrayList</text>
 <rect x="30" y="232" width="76" height="62" rx="0" fill="#fff" stroke="#1f2933" stroke-width="2"/>
 <circle cx="68" cy="263" r="7" fill="#1f2933"/>
@@ -56,7 +56,7 @@
 <text x="800" y="342" font-size="42" font-weight="700" fill="#fff" text-anchor="middle">GC</text>
 <line x1="868" y1="328" x2="887.4" y2="328" stroke="#1f2933" stroke-width="6" stroke-linecap="round"/>
 <path d="M900 328 L883.4 321.0 L883.4 335.0 z" fill="#1f2933"/>
-<text x="1227" y="162" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">После сборки</text>
+<text x="1227" y="162" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">После сборки мусора</text>
 <text x="888" y="210" font-size="32" font-weight="400" fill="#64748b" text-anchor="start">массив ссылок в ArrayList</text>
 <rect x="888" y="232" width="76" height="62" rx="0" fill="#fff" stroke="#1f2933" stroke-width="2"/>
 <circle cx="926" cy="263" r="7" fill="#1f2933"/>

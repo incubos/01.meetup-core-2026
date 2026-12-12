@@ -15,7 +15,8 @@ section {
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
-  padding: 44px 60px 56px;
+  /* Slides with an h2 share this padding, so their titles start at the same place */
+  padding: 40px 40px 44px;
   background: #fff;
   color: var(--ink);
   font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
@@ -40,6 +41,13 @@ section h2 {
 
 section:has(> h1) {
   justify-content: center;
+  padding: 44px 60px 56px;
+}
+
+/* The speaker on the title slide */
+section .speaker {
+  margin-top: 36px;
+  color: var(--muted);
 }
 
 section h1 {
@@ -69,15 +77,6 @@ section li + li {
 /* A picture is a paragraph made of one picture, or <p class="steps"> with the pictures of one chart click by click:
    every next picture has more parts of the chart and covers the previous one. */
 
-/* A slide with a picture has smaller margins so the picture is larger */
-section:has(> :is(p:has(> img:only-child), .steps)) {
-  padding: 40px 40px 44px;
-}
-
-section:has(> :is(p:has(> img:only-child), .steps)) h2 {
-  margin-bottom: 12px;
-}
-
 /* A picture takes all the free height of the slide and fits into it entirely */
 section > :is(p:has(> img:only-child), .steps) {
   position: relative;
@@ -105,13 +104,13 @@ section > :is(p:has(> img:only-child), .steps) ~ :is([data-marpit-fragment], [cl
 /* Clicks. An element with the attribute data-marpit-fragment appears at its own click, in the order of the text:
    <div data-marpit-fragment>, a blank line, the text, a blank line, </div>. A list marked with * or with 1) shows
    one item a click. <div class="with-3"> after a chart appears together with the third picture of the chart.
-   A file for printing shows everything. */
+   A file for printing shows all these elements. */
 @media screen {
-  .steps:has(> img:nth-child(2)[data-bespoke-marp-fragment='inactive']) ~ .with-2,
-  .steps:has(> img:nth-child(3)[data-bespoke-marp-fragment='inactive']) ~ .with-3,
-  .steps:has(> img:nth-child(4)[data-bespoke-marp-fragment='inactive']) ~ .with-4,
-  .steps:has(> img:nth-child(5)[data-bespoke-marp-fragment='inactive']) ~ .with-5,
-  .steps:has(> img:nth-child(6)[data-bespoke-marp-fragment='inactive']) ~ .with-6 {
+  .steps:has(> img:nth-of-type(2)[data-bespoke-marp-fragment='inactive']) ~ .with-2,
+  .steps:has(> img:nth-of-type(3)[data-bespoke-marp-fragment='inactive']) ~ .with-3,
+  .steps:has(> img:nth-of-type(4)[data-bespoke-marp-fragment='inactive']) ~ .with-4,
+  .steps:has(> img:nth-of-type(5)[data-bespoke-marp-fragment='inactive']) ~ .with-5,
+  .steps:has(> img:nth-of-type(6)[data-bespoke-marp-fragment='inactive']) ~ .with-6 {
     visibility: hidden;
   }
 
@@ -123,6 +122,50 @@ section > :is(p:has(> img:only-child), .steps) ~ :is([data-marpit-fragment], [cl
   body[data-bespoke-view='overview'] :is([class|='with'], .answer) {
     visibility: visible;
   }
+
+  /* The question to the room stays until the click that shows the first picture */
+  .steps:has(> img:first-of-type[data-bespoke-marp-fragment='inactive']) > .ask {
+    visibility: visible;
+  }
+}
+
+/* A question to the room in the place of a chart: <span class="ask"> as the first child of <p class="steps">,
+   where every picture is a click. The slide opens with the question, and the first click replaces it with the chart.
+   A chart is narrower than its box, so the question is hidden and not just covered.
+   A file for printing has no question: it shows the chart. */
+section .steps > .ask {
+  visibility: hidden;
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 0 80px;
+  color: var(--accent);
+  font-size: 44px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
+}
+
+section .steps > .ask::before {
+  content: 'Вопрос залу';
+  padding: 2px 18px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 22px;
+}
+
+/* A footnote: what the talk leaves out and where to read about it. <div class="aside">* text</div> */
+section .aside {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 22px;
+  line-height: 1.3;
 }
 
 section pre {
@@ -172,6 +215,17 @@ section.compiler::before {
   background-size: 42px 42px;
 }
 
+/* The same picture inside a slide: <span class="part memory"></span> */
+section .part {
+  display: inline-block;
+  width: 84px;
+  height: 84px;
+  border-radius: 18px;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 66px 66px;
+}
+
 /* A long title stops before the picture of the part */
 section:is(.memory, .cpu, .compiler) h2 {
   padding-right: 64px;
@@ -191,23 +245,27 @@ section .answer {
   line-height: 24px;
 }
 
-section.memory::before {
+section.memory::before,
+section .part.memory {
   background-color: #d8f0e1;
   background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23146c3c' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><rect x='2' y='6.5' width='20' height='9' rx='1.2'/><rect x='5' y='9' width='3' height='4' fill='%23146c3c' stroke='none'/><rect x='10.5' y='9' width='3' height='4' fill='%23146c3c' stroke='none'/><rect x='16' y='9' width='3' height='4' fill='%23146c3c' stroke='none'/><path d='M4.5 15.5v3'/><path d='M7.5 15.5v3'/><path d='M10.5 15.5v3'/><path d='M13.5 15.5v3'/><path d='M16.5 15.5v3'/><path d='M19.5 15.5v3'/></svg>");
 }
 
-section.cpu::before {
+section.cpu::before,
+section .part.cpu {
   background-color: #fdeec4;
   background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237a5200' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><rect x='6' y='6' width='12' height='12' rx='1.8'/><rect x='9.5' y='9.5' width='5' height='5' fill='%237a5200' stroke='none'/><path d='M9 2.5v3.5M9 18v3.5M2.5 9h3.5M18 9h3.5'/><path d='M12 2.5v3.5M12 18v3.5M2.5 12h3.5M18 12h3.5'/><path d='M15 2.5v3.5M15 18v3.5M2.5 15h3.5M18 15h3.5'/></svg>");
 }
 
-section.compiler::before {
+section.compiler::before,
+section .part.compiler {
   background-color: #d6e4fb;
   background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231a479f' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M18.88 9.87 L21.46 10.38 L21.46 13.62 L18.88 14.13 L18.37 15.36 L19.84 17.54 L17.54 19.84 L15.36 18.37 L14.13 18.88 L13.62 21.46 L10.38 21.46 L9.87 18.88 L8.64 18.37 L6.46 19.84 L4.16 17.54 L5.63 15.36 L5.12 14.13 L2.54 13.62 L2.54 10.38 L5.12 9.87 L5.63 8.64 L4.16 6.46 L6.46 4.16 L8.64 5.63 L9.87 5.12 L10.38 2.54 L13.62 2.54 L14.13 5.12 L15.36 5.63 L17.54 4.16 L19.84 6.46 L18.37 8.64Z'/><circle cx='12' cy='12' r='3' /></svg>");
 }
 
-/* A question to the room: a short piece of code and large options to vote for */
-section.question pre {
+/* A question to the room: a short piece of code and large options to vote for.
+   A slide with the class setup stands before a question and shows the code of the question in the same place. */
+section:is(.question, .setup) pre {
   margin: 20px 0 6px;
   padding: 12px 22px;
   font-size: 21px;
