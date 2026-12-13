@@ -97,7 +97,7 @@ TRACE := build/trace
 	check-tools results/machine.txt charts test qr toggle trust flags demo demo-jit branch locality locality-branch \
 	gc-serial gc-g1 stride-4000 stride-100m probe steady \
 	native native-baked demo-trace asm howto slides-fit probe-cache probe-overlap probe-gc probe-misses probe-branches \
-	node-constant node-asm node-branch-asm node-shapes node-shapes-real node-branch node-locality node-stride \
+	node-constant node-asm node-branch-asm node-shapes node-shapes-real node-branch node-locality node-stride node-deopt \
 	measure-vectorized measure-vector-sums clean
 
 help: ## Показать этот список
@@ -552,11 +552,16 @@ node-branch-asm: ## Процессор, Node: машинный код цикло
 	done; \
 	mv build/v8/asm-v8-with-branch.s build/v8/asm-v8-without-branch.s build/v8/v8-branch-log.txt results/extra/
 
-node-shapes: ## Компилятор, Node: обход с чтением поля при 1, 4, 5 и 8 формах объектов
+node-shapes: ## Компилятор, Node: обход при 1, 4, 5 и 8 формах объектов, а с порогом V8 в 5 форм — при 5 и 6
 	node node/shapes.js
 
-node-shapes-real: ## Компилятор, Node: необязательное поле и delete меняют форму объекта
+node-shapes-real: ## Компилятор, Node: обход массивов, где y есть у всех, не задано у половины или удалено у половины
 	node node/shapes-real.js
+
+# The filter hides the lines about getX because a later slide shows them from a record
+node-deopt: ## Компилятор, Node: V8 выбрасывает код score на вызове с 42
+	@set -o pipefail; node --no-use-osr --trace-opt --trace-deopt node/howto-deopt.js \
+		| grep -E '(completed optimizing|bailout).*<JSFunction score |^call with 42:'
 
 node-branch: ## Процессор, Node: сортировка ускоряет цикл с условием
 	node node/branch.js

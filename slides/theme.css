@@ -379,7 +379,7 @@ section pre:has(> code.language-bash)::after {
   content: 'Команда';
 }
 
-section pre mark {
+section :is(pre, td) mark {
   padding: 1px 3px;
   border-radius: 4px;
   background: var(--mark);

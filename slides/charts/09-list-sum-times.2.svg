@@ -7,5 +7,5 @@
 <text x="576" y="353" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">в порядке добавления</text>
 <rect x="600" y="284" width="34.02241428007984" height="70" rx="0" fill="#64707d"/>
 <text x="654.0224142800798" y="335" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">4,2 мс</text>
-<text x="50" y="730" font-size="32" fill="#64748b">Сумма 10 млн чисел. JMH, OpenJDK 25, Serial GC, Node 26, Apple M3</text>
+<text x="50" y="730" font-size="32" fill="#64748b">Сумма 10 млн чисел. JMH, OpenJDK 25, Serial GC. Node 26: лучший из 7. Apple M3</text>
 </svg>

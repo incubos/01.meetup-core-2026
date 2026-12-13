@@ -914,7 +914,7 @@ charts['23-java-flags'] = () => {
       rows: [
         row('staticFinalFlag', 'static final boolean', 'обхода нет', true),
         row('plainField', 'boolean-поле', 'флаг прочитан один раз: обхода нет', true, 1),
-        row('numericField', 'long-поле с весом 0', 'множитель, а не if: обход идёт', false, 2),
+        row('numericField', 'long-поле с весом 0', 'контроль с весом: обход идёт', false, 2),
         row('volatileField', 'volatile boolean', 'чтение на каждом шаге', false, 3),
         row('mapLookup', 'флаг из ConcurrentHashMap', 'поиск по ключу на каждом шаге', false, 4),
       ],
@@ -1656,7 +1656,7 @@ charts['09-list-sum-times'] = () => {
     .map(label => nodePassMs('09', label, 'Настройки по умолчанию'));
   expect('09', objects[1] > objects[0] * 2, 'в Node после сортировки время обхода выросло более чем вдвое', ...objects);
   return frame(
-    `Сумма 10 млн чисел. JMH, ${jdk('LocalityBench')}, Serial GC, ${nodeVersion()}, ${machine()}`,
+    `Сумма 10 млн чисел. JMH, ${jdk('LocalityBench')}, Serial GC. ${nodeVersion()}: лучший из 7. ${machine()}`,
     hbars({
       digits: 1,
       unit: 'мс',
@@ -1690,15 +1690,14 @@ charts['11-predictor-vs-memory'] = () => {
       step: 170,
       thick: 100,
       rows: [
-        // The top row comes last: the slide shows the list before the sort, after it and then after the collection
+        { label: ['до сортировки:', 'память подряд,', 'if непредсказуем'], value: inOrder, color: C.dark },
+        { label: ['после сортировки:', 'память вразброс,', 'if предсказуем'], value: sorted, color: C.red, step: 1 },
         {
           label: ['после сортировки', 'и сборки мусора:', 'память подряд,', 'if предсказуем'],
           value: together,
           color: C.green,
           step: 2,
         },
-        { label: ['до сортировки:', 'память подряд,', 'if непредсказуем'], value: inOrder, color: C.dark },
-        { label: ['после сортировки:', 'память вразброс,', 'if предсказуем'], value: sorted, color: C.red, step: 1 },
       ],
     }),
   );
@@ -2146,17 +2145,23 @@ function cacheStates(kinds) {
   return states.join('');
 }
 
+// The heading that node/shapes.js prints before its runs with the limit raised to five shapes
+const RAISED_LIMIT = 'С флагом --max-valid-polymorphic-map-count=5';
+// A time in whole hundredths of a nanosecond.
+// The scripts print times with two decimals, and whole numbers keep the comparisons exact at their thresholds.
+const hundredths = ns => Math.round(ns * 100);
 // The time per object that node/shapes.js printed for a number of shapes, in nanoseconds
-const shapesNs = shapes => node('shapes', `форм объектов: ${shapes}`);
+const shapesNs = (shapes, section = 'Суммируем') => node('shapes', `форм объектов: ${shapes}`, section);
+// Nanoseconds per object for five and six shapes with the V8 limit raised to five
+const raisedNs = () => [5, 6].map(shapes => shapesNs(shapes, RAISED_LIMIT));
 // The time per object that node/shapes-real.js printed for a variant, in nanoseconds
 const realShapesNs = variant => node('shapes-real', variant);
 
 charts['19-node-shapes'] = () => {
-  // The generator compares integer hundredths of a nanosecond to avoid rounding errors at the thresholds
   const [one, four, five, eight] = [1, 4, 5, 8].map(shapes => {
     const ns = shapesNs(shapes);
     const label = `${shapes} ${plural(shapes, 'форма', 'формы', 'форм')}`;
-    return { label, ns, hundredths: Math.round(ns * 100) };
+    return { label, ns, hundredths: hundredths(ns) };
   });
   const timed = variant => `${variant.label}: ${ru(variant.ns, 2)} нс на объект`;
   expect('19', one.hundredths < four.hundredths, 'с 4 формами обход дольше, чем с одной', timed(one), timed(four));
@@ -2209,38 +2214,64 @@ charts['19-node-shapes'] = () => {
   );
 };
 
+// Checks the control with the V8 limit raised to five shapes.
+// With the raised limit five shapes take about as long as four shapes with the default limit.
+// Six shapes take over 1.5 times as long as five, both with the raised limit.
+function raisedLimitClaims() {
+  const raised = raisedNs();
+  const four = shapesNs(4);
+  const [raisedFive, raisedSix, defaultFour] = [...raised, four].map(hundredths);
+  expect('19', Math.abs(raisedFive - defaultFour) * 100 < defaultFour * 15,
+    'время на объект при 5 формах и пороге V8 в 5 форм отличается от времени при 4 формах и пороге по умолчанию'
+      + ' меньше чем на 15 %',
+    `${ru(raised[0], 2)} нс с порогом 5`, `${ru(four, 2)} нс по умолчанию`);
+  expect('19', raisedSix * 2 > raisedFive * 3,
+    'с порогом V8 в 5 форм при переходе от 5 форм к 6 время на объект превышает 150 % исходного',
+    `${ru(raised[1], 2)} нс при шести формах`, `${ru(raised[0], 2)} нс при пяти`);
+}
+
 charts['24-node-shapes-real'] = () => {
   const ns = realShapesNs;
-  const values = [ns('все поля заданы сразу'), ns('поле добавлено позже'), ns('поле удалено через delete')];
-  expect('24', values[2] > values[0] * 1.5, 'после delete время обхода выросло более чем в 1,5 раза',
-    values[2], values[0]);
+  const variants = ['все поля заданы сразу', 'поле не задано сразу', 'поле удалено через delete'];
+  const values = variants.map(ns);
+  const [whole, without, deleted] = values.map(hundredths);
+  expect('24', deleted * 2 > whole * 3, 'после delete время обхода выросло более чем в 1,5 раза', values[2], values[0]);
+  expect('24', deleted * 2 > without * 3,
+    'время обхода после delete превышает 150 % времени обхода массива, где половину объектов создали без y',
+    values[2], values[1]);
+
+  // The array of node/shapes-real.js holds this many objects, and two variants leave every second object without y
+  const sample = 1000;
+  const half = sample / 2;
   const header = lines('node/shapes-real.txt')[0];
-  expect('24', header.startsWith('Суммируем x у 1000 объектов'), 'замер идёт по 1000 объектов', header);
-  // For each variant, how many objects V8 keeps in the dictionary mode and how many of those lack the field y,
-  // as node/howto-dictionary.js reports
-  const slow = ['все поля заданы сразу', 'поле добавлено позже', 'поле удалено через delete']
-    .map(label => lines('extra/howto-node-dictionary.txt').join('\n')
-      .match(new RegExp(`^${label} +в режиме словаря (\\d+) из 1000, из них без y (\\d+)$`, 'm'))
-      ?.slice(1).join(' и '));
+  expect('24', header.startsWith(`Суммируем x у ${sample} объектов`), `замер идёт по ${sample} объектов`, header);
+
+  const counts = variants.map(label => recordCounts(
+    'extra/howto-node-dictionary.txt', label, `в режиме словаря N из ${sample}, из них без y N, всего без y N`));
   expectMeasuredNode('24', lines('extra/howto-node-dictionary.txt')[0],
     'режим словаря проверен той же версией Node.js, что и замеры');
-  expect('24', slow.join(', ') === '0 и 0, 0 и 0, 500 и 500',
-    'в режиме словаря только объекты после delete, а это каждый второй', ...slow);
+  expect('24', counts.join('; ') === `0,0,0; 0,0,${half}; ${half},${half},${half}`,
+    `в режиме словаря все ${half} объектов после delete и только они. В первом варианте y есть у всех объектов,`
+      + ` а в каждом из двух последних y нет у ${half}`,
+    ...variants.map((label, i) =>
+      `${label}: в режиме словаря ${counts[i][0]}, из них без y ${counts[i][1]}, всего без y ${counts[i][2]}`));
+
+  const width = i => 330 * values[i] / Math.max(...values);
   return frame(
-    `Суммирование полей arr[i].x у 1000 объектов, нс на объект. ${nodeVersion()}, ${machine()}`,
+    `Суммирование полей arr[i].x у ${sample} объектов, нс на объект. ${nodeVersion()}, ${machine()}`,
     // Every row has the code that makes the objects, what the code does and the time per object.
     // The first row is on the first picture, and each of the other two rows appears at its own click.
     [
       ['o = { x: i, y: 1, z: undefined }', 'все поля заданы сразу', C.blue],
-      ['o = { x: i, y: 1 };  if (i % 2) o.z = 0', 'каждому второму z добавлено позже', C.dark],
+      ['o = i % 2 ? { x: i, z: undefined } : { x: i, y: 1, z: undefined }', 'у каждого второго y нет с самого начала',
+        C.dark],
       ['o = { x: i, y: 1, z: undefined };  if (i % 2) delete o.y', 'у каждого второго y удалено', C.red],
     ].map(([code, what, color], i) => step(
       i || undefined,
       text(60, 190 + i * 150, code, { size: 26, weight: 700, mono: true }),
       text(60, 236 + i * 150, what, { size: 32, fill: C.muted }),
-      rect(1000, 160 + i * 150, 440 * values[i] / Math.max(...values), 84, color),
-      text(1000 + 440 * values[i] / Math.max(...values) + 16, 218 + i * 150, ru(values[i], 2),
-        { size: 42, weight: 700 }),
+      rect(1110, 160 + i * 150, width(i), 84, color),
+      text(1110 + width(i) + 16, 218 + i * 150, ru(values[i], 2), { size: 42, weight: 700 }),
     )),
   );
 };
@@ -2269,6 +2300,30 @@ charts['20-node-branch'] = () => {
     }),
   );
 };
+
+// The number of objects that node/howto-young.js samples
+const YOUNG_SAMPLE = 10000;
+// The counts that node/howto-young.js reports for the default settings and for a semi-space of 512 MB.
+// A pair holds the numbers of sampled objects in the young generation: after the sort and after the young collection.
+function nodeYoung() {
+  const form = `в молодом поколении после сортировки N из ${YOUNG_SAMPLE}, после сборки N из ${YOUNG_SAMPLE}`;
+  return ['настройки по умолчанию', 'semi-space 512 МБ']
+    .map(label => recordCounts('extra/howto-node-young.txt', label, form));
+}
+
+// The counts on the record line that starts with a label. N in the form of the line stands for a count.
+// When no line has this form, the error shows the line with the label if the record holds one.
+function recordCounts(path, label, form) {
+  const rows = lines(path);
+  const pattern = new RegExp(`^${label} +${form.replaceAll('N', '(\\d+)')}$`);
+  const found = rows.map(row => row.match(pattern)).find(Boolean);
+  if (!found) {
+    const row = rows.find(each => each.startsWith(label));
+    throw new Error(`В results/${path} нет строки «${label} ${form}»${row ? `, есть «${row}»` : ''}.`
+      + ' Перезапишите: make howto');
+  }
+  return found.slice(1).map(Number);
+}
 
 charts['21-node-gc'] = () => {
   const defaults = 'Настройки по умолчанию';
@@ -2303,19 +2358,14 @@ charts['21-node-gc'] = () => {
   );
   expect('21', oldAfter > oldBefore / 2, 'по умолчанию время обхода после сборки больше половины времени до неё',
     oldBefore, oldAfter);
-  // Among every 1000th object of the array, how many V8 keeps in the young generation after the sort and after
-  // the young collection, as node/howto-young.js reports
-  const record = lines('extra/howto-node-young.txt');
-  const inYoung = ['настройки по умолчанию', 'semi-space 512 МБ']
-    .map(label => record.join('\n')
-      .match(new RegExp(
-        `^${label} +в молодом поколении после сортировки (\\d+) из 10000, после сборки (\\d+) из 10000$`, 'm'))
-      ?.slice(1).map(Number) ?? []);
-  expectMeasuredNode('21', record[0], 'молодое поколение проверено той же версией Node.js, что и замеры');
-  // Of 10000 sampled objects. With the large young generation a few objects may already be old.
+
+  const inYoung = nodeYoung();
+  expectMeasuredNode('21', lines('extra/howto-node-young.txt')[0],
+    'молодое поколение проверено той же версией Node.js, что и замеры');
+  // With the large young generation a few of the sampled objects may already be old
   expect(
     '21',
-    inYoung[0].join(' и ') === '0 и 0' && inYoung[1].length === 2 && inYoung[1].every(count => count >= 9900),
+    inYoung[0].join(' и ') === '0 и 0' && inYoung[1].every(count => count * 100 >= YOUNG_SAMPLE * 99),
     'по умолчанию к сборке объекты уже в старом поколении, а с большим молодым не меньше 99 % в молодом',
     ...inYoung.map(counts => counts.join(' и ')),
   );
@@ -2448,7 +2498,13 @@ function slideLines() {
 
   const periodRow = probeLookup('extra/cache-probe.txt');
   const periodTitle = 'step of 128 bytes and one read at +64 B every `period` iterations';
-  const probe = ['never', 'period 16384', 'period 64'].map(name => periodRow(periodTitle, name).ms);
+  // In the run with the period 16384 and the offset of 64 bytes CacheProbe.extra reads one long per block of 128 bytes,
+  // skips the first block and the last one and once in extraPeriod blocks reads one more long, 64 bytes further
+  const extraPeriod = 16384;
+  const probe = ['never', `period ${extraPeriod}`, 'period 64'].map(name => periodRow(periodTitle, name).ms);
+  const mainReads = Math.floor((MEMORY_LONGS - 64 / 8 - LINE_LONGS - 1) / LINE_LONGS);
+  const extraReads = Math.floor(mainReads / extraPeriod);
+
   // The fifth row uses fresh random values
   const fills = ['random', 'zeros', 'small numbers', 'address-like', 'random again']
     .map(kind => periodRow('content of the array', `${kind}, 128 B`).ms);
@@ -2478,6 +2534,14 @@ function slideLines() {
   expect('slides', slowEnd === 9.5, 'в демо медленное окно заканчивается на отметке 9,5 с', slowEnd);
 
   const nodeBranch = ['случайный, с if', 'отсортированный, с if'].map(label => node('branch', label));
+
+  const serial = gcLayout('serialLarge');
+  const young = nodeYoung();
+  // A whole number with spaces between its groups of three digits
+  const spaced = count => String(count).replace(/\B(?=(\d{3})+$)/g, ' ');
+
+  const raised = raisedNs();
+
   // A ratio as a multiplier: "×13", "×2,1"
   const multiplier = ratio => times(ratio).replace(/^в /, '×').replace(/ раза?$/, '');
   const votes = voteAnswers();
@@ -2567,7 +2631,7 @@ function slideLines() {
     `- На 4000 числах, в кэше L1, шаг 8 был быстрее ${q5}`,
     '**Вывод.** Удалили `y` у половины объектов — обход с чтением `x` стал'
       + ` ${times(realShapesNs('поле удалено через delete') / realShapesNs('все поля заданы сразу'))}`
-      + ' медленнее.<br>В горячий цикл передавайте объекты одной формы, если это допускает семантика программы.',
+      + ' медленнее.<br>Если поле не понадобится, создавайте объект сразу без него.',
     // The share and both times come from one run of the probe
     `<div class="aside">С G1 по умолчанию сборка мусора перенесла только ${movedShare} % объектов списка,`
       + ` обход ${short(layout.sort.pass)} → ${short(layout.collected.pass)} мс: разбор в бонусе</div>`,
@@ -2587,8 +2651,9 @@ function slideLines() {
     // The diagram of the lines reads every eighth long
     '- Шаг 8: чисел в 8 раз меньше, чем у шага 1, линии те же',
     // The picture of an act, the ratio and what was changed stand in one column
-    `<span class="part memory"></span>\n\n**${multiplier(q3)}**\n\nизменили порядок ссылок`,
-    `<span class="part cpu"></span>\n\n**${multiplier(nodeBranch[0] / nodeBranch[1])}**\n\nпереход стал предсказуемым`,
+    `<span class="part memory"></span>\n\n**${multiplier(q3)} медленнее**\n\nпереставили ссылки`,
+    `<span class="part cpu"></span>\n\n**${multiplier(nodeBranch[0] / nodeBranch[1])} быстрее**`
+      + '\n\nпереход стал предсказуемым',
     [
       '| Цикл, 100 млн чисел | нс на число |',
       '|---|---|',
@@ -2600,18 +2665,26 @@ function slideLines() {
     [
       '| Вес, массив на 10 млн | Обычное поле | `static final` |',
       '|---|---|---|',
-      `| 0 | ${short(weighed('beanField', 0) / 1e6)} мс | ${short(weighed('staticFinal', 0))} нс |`,
+      `| 0 | ${short(weighed('beanField', 0) / 1e6)} мс | <mark>${short(weighed('staticFinal', 0))} нс</mark> |`,
       `| 3 | ${short(weighed('beanField', 3) / 1e6)} мс | ${short(staticWithWeight3Ms)} мс |`,
     ].join('\n'),
-    `**Вывод.** После сборки все ${gcLayout('serialLarge').objects / 1e6} млн объектов лежат в порядке`
-      + ' отсортированного списка.',
-    // Two slides repeat the line about step 16.
-    // Each copy is looked up together with its next line, so a match on one slide does not hide an error on the other.
-    `${stepSixteenLine}\n- Если раз в 16 тысяч итераций читать ещё число на 64 байта дальше, проход ускоряется:`
-      + ` с ${ru(probe[0], 1)} до ${ru(probe[1], 1)} мс`,
+    `**Вывод.** После сборки все ${serial.objects / 1e6} млн объектов лежат в порядке отсортированного списка.`,
+    // In doubles 100 * (1 - 12.72 / 16) is 20.499999999999996, so the percent is settled before it is rounded
+    `Проход по массиву на ${MEMORY_LONGS / 1e6} млн чисел с шагом ${LINE_LONGS}:`
+      + ` одно чтение на каждые ${LINE_BYTES} байт.\n\n`
+      + `<p class="riddle">Добавили ${extraReads} ${plural(extraReads, 'чтение', 'чтения', 'чтений')}`
+      + ` к ${ru(mainReads / 1e6, 2)} млн.<br>Проход стал короче на`
+      + ` ${Math.round(settled(100 * (1 - probe[1] / probe[0])))} %.<br>Почему?</p>`,
+    `- Адреса проверили: во всех ${spaced(serial.pairs)} парах соседних элементов списка объекты лежат подряд`,
+    `- По умолчанию к сборке в молодом поколении ${young[0][0]} из ${spaced(YOUNG_SAMPLE)} проверенных объектов:`
+      + ' сборка их не копирует'
+      + `\n- С большим молодым поколением — ${young[1][0]} из ${spaced(YOUNG_SAMPLE)}: сборка вернула скорость`,
+    `<div class="aside">Шкала логарифмическая.<br>${short(noLoopTime(demo.windows))} нс`
+      + ' при весе 0 — почти только вызов System.nanoTime()</div>',
     `${stepSixteenLine}\n- Если изредка читать ещё и вторую 64-байтную половину этих 128 байт, проход ускоряется:`
       + ` с ${ru(probe[0], 1)} до ${ru(probe[1], 1)} мс`
-      + ` при одном таком чтении на 16 тысяч итераций и до ${ru(probe[2], 1)} мс при чтении раз в 64 итерации`,
+      + ` при одном таком чтении на ${spaced(extraPeriod)} ${plural(extraPeriod, 'итерацию', 'итерации', 'итераций')}`
+      + ` и до ${ru(probe[2], 1)} мс при чтении раз в 64 итерации`,
     '- Массив заполняли нулями, случайными числами, малыми числами и числами, похожими на адреса:'
       + ` проход с шагом 128 байт занимал ${fillTimes} мс`
       + `\n- Чтение из другого массива проход не ускорило: ${ru(otherArray[0], 1)} мс`
@@ -2622,8 +2695,10 @@ function slideLines() {
     ...branchSlideLines(),
     ...overlapSlideLines(),
     `- С пятой: ищет поле через общую таблицу, обход ${times(shapesNs(5) / shapesNs(4))} дольше, чем с четырьмя`,
-    `**Опыт.** Добавили в цикл запись \`out[0] = 1\`: умножений в цикле нет,`
-      + ` ${ru(storeAfterZero, 2)} мс вместо ${ru(nodeZero, 2)}.`,
+    `- Контроль: подняли порог V8 до 5 форм — с пятью формами ${ru(raised[0], 2)} нс, с шестью ${ru(raised[1], 2)}`,
+    `**Опыт.** Добавили запись \`out[0] = 1\` — в цикле умножений нет.`
+      + '<br>Теперь интерпретатор продолжил бы с `i++`,'
+      + ` и проход ускорился с ${ru(nodeZero, 2)} до ${ru(storeAfterZero, 2)} мс.`,
   ];
 }
 
@@ -4086,6 +4161,12 @@ if (!wanted.length) {
   } catch (error) {
     failed++;
     console.error(`ОШИБКА   дополнительные замеры: ${error.message}`);
+  }
+  try {
+    raisedLimitClaims();
+  } catch (error) {
+    failed++;
+    console.error(`ОШИБКА   контроль порога V8: ${error.message}`);
   }
   try {
     asmClaims();

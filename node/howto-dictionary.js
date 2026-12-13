@@ -1,6 +1,7 @@
 'use strict';
 // Warms up sumX on the objects of each variant of node/shapes-real.js.
-// After that it counts the objects that V8 keeps in the dictionary mode and, among them, the ones without y.
+// Then the script prints three counts: objects in the dictionary mode, dictionary-mode objects without y
+// and all objects without y.
 
 // Run from the project root:  node --allow-natives-syntax node/howto-dictionary.js
 const { sumX, variants, sample } = require('./shapes-real.js');
@@ -13,6 +14,7 @@ for (const [name, create] of Object.entries(variants)) {
   for (let r = 0; r < 20000; r++) sink += sumX(objects);
   globalThis.sink = sink;
   const slow = objects.filter(object => !%HasFastProperties(object));
-  const withoutY = slow.filter(object => !Object.hasOwn(object, 'y'));
-  console.log(name.padEnd(28), `в режиме словаря ${slow.length} из ${objects.length}, из них без y ${withoutY.length}`);
+  const withoutY = list => list.filter(object => !Object.hasOwn(object, 'y')).length;
+  console.log(name.padEnd(28), `в режиме словаря ${slow.length} из ${objects.length},`
+    + ` из них без y ${withoutY(slow)}, всего без y ${withoutY(objects)}`);
 }

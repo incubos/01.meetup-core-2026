@@ -5,7 +5,7 @@
 const { execFileSync } = require('node:child_process');
 
 function withBranch(a)    { let s = 0; for (let i = 0; i < a.length; i++) { if (a[i] >= 128) s += a[i]; } return s; }
-// The same condition as a mask: the minus turns true into -1 and false into 0, so & gives v or zero
+// The same condition as a mask: the minus turns true into -1 and false into -0, so & gives v or zero
 function withoutBranch(a) {
   let s = 0;
   for (let i = 0; i < a.length; i++) { const v = a[i]; s += v & -(v >= 128); }

@@ -1,5 +1,5 @@
 'use strict';
-// Compiler, Node.js: object shapes from real code. An optional field and delete change the shape of an object.
+// Compiler, Node.js: two ways to get objects without the field y, at creation and through delete
 
 // Run from the project root:  node node/shapes-real.js
 const { execFileSync } = require('node:child_process');
@@ -7,10 +7,10 @@ const { execFileSync } = require('node:child_process');
 function sumX(arr) { let s = 0; for (let i = 0; i < arr.length; i++) s += arr[i].x; return s; }
 
 const variants = {
-  // All fields are set at creation even when there is no value yet. That gives one shape.
+  // All fields are set at creation even when there is no value yet, so every object has the same set of fields
   'все поля заданы сразу':        i => ({ x: i, y: 1, z: undefined }),
-  // An optional field is added later to only some of the objects. That gives two shapes.
-  'поле добавлено позже':         i => { const o = { x: i, y: 1 }; if (i % 2) o.z = 0; return o; },
+  // Every second object has only x and z, as it would after deleting y
+  'поле не задано сразу':         i => (i % 2 ? { x: i, z: undefined } : { x: i, y: 1, z: undefined }),
   // This variant creates the same objects as the first, then deletes the middle field, y, from every second object.
   // V8 switches such an object to the dictionary mode.
   'поле удалено через delete':    i => { const o = { x: i, y: 1, z: undefined }; if (i % 2) delete o.y; return o; },

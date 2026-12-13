@@ -1,5 +1,6 @@
 'use strict';
-// Compiler, Node.js: sumX reads x from objects with 1, 4, 5 or 8 shapes
+// Compiler, Node.js: sumX reads x from objects with 1, 4, 5 or 8 shapes.
+// A control repeats 5 and 6 shapes with a V8 flag that raises the limit of shapes per load site.
 
 // Run from the project root:  node node/shapes.js
 const { execFileSync } = require('node:child_process');
@@ -12,10 +13,18 @@ const makers = [
   v => ({ a: 1, x: v }), v => ({ x: v, a: 1 }), v => ({ b: 1, x: v }), v => ({ x: v, b: 1 }),
 ];
 
+// By default V8 tracks up to 4 shapes per load site, and the control raises this limit to 5
+const LIMIT = '--max-valid-polymorphic-map-count=5';
+
 if (process.argv[2] === undefined) {
-  // Every variant runs in its own process because V8 remembers which shapes it has seen at this place in the code
+  // Every variant runs in its own process because V8 remembers the shapes it has seen at the load site of arr[i].x
+  const run = (kinds, ...flags) =>
+    execFileSync(process.execPath, [...flags, __filename, String(kinds)], { stdio: 'inherit' });
   console.log('Суммируем x у 1000 объектов. Время в расчёте на объект:');
-  for (const kinds of [1, 4, 5, 8]) execFileSync(process.execPath, [__filename, String(kinds)], { stdio: 'inherit' });
+  for (const kinds of [1, 4, 5, 8]) run(kinds);
+
+  console.log(`\nС флагом ${LIMIT}:`);
+  for (const kinds of [5, 6]) run(kinds, LIMIT);
 } else {
   const kinds = Number(process.argv[2]);
   const n = 1000;

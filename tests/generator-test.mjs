@@ -22,9 +22,10 @@ const overlap = 'results/extra/overlap-probe.txt';
 const storeListing = 'results/extra/asm-v8-zero-and-store.s';
 const frameStates = 'results/extra/v8-frame-states.txt';
 const qr = 'slides/qr.svg';
+const slideText = readFileSync(join(root, slides), 'utf8');
 // The rounding case picks a whole number that is not on the slide about delete:
 // otherwise the generator would not print the line it expects
-const roundedUp = readFileSync(join(root, slides), 'utf8').includes('обход с чтением `x` стал в 7 раз') ? 8 : 7;
+const roundedUp = slideText.includes('обход с чтением `x` стал в 7 раз') ? 8 : 7;
 
 // Gives a change a description, which the report of a case shows
 const named = (name, change) => Object.defineProperty(change, 'name', { value: name });
@@ -61,6 +62,56 @@ const shapesTime = ({ of, from, times }) => named(`time[${of}] = ${times} × tim
   const time = Number(text.match(new RegExp(`форм объектов: ${from} +([\\d.]+)`))[1]);
   return text.replace(new RegExp(`(форм объектов: ${of} +)[\\d.]+`), `$1${(time * times).toFixed(2)}`);
 });
+
+// Sets the three times in the record of node/shapes-real.js: all fields set, y absent from creation, y deleted
+const realTimes = (name, { whole, created, deleted }) => named(name, text => text
+  .replace(/(все поля заданы сразу +)[\d.]+/, `$1${whole}`)
+  .replace(/(поле не задано сразу +)[\d.]+/, `$1${created}`)
+  .replace(/(поле удалено через delete +)[\d.]+/, `$1${deleted}`));
+const createdWithoutAsAfterDelete = named('time without y from creation = time after delete', text => text.replace(
+  /(поле не задано сразу +)[\d.]+/, `$1${text.match(/поле удалено через delete +([\d.]+)/)[1]}`));
+const storeTimeLowered = named('time of loop with store − 0.01 ms', text => text.replace(
+  /(литерал 0 и запись в массив +)([\d.]+)/, (match, before, time) => before + (Number(time) - 0.01).toFixed(2)));
+
+// Sets the mean time of every fast window with the weight 0 to 15 % above the cost of System.nanoTime() or below it.
+// The direction is the one where the number on the slide must change.
+// The demo prints numbers in the locale of the JVM, so the decimal separator may be a comma.
+const fastWindowsMoved = named('fast windows with weight 0 = System.nanoTime() ± 15 %', text => {
+  const shown = Number(slideText.match(/Шкала логарифмическая\.<br>(\d+(?:,\d+)?) нс/)[1].replace(',', '.'));
+  const timer = Number(text.match(/^System\.nanoTime\(\): (\d+[.,]\d+)/m)[1].replace(',', '.'));
+  const moved = timer * (shown > timer ? 0.85 : 1.15);
+  return text.replace(/(weight=0 +)\d+([.,])\d( нс\/вызов)/g, (match, before, separator, unit) =>
+    before + moved.toFixed(1).replace('.', separator) + unit);
+});
+
+// The rounding test picks a percent that differs from the one on the slide, so the generator prints the line it expects
+const shorterBy = slideText.includes('Проход стал короче на 22 %') ? 23 : 22;
+// The time of the pass with the extra read, in milliseconds, when the pass without it takes 16 ms.
+// The exact gain is key - 0.5 percent, and the doubles give slightly less:
+// 100 * (1 - 12.56 / 16) is 21.499999999999996, and 100 * (1 - 12.4 / 16) is 22.499999999999996.
+const belowHalfPercent = { 22: '12.560', 23: '12.400' };
+const halfwayGain = named(`extra read: pass ${shorterBy - 0.5} % shorter`, text => text
+  .replace(/(\n {2}never +)[\d.,]+/, '$116.000')
+  .replace(/(\n {2}period 16384 +)[\d.,]+/, `$1${belowHalfPercent[shorterBy]}`));
+
+// Sets times in the record of node/shapes.js.
+// Each row is [section, shapes, time], where the section 'raised' holds the runs with the raised limit of V8.
+// A string sets a fixed time, and a function transforms the recorded time.
+const shapesTimes = (name, rows) => named(name, text => {
+  const parts = text.split('\nС флагом');
+  for (const [section, shapes, time] of rows) {
+    const at = section === 'raised' ? 1 : 0;
+    parts[at] = parts[at].replace(
+      new RegExp(`(форм объектов: ${shapes} +)([\\d.]+)`),
+      (match, before, recorded) => before + (typeof time === 'function' ? time(Number(recorded)) : time));
+  }
+  return parts.join('\nС флагом');
+});
+const plusHundredth = ns => (ns + 0.01).toFixed(2);
+
+// One more space after the label keeps the record changed when it already holds these counts
+const youngAtThreshold = named('semi-space: both counts = 9900', text => text.replace(
+  /^(semi-space 512 МБ +)(в молодом поколении после сортировки )\d+( из 10000, после сборки )\d+/m, '$1 $29900$39900'));
 
 // Sets the score of a JMH metric and scales its error, so the relative error stays the same
 const scale = (metric, score) => {
@@ -262,9 +313,13 @@ const cases = [
   { file: branches, changes: [after(twoRuns('branch-random', '\\d+ iterations +\\d+ cycles +'), '1')],
     expected: 'от 0,40 до 0,55 на элемент' },
   { file: 'results/extra/howto-node-dictionary.txt', changes: [[/(delete +в режиме словаря )500/, '$10']],
-    expected: 'в режиме словаря только объекты после delete', args: ['24'] },
+    expected: 'в режиме словаря все 500 объектов после delete и только они', args: ['24'] },
   { file: 'results/extra/howto-node-dictionary.txt', changes: [[/(delete [^\n]*из них без y )500/, '$10']],
-    expected: 'в режиме словаря только объекты после delete', args: ['24'] },
+    expected: 'в режиме словаря все 500 объектов после delete и только они', args: ['24'] },
+  { file: 'results/extra/howto-node-dictionary.txt', changes: [[/(все поля заданы сразу [^\n]*всего без y )0/, '$11']],
+    expected: 'в режиме словаря все 500 объектов после delete и только они', args: ['24'] },
+  { file: 'results/extra/howto-node-dictionary.txt', changes: [[/(delete [^\n]*всего без y )500/, '$1600']],
+    expected: 'в режиме словаря все 500 объектов после delete и только они', args: ['24'] },
   { file: 'results/extra/howto-jol.txt', changes: [after(/(Instance size: )\d+/, '32')],
     expected: 'Объект `Long`: 32 байта' },
   { file: 'results/extra/asm-stride1.s', fixture: 'tests/fixtures/asm-stride1.s',
@@ -362,6 +417,26 @@ const cases = [
     expected: steadyOnHotSpot, args: ['06'] },
   { file: 'results/incomplete', changes: [named('unfinished', () => 'unfinished')],
     expected: 'Полный замер не закончен', args: ['08'], intact: 'slides/charts/08-branch-predictor.svg' },
+  { file: 'results/extra/howto-node-dictionary.txt',
+    changes: [[/(не задано сразу +в режиме словаря )0( из 1000, из них без y )0/, '$1500$2500']],
+    expected: 'в режиме словаря все 500 объектов после delete и только они', args: ['24'] },
+  { file: 'results/extra/howto-node-dictionary.txt', changes: [[/(не задано сразу [^\n]*всего без y )500/, '$10']],
+    expected: 'в режиме словаря все 500 объектов после delete и только они', args: ['24'] },
+  { file: 'results/extra/howto-node-dictionary.txt', changes: [[/(не задано сразу [^\n]*), всего без y 500/, '$1']],
+    expected: 'всего без y N», есть «поле не задано сразу', args: ['24'] },
+  // In doubles 0.74 * 1.5 is 1.1099999999999999, so the check 1.11 > 0.74 * 1.5 wrongly passes
+  { file: 'results/node/shapes-real.txt',
+    changes: [realTimes(
+      'time after delete = 1.5 × time with all fields', { whole: '0.74', created: '0.50', deleted: '1.11' })],
+    expected: 'после delete время обхода выросло более чем в 1,5 раза', args: ['24'] },
+  { file: 'results/node/shapes-real.txt',
+    changes: [realTimes(
+      'time after delete = 1.5 × time without y from creation', { whole: '0.50', created: '0.74', deleted: '1.11' })],
+    expected: 'время обхода после delete превышает 150 % времени обхода массива, где половину объектов создали без y',
+    args: ['24'] },
+  { file: 'results/node/shapes-real.txt', changes: [createdWithoutAsAfterDelete],
+    expected: 'время обхода после delete превышает 150 % времени обхода массива, где половину объектов создали без y',
+    args: ['24'] },
   { file: 'results/extra/howto-node-dictionary.txt', changes: [[/^Node v[\d.]+$/m, 'Node v0.0.1']],
     expected: 'режим словаря проверен той же версией Node.js, что и замеры». Значения: в записи опыта Node v0.0.1,'
       + ` в основном замере ${measuredNode}`,
@@ -369,6 +444,22 @@ const cases = [
   { file: 'results/extra/howto-node-young.txt',
     changes: [[/(умолчанию +в молодом поколении после сортировки )0/, '$110000']],
     expected: 'по умолчанию к сборке объекты уже в старом поколении', args: ['21'] },
+  { file: 'results/extra/howto-node-young.txt',
+    changes: [[/(semi-space 512 МБ +в молодом поколении после сортировки \d+ из 10000), после сборки \d+ из 10000/,
+      '$1']],
+    expected: 'после сборки N из 10000», есть «semi-space 512 МБ' },
+  { file: 'results/extra/howto-node-young.txt', changes: [[/^semi-space 512 МБ[^\n]*\n/m, '']],
+    expected: 'после сборки N из 10000». Перезапишите: make howto' },
+  { file: 'results/extra/howto-node-young.txt',
+    changes: [[/(semi-space 512 МБ +в молодом поколении после сортировки )\d+/, '$19899']],
+    expected: 'с большим молодым не меньше 99 % в молодом', args: ['21'] },
+  { file: 'results/extra/howto-node-young.txt', changes: [[/(semi-space 512 МБ [^\n]*после сборки )\d+/, '$19899']],
+    expected: 'с большим молодым не меньше 99 % в молодом', args: ['21'] },
+  { file: 'results/extra/howto-node-young.txt', changes: [youngAtThreshold], expected: null, args: ['21'] },
+  // The slide names the count before the collection, and the record holds the count after it on the same line
+  { file: 'results/extra/howto-node-young.txt',
+    changes: [otherNumber(/(semi-space 512 МБ +в молодом поколении после сортировки )(\d+)/)],
+    expected: `${slideLine} с числами из замера: - По умолчанию к сборке в молодом поколении` },
   { file: 'results/extra/howto-node-young.txt', changes: [[/^Node v[\d.]+$/m, 'Node v0.0.1']],
     expected: 'молодое поколение проверено той же версией Node.js', args: ['21'] },
   { file: 'results/extra/howto-node-ic.txt', changes: [['  arr[i].x: P -> N', '  arr[i].x: P -> P']],
@@ -377,6 +468,29 @@ const cases = [
     expected: 'с 4 формами обход дольше, чем с одной', args: ['19'] },
   { file: 'results/node/shapes.txt', changes: [shapesTime({ of: 4, from: 5, times: 0.7 })],
     expected: 'при переходе от 4 форм к 5 время обхода превышает 150 % исходного', args: ['19'] },
+  { file: 'results/node/shapes.txt',
+    changes: [shapesTimes('raised limit: time[5] = 0.5 × default time[4]',
+      [['default', 4, '1.00'], ['raised', 5, '0.50']])],
+    expected: 'время на объект при 5 формах и пороге V8 в 5 форм отличается от времени при 4 формах' },
+  { file: 'results/node/shapes.txt',
+    changes: [shapesTimes('raised limit: time[5] = 1.15 × default time[4]',
+      [['default', 4, '1.00'], ['raised', 5, '1.15']])],
+    expected: 'время на объект при 5 формах и пороге V8 в 5 форм отличается от времени при 4 формах' },
+  // The times of four and of five shapes differ, so the case shows that the jump to six shapes is measured from five
+  { file: 'results/node/shapes.txt',
+    changes: [shapesTimes('raised limit: time[6] = 1.5 × time[5]',
+      [['default', 4, '1.00'], ['raised', 5, '1.10'], ['raised', 6, '1.65']])],
+    expected: 'с порогом V8 в 5 форм при переходе от 5 форм к 6 время на объект превышает 150 % исходного' },
+  { file: slides, changes: [otherNumber(/(подняли порог V8 до 5 форм — с пятью формами )(\d+,\d+)/)],
+    expected: `${slideLine} с числами из замера: - Контроль: подняли порог V8 до 5 форм` },
+  { file: 'results/node/shapes.txt',
+    changes: [shapesTimes('raised limit: time[5] + 0.01 ns', [['raised', 5, plusHundredth]])],
+    expected: `${slideLine} с числами из замера: - Контроль: подняли порог V8 до 5 форм` },
+  { file: 'results/node/shapes.txt',
+    changes: [shapesTimes('raised limit: time[6] + 0.01 ns', [['raised', 6, plusHundredth]])],
+    expected: `${slideLine} с числами из замера: - Контроль: подняли порог V8 до 5 форм` },
+  { file: 'results/node/shapes.txt', changes: [[/\nС флагом[\s\S]*$/, '\n']],
+    expected: 'нет раздела «С флагом --max-valid-polymorphic-map-count=5»' },
   { file: 'results/node/shapes.txt', changes: [shapesTime({ of: 8, from: 5, times: 1.2 })],
     expected: 'при переходе от 5 форм к 8 время обхода меняется меньше чем на 10 %', args: ['19'] },
   { file: 'results/extra/howto-node-ic.txt', changes: [[/^Node v[\d.]+$/m, 'Node v0.0.1']],
@@ -499,9 +613,9 @@ const cases = [
     expected: `${slideLine} с числами из замера: | независимые проходы` },
   { file: slides, changes: [otherNumber(/(Независимый проход короче сцепленного на )(\d+)/)],
     expected: `${slideLine} с числами из замера: - Независимый проход короче сцепленного на` },
-  { file: slides, changes: [otherNumber(/(\*\*×)(\d+)(?=\*\*\n\nизменили порядок ссылок)/)],
+  { file: slides, changes: [otherNumber(/(\*\*×)(\d+(?:,\d)?)(?= медленнее\*\*\n\nпереставили ссылки)/)],
     expected: `${slideLine} с числами из замера: <span class="part memory"></span>` },
-  { file: slides, changes: [otherNumber(/(\*\*×)(\d+(?:,\d)?)(?=\*\*\n\nпереход стал предсказуемым)/)],
+  { file: slides, changes: [otherNumber(/(\*\*×)(\d+(?:,\d)?)(?= быстрее\*\*\n\nпереход стал предсказуемым)/)],
     expected: `${slideLine} с числами из замера: <span class="part cpu"></span>` },
   { file: slides, changes: [otherNumber(/(\| `s = \(s \+ a\[i\]\) \^ m` \| )(\d+,\d+)/)],
     expected: `${slideLine} с числами из замера: | Цикл, 100 млн чисел` },
@@ -512,11 +626,23 @@ const cases = [
     expected: 'с весом 3 вызов со static final на 10 млн элементов дольше 1 мс». Значения: 0,00005' },
   { file: slides, changes: [otherNumber(/(После сборки все )(\d+)/)],
     expected: `${slideLine} с числами из замера: **Вывод.** После сборки все` },
-  { file: slides, changes: [otherNumber(/(на 64 байта дальше, проход ускоряется: с )(\d+,\d)/)],
-    expected: '\n- Если раз в 16 тысяч итераций читать ещё число на 64 байта дальше' },
-  // Two slides repeat the line about step 16, and the generator refuses another step number in either copy
-  { file: slides, changes: [otherNumber(/(вместо двух, а идёт [^\n]+ шага )(\d)(?=\n- Если раз в 16 тысяч)/)],
-    expected: '\n- Если раз в 16 тысяч итераций читать ещё число на 64 байта дальше' },
+  { file: slides, changes: [otherNumber(/(<p class="riddle">Добавили )(\d+)/)],
+    expected: `${slideLine} с числами из замера: Проход по массиву на` },
+  { file: slides, changes: [otherNumber(/(Проход стал короче на )(\d+)/)],
+    expected: `${slideLine} с числами из замера: Проход по массиву на` },
+  { file: slides, changes: [otherNumber(/(млн чисел с шагом )(\d+)(?=: одно чтение на каждые)/)],
+    expected: `${slideLine} с числами из замера: Проход по массиву на` },
+  { file: 'results/extra/cache-probe.txt', changes: [halfwayGain], expected: `Проход стал короче на ${shorterBy} %` },
+  { file: slides, changes: [[/(\*\*×\d+(?:,\d)?) медленнее\*\*/, '$1 быстрее**']],
+    expected: `${slideLine} с числами из замера: <span class="part memory">` },
+  { file: slides, changes: [otherNumber(/(Адреса проверили: во всех (?:\d+ )*)(\d+)/)],
+    expected: `${slideLine} с числами из замера: - Адреса проверили` },
+  { file: slides, changes: [otherNumber(/(С большим молодым поколением — )(\d+)/)],
+    expected: `${slideLine} с числами из замера: - По умолчанию к сборке в молодом поколении` },
+  { file: slides, changes: [otherNumber(/(Шкала логарифмическая\.<br>)(\d+(?:,\d+)?)/)],
+    expected: `${slideLine} с числами из замера: <div class="aside">Шкала логарифмическая` },
+  { file: 'results/live/toggle.txt', changes: [fastWindowsMoved],
+    expected: `${slideLine} с числами из замера: <div class="aside">Шкала логарифмическая` },
   { file: slides, changes: [otherNumber(/(вместо двух, а идёт [^\n]+ шага )(\d)(?=\n- Если изредка)/)],
     expected: '\n- Если изредка читать ещё и вторую 64-байтную половину' },
   { file: slides, changes: [otherNumber(/(в кэше L1, шаг 8 был быстрее в )(\d+)/)],
@@ -527,8 +653,10 @@ const cases = [
     expected: `обход с чтением \`x\` стал в ${roundedUp} раз` },
   { file: slides, changes: [otherNumber(/(общую таблицу, обход в )(\d+(?:,\d)?)/)],
     expected: `${slideLine} с числами из замера: - С пятой: ищет поле через общую таблицу` },
-  { file: slides, changes: [otherNumber(/(умножений в цикле нет, )(\d+,\d+)/)],
-    expected: `${slideLine} с числами из замера: **Опыт.** Добавили в цикл запись` },
+  { file: 'results/node/constant.txt', changes: [storeTimeLowered],
+    expected: `${slideLine} с числами из замера: **Опыт.** Добавили запись` },
+  { file: slides, changes: [otherNumber(/(проход ускорился с )(\d+,\d+)/)],
+    expected: `${slideLine} с числами из замера: **Опыт.** Добавили запись` },
   { file: 'results/extra/cache-sizes.txt', changes: [[/(perflevel1\.l1dcachesize: )\d+/, '$116384']],
     expected: 'массив из 4000 чисел помещается в L1' },
   { file: 'results/extra/cache-sizes.txt', changes: [[/(perflevel1\.l2cachesize: )\d+/, '$1131072']],
