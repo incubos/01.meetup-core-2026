@@ -109,15 +109,19 @@ slides: ## Сервер слайдов, адрес в выводе. Страни
 	@echo "Слайды: http://localhost:$(PORT)/slides.md"
 	PORT=$(PORT) marp --no-stdin --server slides
 
-# After the prefix «Код и слайды: » the line must hold only the URL, so no neighbouring text gets into the QR code
+# After the prefix «Код и слайды: » the line must hold only the URL, so no neighbouring text gets into the QR code.
+# The recipe puts the URL into <desc> of the picture, where make charts reads it.
+# The recipe does not escape the URL for XML, so it refuses a URL with <, > or &.
 qr: ## Нарисовать QR-код для слайда «Вопросы?», нужен qrencode
 	@command -v qrencode > /dev/null || { echo "Нет qrencode: brew install qrencode" >&2; exit 1; }
 	@lines=$$(grep '^Код и слайды: ' slides/slides.md); \
-	url=$$(printf '%s\n' "$$lines" | sed -n 's/^Код и слайды: \(https:\/\/[^[:space:]<>]*\)$$/\1/p'); \
+	url=$$(printf '%s\n' "$$lines" | sed -n 's/^Код и слайды: \(https:\/\/[^[:space:]<>&]\{1,\}\)$$/\1/p'); \
 	[ "$$(printf '%s\n' "$$lines" | grep -c .)" = 1 ] && [ -n "$$url" ] || \
 		{ printf '%s\n' "В slides/slides.md нужна одна строка «Код и слайды: https://адрес» без другого текста." \
-			"Найдено: $${lines:-ничего}" >&2; exit 1; }; \
-	qrencode -t SVG --svg-path -m 2 -o slides/qr.svg "$$url"
+			"В адресе не должно быть пробелов и знаков < > &. Найдено: $${lines:-ничего}" >&2; exit 1; }; \
+	svg=$$(qrencode -t SVG --svg-path -m 2 -o - "$$url") || exit 1; \
+	printf '%s\n' "$$svg" | url="$$url" awk '{ print } /^<svg / { print "\t<desc>" ENVIRON["url"] "</desc>" }' \
+		> slides/qr.svg
 
 slides-fit: ## Проверка, что все слайды помещаются в рамку, нужны Chrome, marp и timeout
 	tools/slides-fit.sh

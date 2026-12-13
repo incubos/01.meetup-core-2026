@@ -3290,6 +3290,9 @@ function listingClaims() {
     const shown = body.split('\n')
       .map(row => (row.trim() === '…' ? '…' : listingLine(row, assembly)))
       .filter(row => row && !(assembly && /^\S+:$/.test(row)));
+    if (shown.every(row => row === '…')) {
+      throw new Error(`В листинге из ${path} на слайде нет строк для сверки с файлом`);
+    }
     const source = readFileSync(path, 'utf8').split('\n').map(row => listingLine(row, assembly)).filter(row => row);
     const matches = (from, at) => {
       if (from === shown.length) return true;
@@ -3938,6 +3941,24 @@ function visibleLines() {
   });
 }
 
+// Compares the address in <desc> of slides/qr.svg with the line «Код и слайды: …»,
+// which the slides must hold outside comments and fenced code blocks
+function qrClaim() {
+  if (!existsSync('slides/qr.svg')) throw new Error('Нет slides/qr.svg. Нарисуйте QR-код: make qr');
+  const address = readFileSync('slides/qr.svg', 'utf8').match(/<desc>([^<]*)<\/desc>/)?.[1];
+  if (address === undefined) throw new Error('В slides/qr.svg нет описания с адресом. Перерисуйте QR-код: make qr');
+
+  const shown = visibleLines().filter(row => row.startsWith('Код и слайды: '));
+  if (shown.length === 0) {
+    throw new Error(`На слайдах нет строки «Код и слайды: ${address}» с адресом из описания slides/qr.svg.`
+      + ' Генератор ищет её вне комментариев и блоков кода Markdown');
+  }
+  if (!shown.includes(`Код и слайды: ${address}`)) {
+    throw new Error(`В описании slides/qr.svg стоит адрес ${address}, а на слайдах его нет.`
+      + ` Найдено: «${shown.join('», «')}». Если адрес на слайде верен, перерисуйте QR-код: make qr`);
+  }
+}
+
 // The slides that embed a picture, each with its number and title, by the path written in the Markdown.
 // Slides are separated by a line of three dashes. The front matter does not count as a slide.
 function slideIndex() {
@@ -4047,6 +4068,12 @@ if (!wanted.length) {
   } catch (error) {
     failed++;
     console.error(`ОШИБКА   сверка текста слайдов: ${error.message}`);
+  }
+  try {
+    qrClaim();
+  } catch (error) {
+    failed++;
+    console.error(`ОШИБКА   QR-код: ${error.message}`);
   }
   try {
     jvmClaims();

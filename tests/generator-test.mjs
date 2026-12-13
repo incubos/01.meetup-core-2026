@@ -21,6 +21,10 @@ const sumListing = { file: 'results/extra/asm-vector-sum.s', fixture: 'tests/fix
 const overlap = 'results/extra/overlap-probe.txt';
 const storeListing = 'results/extra/asm-v8-zero-and-store.s';
 const frameStates = 'results/extra/v8-frame-states.txt';
+const qr = 'slides/qr.svg';
+// The rounding case picks a whole number that is not on the slide about delete:
+// otherwise the generator would not print the line it expects
+const roundedUp = readFileSync(join(root, slides), 'utf8').includes('обход с чтением `x` стал в 7 раз') ? 8 : 7;
 
 // Gives a change a description, which the report of a case shows
 const named = (name, change) => Object.defineProperty(change, 'name', { value: name });
@@ -41,6 +45,16 @@ const otherNumber = pattern => named(
     return before + number.slice(0, -1) + digit + match.slice(before.length + number.length);
   }),
 );
+
+// Two times in nanoseconds: with all fields and after delete.
+// The exact ratio of the second time to the first is key - 0.5, and the ratio of the two doubles is slightly less:
+// 2.21 / 0.34 gives 6.499999999999999, and 2.55 / 0.34 gives 7.499999999999999.
+const belowHalf = { 7: ['0.34', '2.21'], 8: ['0.34', '2.55'] };
+const halfwaySlowdown = named(`time after delete = ${roundedUp - 0.5} × time with all fields`, text => {
+  const [all, deleted] = belowHalf[roundedUp];
+  return text.replace(/(все поля заданы сразу +)[\d.]+/, `$1${all}`)
+    .replace(/(поле удалено через delete +)[\d.]+/, `$1${deleted}`);
+});
 
 // Scales the time of another variant, so the case survives a new measurement
 const shapesTime = ({ of, from, times }) => named(`time[${of}] = ${times} × time[${from}]`, text => {
@@ -411,6 +425,24 @@ const cases = [
     expected: 'не повторяет results/extra/howto-node-deopt.txt' },
   { file: slides, changes: [['<mark>&lt;JSFunction getX&gt;</mark>', '<mark><JSFunction getX></mark>']],
     expected: 'содержит знак <: его нужно записать как &lt;' },
+  // An empty HTML listing and an armasm block with only a skip mark, a comment and a label
+  { file: slides,
+    changes: [[/(<!-- listing: \S+ -->\n<pre><code class="language-text">)[\s\S]*?(<\/code><\/pre>)/, '$1$2']],
+    expected: 'на слайде нет строк для сверки с файлом' },
+  { file: slides,
+    changes: [[/(<!-- listing: \S+ -->\n```armasm\n)[\s\S]*?(\n```)/,
+      '$1…                         ; THRESHOLD: x8\nдальше:$2']],
+    expected: 'на слайде нет строк для сверки с файлом' },
+  // The QR code and the address that the slides show
+  { file: qr, changes: null, expected: 'Нет slides/qr.svg' },
+  { file: qr, changes: [[/<desc>[^<]*<\/desc>/, '']], expected: 'В slides/qr.svg нет описания с адресом' },
+  { file: slides, changes: [[/^(Код и слайды: \S+)$/m, '$1/other']],
+    expected: 'а на слайдах его нет. Найдено: «Код и слайды: ' },
+  // The line with the address in a comment and in a fenced code block: the generator looks outside both
+  { file: slides, changes: [[/^(Код и слайды: \S+)$/m, '<!--\n$1\n-->']],
+    expected: 'На слайдах нет строки «Код и слайды: ' },
+  { file: slides, changes: [[/^(Код и слайды: \S+)$/m, '```\n$1\n```']],
+    expected: 'На слайдах нет строки «Код и слайды: ' },
   { file: 'results/extra/asm-trust-double.s', changes: [[/(fmul\s+d\d+, d\d+, )d\d+/g, '$1d31']],
     expected: 'в staticFinalDouble умножение на константу 0.0 осталось в цикле' },
   { file: 'results/extra/v8-branch-log.txt', changes: null, expected: 'сначала нужен замер, make node-branch-asm' },
@@ -491,6 +523,8 @@ const cases = [
     expected: `${slideLine} с числами из замера: - На 4000 числах, в кэше L1` },
   { file: slides, changes: [otherNumber(/(обход с чтением `x` стал в )(\d+)/)],
     expected: `${slideLine} с числами из замера: **Вывод.** Удалили` },
+  { file: 'results/node/shapes-real.txt', changes: [halfwaySlowdown],
+    expected: `обход с чтением \`x\` стал в ${roundedUp} раз` },
   { file: slides, changes: [otherNumber(/(общую таблицу, обход в )(\d+(?:,\d)?)/)],
     expected: `${slideLine} с числами из замера: - С пятой: ищет поле через общую таблицу` },
   { file: slides, changes: [otherNumber(/(умножений в цикле нет, )(\d+,\d+)/)],
