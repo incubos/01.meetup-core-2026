@@ -2481,8 +2481,9 @@ function voteOptions(title) {
 
 // ---------- Numbers in the slide text ----------
 
-// Lines of slides.md with hand-written numbers.
-// The generator does not rewrite them. It checks them against the measurement.
+// Returns answers and numbered.
+// The generator looks on the slides for every item of answers, a title with its answer, word for word.
+// In the texts of numbered it compares only the numbers with their units.
 function slideLines() {
   const list = (method, order, size) => jmh('LocalityBench', method, { size, order });
   const big = 10000000;
@@ -2615,45 +2616,69 @@ function slideLines() {
   expect('slides', staticWithWeight3Ms > 1, 'с весом 3 вызов со static final на 10 млн элементов дольше 1 мс',
     staticWithWeight3Ms);
 
-  return [
+  const numbered = [
     // The star points to the footnote of the slide: a bonus slide tells why 9 and not 8
+    on('Шаг 1 и шаг 8 на маленьком массиве'),
     `- 4000 чисел \`long\`: массив целиком в кэше L1\n- Шаг 8: чисел в 8 раз меньше, идёт ${q5} быстрее*`,
+    on('Шаг 1 и шаг 8 на 100 млн чисел'),
     `- Шаги 4 и 8: ${ru(inMemory[2] / 1e6, 1)} и ${ru(inMemory[3] / 1e6, 1)} мс, хотя чисел у шага 8 вдвое меньше`,
+    on('Какие линии кэша читает шаг 8'),
     `<span class="ask">Почему шаг 8 читает в 8 раз меньше чисел, а идёт лишь ${q6} быстрее?</span>`,
+    on('Время на 128 байт массива при разных шагах'),
     `- 100 млн чисел: у шагов 4 и 8 время на линию одинаковое, около ${nsPerLine} нс`,
+    on('Четыре суммы в машинном коде'),
     '- Векторных сложений в листингах нет: каждая `add` делает одно сложение'
       + `\n- Шаг 1 из акта 1 с запретом векторизации (\`-XX:-UseSuperWord\`): те же ${ru(inMemory[0] / 1e6, 1)} мс`,
+    on('Четыре суммы в машинном коде'),
     `**одна сумма: ${sumLoop('sum-one').step} чисел за итерацию**`,
+    on('Четыре суммы в машинном коде'),
     `**четыре суммы: ${sumLoop('sum-four').step} чисел за итерацию**`,
+    on('Полный проход: дело только в памяти?'),
     `- Одна сумма: ${ru(perNumber[0], 2)} нс на число на 4000 числах, ${ru(perNumber[1], 2)} на 100 млн`
       + '\n- Сложение ждёт не память, а предыдущее сложение',
+    on('Вес задан при запуске: JIT и AOT'),
     `**AOT, вес зашит при сборке образа:** цикла нет, ${ru(baked.big.staticFinal, 1)} нс на вызов`,
+    on('Какие линии кэша читает шаг 8'),
     `- На 4000 числах, в кэше L1, шаг 8 был быстрее ${q5}`,
+    on('Node.js: delete у половины объектов'),
     '**Вывод.** Удалили `y` у половины объектов — обход с чтением `x` стал'
       + ` ${times(realShapesNs('поле удалено через delete') / realShapesNs('все поля заданы сразу'))}`
       + ' медленнее.<br>Если поле не понадобится, создавайте объект сразу без него.',
     // The share and both times come from one run of the probe
+    on('Тот же список после молодой сборки мусора'),
     `<div class="aside">С G1 по умолчанию сборка мусора перенесла только ${movedShare} % объектов списка,`
       + ` обход ${short(layout.sort.pass)} → ${short(layout.collected.pass)} мс: разбор в бонусе</div>`,
+    on('Сколько ждать одно чтение: кэш и память'),
     `**Вывод.** Одно чтение из памяти — как ${memoryReadInCacheReads()} чтений из кэша L1.`,
+    on('Загадка: те же линии, разное время'),
     `**Загадка.** Линии те же, а шаг 1 ${q6} медленнее шага 8.<br>Ответ в акте 2.`,
+    on('Как увидеть: размер объекта (Java)'),
     `**Итог.** \`long\` в массиве: 8 байт.<br>Объект \`Long\`: ${longBytes} и ещё ссылка на него.`,
+    on('Итог: память'),
     `- **Сортировка переставила только ссылки,** и обход списка стал ${times(q3)} медленнее`,
+    on('Итог: память'),
     `- **Молодая сборка мусора переложила объекты:** обход ${serialGc.join(' → ')} мс`
       + ' (Serial GC, молодое поколение 2 ГБ)',
+    on('Итог: память'),
     '- **Данные идут в кэш целыми линиями:** шаг 8 читает в 8 раз меньше чисел, но те же линии',
+    on('Итог: процессор'),
     '- **Процессор угадывает переход:** в Node.js `if` остался переходом, и сортировка ускорила цикл'
       + ` ${times(nodeBranch[0] / nodeBranch[1])}`,
+    on('Список с if до и после сортировки'),
     `**Вывод.** Только сортировка: ${q4[1]} → ${q4[0]} мс.`
       + `<br>Сортировка и сборка мусора: ${q4[1]} → ${ru(collectedBranchy, 1)} мс.`,
+    on('Итог: процессор'),
     `- **Объекты вразброс дороже непредсказуемого \`if\`:** ${q4[0]} мс против ${q4[1]}`,
-    ...answers,
     // The diagram of the lines reads every eighth long
+    on('Какие линии кэша читает шаг 8'),
     '- Шаг 8: чисел в 8 раз меньше, чем у шага 1, линии те же',
     // The picture of an act, the ratio and what was changed stand in one column
+    on('Три акта в числах'),
     `<span class="part memory"></span>\n\n**${multiplier(q3)} медленнее**\n\nпереставили ссылки`,
+    on('Три акта в числах'),
     `<span class="part cpu"></span>\n\n**${multiplier(nodeBranch[0] / nodeBranch[1])} быстрее**`
       + '\n\nпереход стал предсказуемым',
+    on('Что изменится, если переставить сложение и XOR?'),
     [
       '| Цикл, 100 млн чисел | нс на число |',
       '|---|---|',
@@ -2662,48 +2687,60 @@ function slideLines() {
       `| \`s = (s + a[i]) ^ m\` | ${ru(sumTimes.xorInside, 3)} |`,
       `| две независимые суммы | ${ru(sumTimes.two, 3)} |`,
     ].join('\n'),
+    on('Контроль: тот же код с весом 3'),
     [
       '| Вес, массив на 10 млн | Обычное поле | `static final` |',
       '|---|---|---|',
       `| 0 | ${short(weighed('beanField', 0) / 1e6)} мс | <mark>${short(weighed('staticFinal', 0))} нс</mark> |`,
       `| 3 | ${short(weighed('beanField', 3) / 1e6)} мс | ${short(staticWithWeight3Ms)} мс |`,
     ].join('\n'),
+    on('Тот же список после молодой сборки мусора'),
     `**Вывод.** После сборки все ${serial.objects / 1e6} млн объектов лежат в порядке отсортированного списка.`,
     // In doubles 100 * (1 - 12.72 / 16) is 20.499999999999996, so the percent is settled before it is rounded
+    on('Чего мы пока не знаем'),
     `Проход по массиву на ${MEMORY_LONGS / 1e6} млн чисел с шагом ${LINE_LONGS}:`
       + ` одно чтение на каждые ${LINE_BYTES} байт.\n\n`
       + `<p class="riddle">Добавили ${extraReads} ${plural(extraReads, 'чтение', 'чтения', 'чтений')}`
       + ` к ${ru(mainReads / 1e6, 2)} млн.<br>Проход стал короче на`
       + ` ${Math.round(settled(100 * (1 - probe[1] / probe[0])))} %.<br>Почему?</p>`,
+    on('Тот же список после молодой сборки мусора'),
     `- Адреса проверили: во всех ${spaced(serial.pairs)} парах соседних элементов списка объекты лежат подряд`,
+    on('Node.js: тот же обход после сборки мусора'),
     `- По умолчанию к сборке в молодом поколении ${young[0][0]} из ${spaced(YOUNG_SAMPLE)} проверенных объектов:`
       + ' сборка их не копирует'
       + `\n- С большим молодым поколением — ${young[1][0]} из ${spaced(YOUNG_SAMPLE)}: сборка вернула скорость`,
+    on('Вес меняем на ходу'),
     `<div class="aside">Шкала логарифмическая.<br>${short(noLoopTime(demo.windows))} нс`
       + ' при весе 0 — почти только вызов System.nanoTime()</div>',
+    on('На 100 млн чисел шаг 16 медленнее шага 8: что мы знаем'),
     `${stepSixteenLine}\n- Если изредка читать ещё и вторую 64-байтную половину этих 128 байт, проход ускоряется:`
       + ` с ${ru(probe[0], 1)} до ${ru(probe[1], 1)} мс`
       + ` при одном таком чтении на ${spaced(extraPeriod)} ${plural(extraPeriod, 'итерацию', 'итерации', 'итераций')}`
       + ` и до ${ru(probe[2], 1)} мс при чтении раз в 64 итерации`,
+    on('На 100 млн чисел шаг 16 медленнее шага 8: что мы знаем'),
     '- Массив заполняли нулями, случайными числами, малыми числами и числами, похожими на адреса:'
       + ` проход с шагом 128 байт занимал ${fillTimes} мс`
       + `\n- Чтение из другого массива проход не ускорило: ${ru(otherArray[0], 1)} мс`
       + ` против ${ru(otherArray[1], 1)} мс без него`,
-    `## G1 по умолчанию перенёс ${movedShare} % объектов списка`,
+    on(`G1 по умолчанию перенёс ${movedShare} % объектов списка`),
+    on('Почему векторная сумма не вдвое быстрее'),
     `- На 100 млн чисел: одна сумма ${ru(plainSum, 1)} мс, одна векторная ${ru(pairSum, 1)} мс`
       + '\n- На 100 млн чисел векторных сложений вдвое меньше, а время то же с точностью до 1 %',
     ...branchSlideLines(),
     ...overlapSlideLines(),
+    on('Node.js: один цикл, разные формы объектов'),
     `- С пятой: ищет поле через общую таблицу, обход ${times(shapesNs(5) / shapesNs(4))} дольше, чем с четырьмя`,
+    on('Node.js: один цикл, разные формы объектов'),
     `- Контроль: подняли порог V8 до 5 форм — с пятью формами ${ru(raised[0], 2)} нс, с шестью ${ru(raised[1], 2)}`,
+    on('Node.js: зачем V8 считает mix'),
     `**Опыт.** Добавили запись \`out[0] = 1\` — в цикле умножений нет.`
       + '<br>Теперь интерпретатор продолжил бы с `i++`,'
       + ` и проход ускорился с ${ru(nodeZero, 2)} до ${ru(storeAfterZero, 2)} мс.`,
   ];
+  return { answers, numbered };
 }
 
-// Checks what the slides and the documents say about the passes of make probe-overlap.
-// Returns the lines of the bonus slide about them.
+// Checks what the slides and the documents say about the passes of make probe-overlap
 function overlapSlideLines() {
   const passes = overlapPasses();
   const title = lines('extra/overlap-probe.txt')[0];
@@ -2735,7 +2772,9 @@ function overlapSlideLines() {
     + ` | ${times(eighth(kind))} |`;
   const [least, most] = [Math.min(...gains), Math.max(...gains)].map(gain => Math.round(gain / 10));
   return [
+    on('Почему шаг 8 быстрее в 9 раз, а не в 8'),
     `${row('независимые проходы', 'independent')}\n${row('сцепленные проходы', 'chained')}`,
+    on('Почему шаг 8 быстрее в 9 раз, а не в 8'),
     `- Независимый проход короче сцепленного на ${least === most ? least : `${least}–${most}`} нс`
       + ` при шагах ${OVERLAP_STEPS.slice(0, -1).join(', ')} и ${OVERLAP_STEPS.at(-1)}`,
   ];
@@ -2759,8 +2798,7 @@ function overlapPasses() {
   return passes;
 }
 
-// Lines of the speaker notes of slides.md with hand-written numbers.
-// The generator checks them against the measurement as it checks the lines of slideLines().
+// Lines of the speaker notes with hand-written numbers: the generator looks for each whole line in slides.md
 function noteLines() {
   const pass = order => jmh('LocalityBench', 'sum', { size: 10000, order });
   // How many times longer the pass over the list of 10 thousand objects takes after the sort
@@ -3168,7 +3206,8 @@ function cmovCost(counts) {
     + ` и ${cycles('branch-random')}, когда нет`;
 }
 
-// The lines of the slides about the mispredicted branches: the conclusion of the main part and the bonus slide
+// Computes the cycles per misprediction for the slide about the branch predictor
+// and the mispredictions and cycles per element for the bonus slide with the counts
 function branchSlideLines() {
   const counts = branchCounts();
   const row = (loop, order, variant) => {
@@ -3181,11 +3220,12 @@ function branchSlideLines() {
   const perMiss = Math.round(exactPerMiss);
   const sortedElementsPerMiss = Math.round(exactPerMiss / sorted.cycles);
   return [
+    on('Процессор угадывает переход по истории'),
     `**Вывод.** На одну лишнюю ошибку предсказания пришлось около ${perMiss}`
       + ` ${plural(perMiss, 'такта', 'тактов', 'тактов')} — столько же, сколько на ${sortedElementsPerMiss}`
       + ` ${plural(sortedElementsPerMiss, 'отсортированного элемента', 'отсортированных элементов',
         'отсортированных элементов')}.`,
-    '## Цикл с переходом и цикл с cmov в тактах',
+    on('Цикл с переходом и цикл с cmov в тактах'),
     [
       '| Настройка C2 | Данные | Ошибок на элемент | Тактов на элемент |',
       '|---|---|---|---|',
@@ -3194,9 +3234,14 @@ function branchSlideLines() {
       row('cmov (по умолчанию)', 'случайные', 'cmov-random'),
       row('cmov (по умолчанию)', 'отсортированные', 'cmov-sorted'),
     ].join('\n'),
+    on('Цикл с переходом и цикл с cmov в тактах'),
     cmovCost(counts),
   ];
 }
+
+// Marks the slide of the next texts in numbered by its title.
+// Exactly one slide must have this title, also when no text follows the mark.
+const on = title => ({ slide: title });
 
 // ---------- Passages of the documents ----------
 
@@ -4016,6 +4061,41 @@ function visibleLines() {
   });
 }
 
+// The units that numbersOf() reads after a number. It handles the percent sign separately.
+const UNIT = 'нс|мкс|мс|раза?|байт(?:а|ов)?|КБ|МБ|ГБ|млн|млрд|тыс|такт(?:а|ов)?';
+
+// Extracts numbers with their units from the text of a slide: «56 мс», «×13», «47 %».
+// These ways to write a number give the same result: with or without spaces between groups of digits,
+// with or without a space after ×, with spaces or a tab before the unit, inside Markdown asterisks
+// or inside the tags mark, strong, b, em and i.
+// A hyphen between digits counts as the dash of a range.
+// A unit on the next line does not belong to the number, because Marp shows that line break.
+// Code spans and style blocks are skipped. A name such as L1 and a version such as 26.15.0 give no numbers.
+function numbersOf(text) {
+  const plain = text
+    .replace(/<style[\s\S]*?<\/style>|`[^`]*`/g, '\n')
+    .replace(/<\/?(?:mark|strong|b|em|i)(?:\s[^<>]*)?>|\*/g, '')
+    .replace(/<\/?[a-z][^<>]*>|\|/gi, '\n')
+    .replace(/[\t\p{Zs}]+/gu, ' ')
+    .replace(/(?<=\d)-(?=\d)/g, '–');
+
+  const number = new RegExp(
+    '(?<![\\p{L}\\d_.,\\-−+#])(?:(×) ?)?(\\d+(?: \\d{3})*(?:,\\d+)?)'
+      + `(?: ?(%)| ?(${UNIT})(?!\\p{L})|(?![\\d\\p{L}_]|[.,-]\\d))`,
+    'gu');
+  return [...plain.matchAll(number)].map(([, sign = '', digits, percent, unit]) =>
+    `${sign}${digits.replaceAll(' ', '')}${percent ? ' %' : unit ? ` ${unit}` : ''}`);
+}
+
+// Returns the numbers that occur in the texts more often than on the slide, each with both counts
+function lackingNumbers(texts, slide) {
+  const count = numbers => numbers.reduce((counts, each) => counts.set(each, (counts.get(each) ?? 0) + 1), new Map());
+  const shown = count(numbersOf(slide));
+  return new Map([...count(texts.flatMap(numbersOf))]
+    .map(([number, asked]) => [number, { asked, shown: shown.get(number) ?? 0 }])
+    .filter(([, counts]) => counts.shown < counts.asked));
+}
+
 // Compares the address in <desc> of slides/qr.svg with the line «Код и слайды: …»,
 // which the slides must hold outside comments and fenced code blocks
 function qrClaim() {
@@ -4126,19 +4206,61 @@ if (!wanted.length) {
       }
     }
     const visible = visibleLines();
-    // A piece of several lines must stand on a slide as whole lines one after another
-    const shown = piece => {
+    const hasLinesInARow = piece => {
       const part = piece.split('\n');
       return visible.some((_, at) => part.every((line, i) => visible[at + i] === line));
     };
+    // The slides with their titles: a line of three dashes separates the slides.
+    // The title is the key of a slide, so its numbers do not count as numbers of the text.
+    const slides = visible.join('\n').split(/^---$/m)
+      .map(slide => ({ title: slide.match(/^## (.+)$/m)?.[1], text: slide.replace(/^## .+$/m, '') }));
+
     const written = readFileSync('slides/slides.md', 'utf8').split('\n');
     for (const expected of noteLines().filter(line => !written.includes(line))) {
       failed++;
       console.error(`ОШИБКА   в заметках slides/slides.md нет строки с числом из замера: ${expected}`);
     }
-    for (const expected of slideLines().filter(candidate => !shown(candidate))) {
+
+    const { answers, numbered } = slideLines();
+    for (const expected of answers.filter(answer => !hasLinesInARow(answer))) {
       failed++;
-      console.error(`ОШИБКА   в slides/slides.md нет строки с числами из замера: ${expected}`);
+      const [heading, , answer] = expected.split('\n');
+      const found = slides.filter(slide => `## ${slide.title}` === heading)
+        .flatMap(slide => slide.text.split('\n').filter(row => row.includes('class="answer"')));
+      console.error(`ОШИБКА   на слайде «${heading.slice(3)}» ${found.includes(answer)
+        ? `ответ «${answer}» стоит не сразу после заголовка и пустой строки`
+        : `вместо ответа «${answer}» стоит «${found.join('», «')}»`}`);
+    }
+
+    const wanted = new Map();
+    let title;
+    for (const item of numbered) {
+      if (typeof item !== 'string') {
+        title = item.slide;
+        if (!wanted.has(title)) wanted.set(title, []);
+        continue;
+      }
+      if (title === undefined) throw new Error(`Перед текстом нет заголовка слайда: ${item}`);
+      if (numbersOf(item).length === 0) throw new Error(`В тексте нет чисел для сверки: ${item}`);
+      wanted.get(title).push(item);
+    }
+
+    for (const [heading, texts] of wanted) {
+      const titled = slides.filter(slide => slide.title === heading);
+      if (titled.length !== 1) {
+        failed++;
+        console.error(`ОШИБКА   слайдов с заголовком «${heading}»: ${titled.length}, нужен один`);
+        continue;
+      }
+
+      const lacking = lackingNumbers(texts, titled[0].text);
+      if (lacking.size === 0) continue;
+
+      failed++;
+      const numbers = [...lacking].map(([number, { asked, shown }]) => `«${number}» (нужно ${asked}, есть ${shown})`);
+      const sources = texts.filter(text => numbersOf(text).some(number => lacking.has(number)));
+      console.error(`ОШИБКА   на слайде «${heading}» не хватает чисел: ${numbers.join(', ')}.`
+        + ` Тексты генератора:${sources.map(text => `\n  ${text}`).join('')}`);
     }
   } catch (error) {
     failed++;
