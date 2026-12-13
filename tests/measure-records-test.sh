@@ -67,10 +67,12 @@ grep -q '^new constant, MASK 0$' make.log || fail "node-constant passes another 
 # A partial measurement refuses a version of Node other than the recorded one and keeps the record
 recorded=$(cat results/node/version.txt)
 echo v0.0.1 > results/node/version.txt
+echo kept > results/node/constant.txt
 make_fake measure-node NODE_SCRIPTS=constant && fail "measure-node passes with another version of Node"
 grep -qF "Версия Node изменилась: в results/node/version.txt записано «v0.0.1», сейчас «$(node --version)»" \
   make.log || fail "measure-node with another version of Node: $(cat make.log)"
 holds results/node/version.txt v0.0.1
+holds results/node/constant.txt kept
 echo "$recorded" > results/node/version.txt
 
 echo old > results/jmh/Good.json
