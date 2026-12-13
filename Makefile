@@ -67,8 +67,8 @@ VECTOR_API := --add-modules=jdk.incubator.vector
 
 # Runs a class with PrintAssembly for the methods that match a filter and cuts out a C2 version of one of them:
 # the last one or, with FIRST=1 as the sixth argument, the first one.
-# Arguments: JVM options, the filter for PrintAssembly, the class and its arguments, the method to cut out as the log
-# names it, the stem of the two output files and optionally a variable for the environment of the script.
+# Arguments: JVM options, the filter for PrintAssembly, the class and its arguments,
+# the method name as printed in the log, the stem of the two output files and an optional environment assignment.
 define listing
 	$(ASM) $(1) "-XX:CompileCommand=PrintAssembly,$(2)" -cp $(JAR) $(3) > build/asm/$(5).txt
 	$(6) tools/hsdis-listing.sh '$(4)' < build/asm/$(5).txt > build/asm/asm-$(5).s
@@ -423,8 +423,8 @@ asm: $(JAR) ## Все части: машинный код циклов и лов
 # make howto checks that every one of these records is written before it moves any of them
 HOWTO_RECORDS := java-gc jol node-gc node-trace-opt node-deopt node-same-map node-dictionary node-ic node-young
 
-# In the recipe matching is grep that also succeeds when no line matches.
-# Then a record stays empty, and the check at the end of the recipe names it.
+# In the recipe matching() wraps grep and also succeeds when no line matches,
+# so an empty selection does not stop the recipe before its checks of the records.
 howto: $(JAR) ## Память и компилятор: примеры вывода флагов диагностики JVM и Node в results/extra/howto-*
 	@mkdir -p build/howto results/extra
 	@set -e -o pipefail; \

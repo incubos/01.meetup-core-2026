@@ -9,12 +9,12 @@
 # HotSpot logs a dependency when the compiler declares it and once more in the list of the compilation, so the
 # script counts the different lines.
 #
-# Then the script prints a table with a row for a second of the JVM.
-# The row gives the number of the events of the back branch counter of the interpreter in scoreDynamic in that second
-# and the number of the lines "Running osr nmethod entry barrier" of the OSR versions listed above.
-# A second without such events and lines has no row.
-# When the logs have no line that sets the call of scoreDynamic to the interpreter, the script says so after the table
-# and ends.
+# Then the script prints a table.
+# For every second of the JVM it counts two kinds of log lines: the loop events of scoreDynamic in the interpreter
+# (level 0 of the tiered log) and the lines "Running osr nmethod entry barrier" of the OSR versions listed above.
+# A second without such lines has no row.
+# When the logs have no line "set to interpreter" for the call of scoreDynamic,
+# the script says so after the table and ends.
 #
 # The timeline has the moments when HotSpot installed a version of the loop of main or a C2 version of scoreDynamic
 # for a regular call.
@@ -26,13 +26,15 @@
 # event of the interpreter in scoreDynamic.
 #
 # The last lines are counts around the binding: the last line "set to interpreter" of the call of scoreDynamic.
-# The events of the window are the events of the interpreter in scoreDynamic that are not earlier
-# than 2 ms before the binding. When the logs have no such event, the script ends without the last lines.
-# First the script counts the events of the window and the barrier lines from the first of these events
-# to the last one, with a millisecond added on each side for the barrier lines.
+# The window is made of the events of the interpreter in scoreDynamic that are not earlier than 2 ms before the binding.
+# When the logs have no such event, the script ends without the last lines.
+# First the script counts the events of the window.
+# It counts the barrier lines from a millisecond before the first event of the window
+# to a millisecond after the last one.
 # Then it counts the events of the interpreter in scoreDynamic before the window.
-# Then it counts the events of the window between the first two notifications that the C1 code of main
-# sent in the two seconds after the binding. When the log has fewer than two such notifications, it says so instead.
+# After that it takes the first two notifications that the C1 code of main sent in the two seconds after the binding
+# and counts the events of the window between them.
+# When the log has fewer than two such notifications, the script says so instead.
 # Finally it counts the lines of the inline cache log about scoreDynamic that follow the line of the binding.
 #
 # Usage: tools/demo-trace-summary.sh <directory with the logs>

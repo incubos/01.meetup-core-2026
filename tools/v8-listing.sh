@@ -79,8 +79,8 @@ awk -v name="$1" '
       exit 1
     }
     if (count == 0) {
-      print "В листинге функции " name " нет инструкций, а заголовок Instructions называет размер " size \
-        " байт" > "/dev/stderr"
+      print "В листинге функции " name " не распознано ни одной инструкции, а заголовок Instructions называет" \
+        " размер " size " байт" > "/dev/stderr"
       exit 1
     }
     if (last + 4 != size) {

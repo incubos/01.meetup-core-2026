@@ -73,8 +73,9 @@ section li + li {
   margin-top: 12px;
 }
 
-/* A chart is a paragraph with one picture or <p class="steps"> with the pictures of one chart.
-   The pictures of <p class="steps"> lie one over another, and a click shows the next one. */
+/* A chart that does not change is a paragraph with one picture.
+   The pictures of <p class="steps"> lie one over another, and a click shows the next one.
+   The first picture is on the slide from the start unless it has data-marpit-fragment. */
 
 /* A picture takes all the free height of the slide and fits into it entirely */
 section > :is(p:has(> img:only-child), .steps) {

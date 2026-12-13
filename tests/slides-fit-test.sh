@@ -1,8 +1,7 @@
 #!/bin/bash
 # Runs tools/slides-fit.sh on a copy of the theme.
 # The first deck has one planted fault per slide, and the second deck has none.
-# The other runs check how the script reads the answer of the browser
-# and what it prints when the browser or marp fails.
+# The other runs check how the script reads the browser output and what it prints when the browser or marp fails.
 # Needs marp, Chrome and timeout, as make slides-fit does.
 set -u -o pipefail
 cd "$(dirname "$0")/.." || exit 1

@@ -79,7 +79,7 @@ public final class CacheProbe {
     private static final int SMALL_LONGS = 8 * 1024;
 
     /**
-     * The mask of the two loops with an XOR: sumXorOutside XORs every long with it and sumXorInside XORs the sum.
+     * The mask of {@link #sumXorOutside} and {@link #sumXorInside}.
      * It is not final, so the compiler reads it as a variable.
      */
     private static long mask = 0x5555_5555_5555_5555L;
@@ -612,8 +612,8 @@ public final class CacheProbe {
         Pass[] loops = {
                 CacheProbe::sum1, CacheProbe::sumPair, CacheProbe::sumXorOutside, CacheProbe::sumXorInside,
                 CacheProbe::sum2, CacheProbe::sum4, CacheProbe::sum8};
-        // The loops from the second to the fifth read two longs per iteration.
-        // They differ in the number of sums and in the operations between two values of a sum.
+        // The loops from the second to the fifth read two longs per iteration:
+        // sumPair, sumXorOutside, sumXorInside and sum2
         String[] names = {
                 "1 sum", "1 sum, two longs per iteration", "1 sum, xor outside the sum", "1 sum, xor inside the sum",
                 "2 sums", "4 sums", "8 sums"};

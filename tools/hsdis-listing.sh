@@ -8,7 +8,7 @@
 # An address inside the code of the method becomes an offset from the entry point,
 # and an address of a jump outside it becomes <outside>.
 # So the listing does not depend on where HotSpot placed the method.
-# A constant that the method builds from pieces of an address of a runtime stub still changes between runs.
+# The pieces of an address that the method loads as constants stay as they are and may differ between runs.
 #
 # Usage: tools/hsdis-listing.sh <method as the log names it> < output.txt
 # For example: tools/hsdis-listing.sh Scoring::scoreStatic < build/asm/score-static.txt
