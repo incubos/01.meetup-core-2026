@@ -42,6 +42,12 @@ const otherNumber = pattern => named(
   }),
 );
 
+// Scales the time of another variant, so the case survives a new measurement
+const shapesTime = ({ of, from, times }) => named(`time[${of}] = ${times} × time[${from}]`, text => {
+  const time = Number(text.match(new RegExp(`форм объектов: ${from} +([\\d.]+)`))[1]);
+  return text.replace(new RegExp(`(форм объектов: ${of} +)[\\d.]+`), `$1${(time * times).toFixed(2)}`);
+});
+
 // Sets the score of a JMH metric and scales its error, so the relative error stays the same
 const scale = (metric, score) => {
   metric.scoreError *= score / metric.score;
@@ -347,6 +353,12 @@ const cases = [
     expected: 'молодое поколение проверено той же версией Node.js', args: ['21'] },
   { file: 'results/extra/howto-node-ic.txt', changes: [['  arr[i].x: P -> N', '  arr[i].x: P -> P']],
     expected: 'на пятой форме становится мегаморфным', args: ['19'] },
+  { file: 'results/node/shapes.txt', changes: [shapesTime({ of: 4, from: 1, times: 0.9 })],
+    expected: 'с 4 формами обход дольше, чем с одной', args: ['19'] },
+  { file: 'results/node/shapes.txt', changes: [shapesTime({ of: 4, from: 5, times: 0.7 })],
+    expected: 'при переходе от 4 форм к 5 время обхода превышает 150 % исходного', args: ['19'] },
+  { file: 'results/node/shapes.txt', changes: [shapesTime({ of: 8, from: 5, times: 1.2 })],
+    expected: 'при переходе от 5 форм к 8 время обхода меняется меньше чем на 10 %', args: ['19'] },
   { file: 'results/extra/howto-node-ic.txt', changes: [[/^Node v[\d.]+$/m, 'Node v0.0.1']],
     expected: 'состояния места чтения записаны той же версией Node.js', args: ['19'] },
   { file: 'results/jmh/LocalityBench.json',
@@ -445,6 +457,12 @@ const cases = [
     expected: `${slideLine} с числами из замера: | независимые проходы` },
   { file: slides, changes: [otherNumber(/(Независимый проход короче сцепленного на )(\d+)/)],
     expected: `${slideLine} с числами из замера: - Независимый проход короче сцепленного на` },
+  { file: slides, changes: [otherNumber(/(в кэше L1, шаг 8 был быстрее в )(\d+)/)],
+    expected: `${slideLine} с числами из замера: - На 4000 числах, в кэше L1` },
+  { file: slides, changes: [otherNumber(/(обход с чтением `x` стал в )(\d+)/)],
+    expected: `${slideLine} с числами из замера: **Вывод.** Удалили` },
+  { file: slides, changes: [otherNumber(/(общую таблицу, обход в )(\d+(?:,\d)?)/)],
+    expected: `${slideLine} с числами из замера: - С пятой: ищет поле через общую таблицу` },
   { file: slides, changes: [otherNumber(/(умножений в цикле нет, )(\d+,\d+)/)],
     expected: `${slideLine} с числами из замера: **Опыт.** Добавили в цикл запись` },
   { file: 'results/extra/cache-sizes.txt', changes: [[/(perflevel1\.l1dcachesize: )\d+/, '$116384']],

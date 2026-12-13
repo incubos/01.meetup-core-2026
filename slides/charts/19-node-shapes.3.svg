@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="612" viewBox="0 154 1600 612" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="154" width="1600" height="612" fill="#fff"/>
+<line x1="36" y1="640" x2="864" y2="640" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
+<rect x="91.25" y="534.7509578544061" width="102.5" height="105.24904214559388" rx="0" fill="#2563d9"/>
+<text x="142.5" y="516.7509578544061" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">0,67</text>
+<text x="142.5" y="686" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">1 форма</text>
+<rect x="296.25" y="460.91954022988506" width="102.5" height="179.08045977011494" rx="0" fill="#64707d"/>
+<text x="347.5" y="442.91954022988506" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">1,14</text>
+<text x="347.5" y="686" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">4 формы</text>
+<rect x="501.25" y="230" width="102.5" height="410" rx="0" fill="#d64545"/>
+<text x="552.5" y="212" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">2,61</text>
+<text x="552.5" y="686" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">5 форм</text>
+<text x="940" y="250" font-size="38" font-weight="400" fill="#1f2933" text-anchor="start">Объекты в массиве:</text>
+<text x="940" y="320" font-size="44" font-weight="700" fill="#2563d9" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">{ x, y }</text>
+<text x="1240" y="320" font-size="44" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">{ y, x }</text>
+<text x="940" y="384" font-size="44" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">{ x, z }</text>
+<text x="1240" y="384" font-size="44" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">{ z, x }</text>
+<text x="940" y="610" font-size="32" font-weight="400" fill="#64748b" text-anchor="start">Другой порядок или набор полей —</text>
+<text x="940" y="650" font-size="32" font-weight="400" fill="#64748b" text-anchor="start">другая форма</text>
+<text x="940" y="468" font-size="44" font-weight="700" fill="#d64545" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">{ a, x }</text>
+<text x="50" y="750" font-size="32" fill="#64748b">Суммирование полей arr[i].x у 1000 объектов, нс на объект. Node 26, Apple M3</text>
+</svg>

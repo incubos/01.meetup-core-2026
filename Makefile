@@ -537,7 +537,7 @@ node-branch-asm: ## Процессор, Node: машинный код цикло
 	done; \
 	mv build/v8/asm-v8-with-branch.s build/v8/asm-v8-without-branch.s build/v8/v8-branch-log.txt results/extra/
 
-node-shapes: ## Компилятор, Node: чем больше форм объектов, тем медленнее обход с чтением поля
+node-shapes: ## Компилятор, Node: обход с чтением поля при 1, 4, 5 и 8 формах объектов
 	node node/shapes.js
 
 node-shapes-real: ## Компилятор, Node: необязательное поле и delete меняют форму объекта

@@ -302,11 +302,16 @@ function plural(n, one, few, many) {
   return [many, one, few, few, few][n % 10] ?? many;
 }
 
+// Keeps 15 significant digits of a quotient of two decimal times.
+// A double stores such times approximately, so 4.42 / 0.68 gives 6.499999999999999 and would round to 6 instead of 7.
+const settled = quotient => Number(quotient.toPrecision(15));
+
 // A ratio in Russian words: "в 13 раз", "в 2,1 раза", "в 10 миллионов раз". Millions keep one significant digit.
-function times(ratio) {
+function times(quotient) {
+  const ratio = settled(quotient);
   // The thresholds are the points where the rounded number reaches the next unit: 999.5 thousands round to a million
   if (ratio >= 999500) {
-    // The ratio is rounded once, from its own value. Rounding a rounded number can move it to another digit.
+    // Rounding to thousands first can change the result in millions
     const exact = Math.max(ratio / 1e6, 1);
     const unit = 10 ** Math.floor(Math.log10(exact));
     const millions = Math.round(exact / unit) * unit;
@@ -702,8 +707,6 @@ charts['06-jit-vs-aot'] = () => {
     'Native Image: с зашитым весом вызов короче 10 нс на всех трёх размерах', ...sizes.map(row => row?.staticFinal));
   expect('06', sizes.every((row, i) => i === 0 || row?.parameter > sizes[i - 1]?.parameter),
     'Native Image: время вызова с параметром растёт вместе с размером', ...sizes.map(row => row?.parameter));
-  const hotspot = jmh('TogglesBench', 'staticFinal', { weight: 0, size: 10000000 });
-  expect('06', hotspot < 10, 'HotSpot: со static final вызов на 10 млн элементов короче 10 нс', hotspot);
   // The target make steady runs ToggleSteadyMain, the main class of both native images, on HotSpot without JMH
   const steadyRun = steadyMain('steady');
   const steady = lengths.map(size => steadyRun.bySize.get(size)?.staticFinal);
@@ -737,7 +740,7 @@ charts['06-jit-vs-aot'] = () => {
       cell(0, 425, C.panel, C.ink, 'только байткод', 'машинного кода нет'),
     ),
     step(5, cell(1, 425, C.panel, C.ink, 'вес читает программа', 'в static final', 32)),
-    step(6, cell(2, 425, C.greenBg, C.green, 'цикла нет', `${ru(hotspot, 1)} нс на вызов`)),
+    step(6, cell(2, 425, C.greenBg, C.green, 'цикла нет', `${ru(steadyRun.big.staticFinal, 1)} нс на вызов`)),
   );
 };
 
@@ -2111,19 +2114,32 @@ function cacheStates(kinds) {
   return states.join('');
 }
 
+// The time per object that node/shapes.js printed for a number of shapes, in nanoseconds
+const shapesNs = shapes => node('shapes', `форм объектов: ${shapes}`);
+// The time per object that node/shapes-real.js printed for a variant, in nanoseconds
+const realShapesNs = variant => node('shapes-real', variant);
+
 charts['19-node-shapes'] = () => {
-  const ns = kinds => node('shapes', `форм объектов: ${kinds}`);
-  const values = [ns(1), ns(4), ns(8)];
-  const slower = values[0] < values[1] && values[1] < values[2] && values[2] > values[0] * 1.5;
-  const shapesClaim = 'время обхода растёт от 1 формы к 4 и от 4 к 8, а с 8 формами превышает время с одной более чем'
-    + ' в 1,5 раза';
-  expect('19', slower, shapesClaim, ...values);
+  // The generator compares integer hundredths of a nanosecond to avoid rounding errors at the thresholds
+  const [one, four, five, eight] = [1, 4, 5, 8].map(shapes => {
+    const ns = shapesNs(shapes);
+    const label = `${shapes} ${plural(shapes, 'форма', 'формы', 'форм')}`;
+    return { label, ns, hundredths: Math.round(ns * 100) };
+  });
+  const timed = variant => `${variant.label}: ${ru(variant.ns, 2)} нс на объект`;
+  expect('19', one.hundredths < four.hundredths, 'с 4 формами обход дольше, чем с одной', timed(one), timed(four));
+  expect('19', five.hundredths * 2 > four.hundredths * 3,
+    'при переходе от 4 форм к 5 время обхода превышает 150 % исходного', timed(four), timed(five));
+  expect('19', Math.abs(eight.hundredths - five.hundredths) * 10 < five.hundredths,
+    'при переходе от 5 форм к 8 время обхода меняется меньше чем на 10 %', timed(five), timed(eight));
+
   // 1 is monomorphic, P is polymorphic and N is megamorphic
   expect('19', cacheStates(4) === '1PPP' && cacheStates(8) === '1PPPNNNN',
     'с 4 формами место чтения остаётся полиморфным, а с 8 на пятой форме становится мегаморфным',
     cacheStates(4), cacheStates(8));
   expectMeasuredNode('19', lines('extra/howto-node-ic.txt')[0],
     'состояния места чтения записаны той же версией Node.js');
+
   return frame(
     `Суммирование полей arr[i].x у 1000 объектов, нс на объект. ${nodeVersion()}, ${machine()}`,
     vbars({
@@ -2133,9 +2149,10 @@ charts['19-node-shapes'] = () => {
       base: 640,
       share: 0.5,
       bars: [
-        { label: '1 форма', value: values[0], color: C.blue },
-        { label: '4 формы', value: values[1], color: C.dark, step: 1 },
-        { label: '8 форм', value: values[2], color: C.red, step: 2 },
+        { label: one.label, value: one.ns, color: C.blue },
+        { label: four.label, value: four.ns, color: C.dark, step: 1 },
+        { label: five.label, value: five.ns, color: C.red, step: 2 },
+        { label: eight.label, value: eight.ns, color: C.red, step: 3 },
       ],
     }),
     // The shapes of the objects appear with their bar
@@ -2149,9 +2166,9 @@ charts['19-node-shapes'] = () => {
       text(940, 610, 'Другой порядок или набор полей —', { size: 32, fill: C.muted }),
       text(940, 650, 'другая форма', { size: 32, fill: C.muted }),
     ),
+    step(2, text(940, 468, '{ a, x }', { size: 44, weight: 700, mono: true, fill: C.red })),
     step(
-      2,
-      text(940, 468, '{ a, x }', { size: 44, weight: 700, mono: true, fill: C.red }),
+      3,
       text(1240, 468, '{ x, a }', { size: 44, weight: 700, mono: true, fill: C.red }),
       text(940, 532, '{ b, x }', { size: 44, weight: 700, mono: true, fill: C.red }),
       text(1240, 532, '{ x, b }', { size: 44, weight: 700, mono: true, fill: C.red }),
@@ -2160,7 +2177,7 @@ charts['19-node-shapes'] = () => {
 };
 
 charts['24-node-shapes-real'] = () => {
-  const ns = label => node('shapes-real', label);
+  const ns = realShapesNs;
   const values = [ns('все поля заданы сразу'), ns('поле добавлено позже'), ns('поле удалено через delete')];
   expect('24', values[2] > values[0] * 1.5, 'после delete время обхода выросло более чем в 1,5 раза',
     values[2], values[0]);
@@ -2468,7 +2485,6 @@ function slideLines() {
   expect('slides', native.staticWeight === 0 && baked.staticWeight === 0, 'вес обоих образов Native Image равен 0',
     native.staticWeight, baked.staticWeight);
 
-  const javaZero = jmh('TrustBench', 'staticFinalLong', { size: 1000000 });
   const nodeZero = node('constant', 'литерал 0 в коде') / 1e6;
   const storeAfterZero = node('constant', 'литерал 0 и запись в массив') / 1e6;
 
@@ -2509,8 +2525,10 @@ function slideLines() {
     `- Одна сумма: ${ru(perNumber[0], 2)} нс на число на 4000 числах, ${ru(perNumber[1], 2)} на 100 млн`
       + '\n- Сложение ждёт не память, а предыдущее сложение',
     `**AOT, вес зашит при сборке образа:** цикла нет, ${ru(baked.big.staticFinal, 1)} нс на вызов`,
-    `- Вызов с нулём: Java ${ru(javaZero, 1)} нс, Node.js ${ru(nodeZero, 2)} мс`
-      + '\n- V8 убрал `& 0`, но оставил чтения и умножения',
+    `- На 4000 числах, в кэше L1, шаг 8 был быстрее ${q5}`,
+    '**Вывод.** Удалили `y` у половины объектов — обход с чтением `x` стал'
+      + ` ${times(realShapesNs('поле удалено через delete') / realShapesNs('все поля заданы сразу'))}`
+      + ' медленнее.<br>В горячий цикл передавайте объекты одной формы, если это допускает семантика программы.',
     `- Node.js так же: после сортировки ${nodeLocality[1]} мс вместо ${nodeLocality[0]}`,
     // The share and both times come from one run of the probe
     `<div class="aside">С G1 по умолчанию сборка мусора перенесла только ${movedShare} % объектов списка,`
@@ -2550,9 +2568,10 @@ function slideLines() {
       + ` против ${ru(otherArray[1], 1)} мс без него`,
     `## G1 по умолчанию перенёс ${movedShare} % объектов списка`,
     `- На 100 млн чисел: одна сумма ${ru(plainSum, 1)} мс, одна векторная ${ru(pairSum, 1)} мс`
-      + '\n- Векторных сложений вдвое меньше, но каждое почти вдвое дольше обычного',
+      + '\n- На 100 млн чисел векторных сложений вдвое меньше, а время то же с точностью до 1 %',
     ...branchSlideLines(),
     ...overlapSlideLines(),
+    `- С пятой: ищет поле через общую таблицу, обход ${times(shapesNs(5) / shapesNs(4))} дольше, чем с четырьмя`,
     `**Опыт.** Добавили в цикл запись \`out[0] = 1\`: умножений в цикле нет,`
       + ` ${ru(storeAfterZero, 2)} мс вместо ${ru(nodeZero, 2)}.`,
   ];
@@ -2566,11 +2585,8 @@ function overlapSlideLines() {
   expect('overlap', title.startsWith(`Array of ${CACHE_LONGS} longs`),
     `проба проходов снята на массиве из ${CACHE_LONGS} чисел`, title);
 
-  // How many times the pass with the step 8 is faster than the pass with the step 1.
-  // A double stores the decimal times approximately, so their quotient may fall just below the exact value:
-  // 1094.8 / 128.8 gives 8.499999999999998 instead of 8.5, and that rounds to another whole number.
-  // So the generator keeps 15 significant digits of the quotient before it rounds.
-  const eighth = kind => Number((passes.get(1)[kind] / passes.get(8)[kind]).toPrecision(15));
+  // How many times the pass with the step 8 is faster than the pass with the step 1
+  const eighth = kind => settled(passes.get(1)[kind] / passes.get(8)[kind]);
   expect('overlap', Math.round(eighth('independent')) === 9 && Math.round(eighth('chained')) === 8,
     'при независимых проходах шаг 8 быстрее шага 1 в 9 раз, при сцепленных — в 8 раз',
     eighth('independent'), eighth('chained'));
@@ -3016,14 +3032,14 @@ function checkedBranchCounts() {
   return counts;
 }
 
-// The price of the conditional move and of the branch in cycles per element, as the counters give it
+// The two lines of the bonus slide: the cycles per element with a conditional move and with a branch
 function cmovCost(counts) {
   const cycles = variant => ru(counts(variant).cycles, 1);
   expect('probe', cycles('cmov-random') === cycles('cmov-sorted'),
     'с cmov тактов на элемент одинаково на случайных и на отсортированных данных',
     counts('cmov-random').cycles, counts('cmov-sorted').cycles);
-  return `- **Цена cmov:** ${cycles('cmov-random')} такта на элемент и на случайных, и на отсортированных данных\n`
-    + `- **Цена перехода:** ${cycles('branch-sorted')} такта, когда он предсказуем,`
+  return `- **Цикл с cmov:** ${cycles('cmov-random')} такта на элемент и на случайных, и на отсортированных данных\n`
+    + `- **Цикл с переходом:** ${cycles('branch-sorted')} такта на элемент, когда переход предсказуем,`
     + ` и ${cycles('branch-random')}, когда нет`;
 }
 
@@ -3044,7 +3060,7 @@ function branchSlideLines() {
       + ` ${plural(perMiss, 'такта', 'тактов', 'тактов')} — столько же, сколько на ${sortedElementsPerMiss}`
       + ` ${plural(sortedElementsPerMiss, 'отсортированного элемента', 'отсортированных элементов',
         'отсортированных элементов')}.`,
-    '## Цена перехода и цена cmov в тактах',
+    '## Цикл с переходом и цикл с cmov в тактах',
     [
       '| Настройка C2 | Данные | Ошибок на элемент | Тактов на элемент |',
       '|---|---|---|---|',

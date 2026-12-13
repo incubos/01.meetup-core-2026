@@ -1,5 +1,5 @@
 'use strict';
-// Compiler, Node.js: a loop that reads a field of objects of 1, 4 and 8 shapes
+// Compiler, Node.js: sumX reads x from objects with 1, 4, 5 or 8 shapes
 
 // Run from the project root:  node node/shapes.js
 const { execFileSync } = require('node:child_process');
@@ -15,7 +15,7 @@ const makers = [
 if (process.argv[2] === undefined) {
   // Every variant runs in its own process because V8 remembers which shapes it has seen at this place in the code
   console.log('Суммируем x у 1000 объектов. Время в расчёте на объект:');
-  for (const kinds of [1, 4, 8]) execFileSync(process.execPath, [__filename, String(kinds)], { stdio: 'inherit' });
+  for (const kinds of [1, 4, 5, 8]) execFileSync(process.execPath, [__filename, String(kinds)], { stdio: 'inherit' });
 } else {
   const kinds = Number(process.argv[2]);
   const n = 1000;
