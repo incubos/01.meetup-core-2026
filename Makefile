@@ -212,7 +212,7 @@ define record
 	@mkdir -p $(dir $(1)) $(NEW)
 	@set -e; new=$$($(2)); \
 	if [ -f $(1) ] && [ "$$(cat $(1))" != "$$new" ] && [ -z "$(FULL)" ]; then \
-		echo "$(3): в $(1) записано «$$(cat $(1))», сейчас «$$new». Нужен полный замер: make measure"; \
+		echo "$(3): в $(1) записано «$$(cat $(1))», сейчас «$${new}». Нужен полный замер: make measure"; \
 		exit 1; \
 	fi; \
 	printf '%s\n' "$$new" > $(NEW)/$(notdir $(1)); \

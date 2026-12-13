@@ -3,6 +3,9 @@
 # A failed run keeps the earlier record, and a failed full measurement keeps make charts from drawing.
 # Needs Node.js, as the targets do. A JDK and Xcode are not needed.
 set -u -o pipefail
+# The test checks that the message about another version of Node names the current version.
+# It runs make in a UTF-8 locale because only there bash 3.2 lost the value that stands right before ».
+export LC_ALL=en_US.UTF-8
 root=$(cd "$(dirname "$0")/.." && pwd) || exit 1
 # Without a directory of its own the test would overwrite the records of the repository, so every step must succeed
 here=$(mktemp -d "${TMPDIR:-/tmp}/measure-records-test.XXXXXX") || exit 1
