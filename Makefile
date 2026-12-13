@@ -79,6 +79,9 @@ define sum_listing
 	$(call listing,$(VECTOR_API),meetup.cpu.VectorSumBench::$(1),meetup.cpu.AsmVectorSum $(1),VectorSumBench::$(1),$(2))
 endef
 
+# The run of make steady, which measure-extra records
+STEADY := "$(JAVA)" -Dfeature.weight=0 -cp $(JAR) meetup.jit.ToggleSteadyMain
+
 # JIT output goes to jit.log so it does not mix with the demo output
 DEMO := "$(JAVA)" -XX:+UnlockDiagnosticVMOptions -XX:-DisplayVMOutput -XX:+LogVMOutput -XX:LogFile=jit.log \
 	-XX:+PrintCompilation -cp $(JAR) meetup.jit.ToggleLiveDemo
@@ -272,6 +275,8 @@ measure-extra: check-tools $(JAR) results/machine.txt demo-trace probe-gc ## О�
 # The images are built anew, as their compiler may have changed since the earlier build
 	@$(MAKE) --no-print-directory -B build/toggles-native build/toggles-native-baked > /dev/null
 	@set -e -o pipefail; \
+	$(STEADY) | tee $(NEW)/steady.txt; \
+	mv $(NEW)/steady.txt results/extra/steady.txt; \
 	build/toggles-native -Dfeature.weight=0 | tee $(NEW)/native.txt; \
 	mv $(NEW)/native.txt results/extra/native.txt; \
 	build/toggles-native-baked -Dfeature.weight=3 | tee $(NEW)/native-baked.txt; \
@@ -460,7 +465,7 @@ howto: $(JAR) ## Память и компилятор: примеры вывод
 	mv $(HOWTO_RECORDS:%=build/howto/howto-%.txt) results/extra/
 
 steady: $(JAR) ## Компилятор: замер на HotSpot без JMH, вес в static final и в параметре
-	"$(JAVA)" -Dfeature.weight=0 -cp $(JAR) meetup.jit.ToggleSteadyMain
+	$(STEADY)
 
 build/toggles-native: $(JAR)
 	"$(NATIVE_IMAGE)" -cp build/classes/java/main -o $@ meetup.jit.ToggleSteadyMain

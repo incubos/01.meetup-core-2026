@@ -144,6 +144,7 @@ holds results/extra/overlap-probe.txt old
 PATH="$here/sysctl-stub:$PATH" make_fake -o check-tools -o demo-trace -o probe-gc measure-extra \
   NATIVE_IMAGE="$here/fake-native-image" && fail "measure-extra passes with failing counters"
 holds results/extra/overlap-probe.txt 'new passes'
+holds results/extra/steady.txt 'new output'
 holds results/extra/native.txt 'new image of toggles-native'
 holds results/extra/native-baked.txt 'new image of toggles-native-baked'
 holds results/extra/l1d-misses.txt 'counts of l1d'
