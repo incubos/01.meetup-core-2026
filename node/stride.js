@@ -24,7 +24,7 @@ function run(n, label, unit, div) {
       for (let r = 0; r < reps; r++) sink ^= f(a);
       best = Math.min(best, Number(process.hrtime.bigint() - t0) / reps);
     }
-    // An observable store keeps V8 from dropping the sums
+    // Stores the result of the measured calls: a compiler may drop a computation whose result is unused
     globalThis.sink = sink;
     row.push(`шаг ${st}: ${(best / div).toFixed(2)}`);
   }

@@ -60,7 +60,9 @@ final class GcUtil {
     }
 
     /**
-     * The number of young and old collections so far, and whether the JVM has a collector known as a young one.
+     * {@code young} holds the sum of the collection counts of the collectors named in YOUNG,
+     * and {@code old} holds the same sum for the collectors named in OLD.
+     * {@code youngKnown} tells whether the JVM has a collector named in YOUNG.
      */
     private record Counts(
             boolean youngKnown,

@@ -42,7 +42,7 @@ if (require.main === module) {
       for (let r = 0; r < 20000; r++) sink += sumX(arr);
       best = Math.min(best, Number(process.hrtime.bigint() - t0) / 20000 / arr.length);
     }
-    // An observable store keeps V8 from dropping the sums
+    // Stores the result of the measured calls: a compiler may drop a computation whose result is unused
     globalThis.sink = sink;
     console.log(name.padEnd(28), best.toFixed(2), 'нс');
   }

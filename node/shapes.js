@@ -29,7 +29,7 @@ if (process.argv[2] === undefined) {
     for (let r = 0; r < 20000; r++) sink += sumX(arr);
     best = Math.min(best, Number(process.hrtime.bigint() - t0) / 20000 / n);
   }
-  // An observable store keeps V8 from dropping the sums
+  // Stores the result of the measured calls: a compiler may drop a computation whose result is unused
   globalThis.sink = sink;
   console.log(`форм объектов: ${kinds}`.padEnd(20), best.toFixed(2), 'нс');
 }

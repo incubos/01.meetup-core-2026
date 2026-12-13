@@ -1,6 +1,8 @@
 #!/bin/bash
-# Runs tools/slides-fit.sh on a copy of the theme, first on a deck with one planted fault per slide and on a clean one.
-# Then it runs the script with a browser that fails and without a deck.
+# Runs tools/slides-fit.sh on a copy of the theme.
+# The first deck has one planted fault per slide, and the second deck has none.
+# The other runs check how the script reads the answer of the browser
+# and what it prints when the browser or marp fails.
 # Needs marp, Chrome and timeout, as make slides-fit does.
 set -u -o pipefail
 cd "$(dirname "$0")/.." || exit 1
@@ -60,7 +62,7 @@ deck "# Too tall" "" "$(lines 30)" "" "---" "" \
   "# Cut aside" "" \
   '<span style="display:inline-block;width:60px;overflow:hidden;white-space:nowrap">a long label</span>' \
   "" "---" "" "# Above" "" '<div style="position:relative;top:-900px">above the slide</div>' "" "---" "" \
-  "# Low" "" '<div style="position:absolute;top:700px;left:100px">a low note</div>' \
+  "# Low" "" '<div style="position:absolute;top:670px;left:100px;height:40px">a low note</div>' \
   > "$copy/slides/slides.md"
 
 report=$(bash "$copy/tools/slides-fit.sh")
@@ -69,7 +71,7 @@ status=$?
 for expected in '^slide 1: .*height' '^slide 1: .*bottom' '^slide 2: .*width of PRE' '^slide 3: .*outside DIV' \
   '^slide 4: .*hint overlaps DIV' '^slide 5: picture not loaded' '^slide 6: picture is [0-9]+ px high' \
   '^slide 7: .*clipped DIV' '^slide 8: no layout' \
-  '^slide 9: .*clipped SPAN' '^slide 10: .*outside DIV' '^slide 11: .*bottom' \
+  '^slide 9: .*clipped SPAN' '^slide 10: .*outside DIV' '^slide 11: bottom 710$' \
   '^chart cut.svg: text «the label» outside$' \
   '^chart high.svg: text «the label» outside$' '^chart moved-out.svg: text «the label» outside$' \
   '^chart empty.svg: no svg with a viewBox of a positive size$' \
@@ -88,18 +90,38 @@ clean=$(bash "$copy/tools/slides-fit.sh")
 status=$?
 [ "$status" -eq 0 ] || fail "the deck without faults ends with the exit code $status: $clean"
 
-# The browser fails or returns nothing
-for case in "false кодом 1" "true build/slides-fit-dom.html"; do
-  read -r browser reason <<< "$case"
+# Browsers that print a result without its first mark, without its last mark and after another element
+printf '#!/bin/bash\nprintf "slide 1: height 900\\nFIT-END</pre>\\n"\n' > "$copy/no-start-chrome"
+printf '#!/bin/bash\nprintf "<pre>FIT-START\\nslide 1: height 900\\n"\n' > "$copy/no-end-chrome"
+printf '#!/bin/bash\nprintf "<div></div><pre>FIT-START\\nslide 1: height 900\\nFIT-END</pre>\\n"\n' \
+  > "$copy/inline-chrome"
+printf '#!/bin/bash\necho "Chrome stub failed" >&2\nexit 3\n' > "$copy/failing-chrome"
+mkdir "$copy/stub" || exit 1
+printf '#!/bin/bash\necho "Marp stub printed"\necho "Marp stub failed" >&2\nexit 1\n' > "$copy/stub/marp"
+chmod +x "$copy/no-start-chrome" "$copy/no-end-chrome" "$copy/inline-chrome" "$copy/failing-chrome" \
+  "$copy/stub/marp" || exit 1
+inline=$(CHROME="$copy/inline-chrome" bash "$copy/tools/slides-fit.sh" 2>&1)
+status=$?
+[ "$status" -eq 1 ] && [ "$inline" = 'slide 1: height 900' ] || fail "a result after another element: $status $inline"
+
+# When the browser fails, the script shows the standard error of the browser and its exit code
+output=$(CHROME="$copy/failing-chrome" bash "$copy/tools/slides-fit.sh" 2>&1)
+status=$?
+[ "$status" -eq 2 ] && grep -qF "Chrome stub failed" <<< "$output" && grep -qF "кодом 3" <<< "$output" \
+  || fail "with a failing browser the script ends with $status and prints: $output"
+
+# When the browser returns nothing or a result without one of its marks, the script names the file with the answer
+for browser in true "$copy/no-start-chrome" "$copy/no-end-chrome"; do
   output=$(CHROME=$browser bash "$copy/tools/slides-fit.sh" 2>&1)
   status=$?
-  [ "$status" -eq 2 ] && grep -qF -- "$reason" <<< "$output" || fail "the browser $browser: $status $output"
+  [ "$status" -eq 2 ] && grep -qF build/slides-fit-dom.html <<< "$output" \
+    || fail "with the browser $browser the script ends with $status and prints: $output"
 done
-# Without the deck marp fails
-rm "$copy/slides/slides.md"
-bash "$copy/tools/slides-fit.sh" > /dev/null 2>&1
+# When marp fails, the script shows both streams of marp
+output=$(PATH="$copy/stub:$PATH" bash "$copy/tools/slides-fit.sh" 2>&1 > /dev/null)
 status=$?
-[ "$status" -eq 1 ] || fail "without the deck the script ends with the exit code $status"
+[ "$status" -eq 1 ] && grep -qF "Marp stub failed" <<< "$output" && grep -qF "Marp stub printed" <<< "$output" \
+  || fail "with a failing marp the script ends with $status and prints: $output"
 
 if [ "$failed" -ne 0 ]; then
   printf '%s\n' "$report" >&2

@@ -65,9 +65,10 @@ STRIDE := meetup.cpu.StrideBench::stride1
 # The loops with vector sums use the Vector API, which is an incubator module
 VECTOR_API := --add-modules=jdk.incubator.vector
 
-# Runs a class with the machine code of one method printed and cuts out the last C2 version of the method.
-# Arguments: JVM options, the method for PrintAssembly, the class and its arguments, the method as the log names it, the
-# name of the files, and optionally a setting of the environment for the script, for example FIRST=1.
+# Runs a class with PrintAssembly for the methods that match a filter and cuts out a C2 version of one of them:
+# the last one or, with FIRST=1 as the sixth argument, the first one.
+# Arguments: JVM options, the filter for PrintAssembly, the class and its arguments, the method to cut out as the log
+# names it, the stem of the two output files and optionally a variable for the environment of the script.
 define listing
 	$(ASM) $(1) "-XX:CompileCommand=PrintAssembly,$(2)" -cp $(JAR) $(3) > build/asm/$(5).txt
 	$(6) tools/hsdis-listing.sh '$(4)' < build/asm/$(5).txt > build/asm/asm-$(5).s
@@ -90,7 +91,8 @@ TRACE := build/trace
 
 .DEFAULT_GOAL := help
 .PHONY: help slides pdf build bench measure check-full check-quiet measure-jmh measure-node measure-live measure-extra \
-	check-tools results/machine.txt charts test toggle trust flags demo demo-jit branch locality locality-branch gc-serial gc-g1 stride-4000 stride-100m probe steady \
+	check-tools results/machine.txt charts test toggle trust flags demo demo-jit branch locality locality-branch \
+	gc-serial gc-g1 stride-4000 stride-100m probe steady \
 	native native-baked demo-trace asm howto slides-fit probe-cache probe-overlap probe-gc probe-misses probe-branches \
 	node-constant node-asm node-branch-asm node-shapes node-shapes-real node-branch node-locality node-stride \
 	measure-vectorized measure-vector-sums clean
@@ -167,11 +169,11 @@ check-quiet: ## Проверить, что машина достаточно с�
 	if [ "$$(uname)" != Darwin ]; then echo "Проверка пропущена: нужен top из macOS"; exit 0; fi; \
 	idle=$$(top -l 2 -s 2 -n 0 | grep "CPU usage" | tail -1 | sed -E "s/.* ([0-9]+)[.,][0-9]+% idle.*/\1/"); \
 	case "$$idle" in ''|*[!0-9]*) echo "Не удалось разобрать вывод top: $$idle"; exit 1;; esac; \
-	echo "Свободный процессор: $$idle%, нужно не меньше $(QUIET_IDLE)%"; \
+	echo "Свободно $$idle% процессорного времени. Нужно не меньше $(QUIET_IDLE)%"; \
 	if [ "$$idle" -lt "$(QUIET_IDLE)" ]; then \
-		echo "Машина занята. Больше всего процессора берут:"; \
+		echo "Машина занята. Процессы, которые загружают её сильнее всего:"; \
 		ps -A -o %cpu,comm -r | head -6 | cut -c1-90; \
-		echo "Закройте их и повторите. Проверку отключает QUIET_IDLE=0"; \
+		echo "Дождитесь спада нагрузки или закройте ненужные приложения и повторите. Проверку отключает QUIET_IDLE=0"; \
 		exit 1; \
 	fi
 
@@ -192,7 +194,7 @@ define record
 	@mkdir -p $(dir $(1)) $(NEW)
 	@set -e; new=$$($(2)); \
 	if [ -f $(1) ] && [ "$$(cat $(1))" != "$$new" ] && [ -z "$(FULL)" ]; then \
-		echo "$(3): нужен полный замер, make measure"; \
+		echo "$(3): в $(1) записано «$$(cat $(1))», сейчас «$$new». Нужен полный замер: make measure"; \
 		exit 1; \
 	fi; \
 	printf '%s\n' "$$new" > $(NEW)/$(notdir $(1)); \
@@ -204,9 +206,9 @@ MACHINE := sysctl -n machdep.cpu.brand_string 2>/dev/null || uname -m; \
 
 # CPU model and cache line size for chart captions
 results/machine.txt:
-	$(call record,$@,$(MACHINE),Процессор отличается от процессора остальных результатов)
+	$(call record,$@,$(MACHINE),Процессор или размер линии кэша изменились)
 
-measure-jmh: $(JAR) results/machine.txt ## Все бенчмарки JMH с настройками из аннотаций, результаты в results/jmh/
+measure-jmh: $(JAR) results/machine.txt ## Бенчмарки JMH из BENCHES с настройками из аннотаций, записи в results/jmh/
 	@test -n "$(strip $(BENCHES))" || { echo "BENCHES не называет ни одного бенчмарка" >&2; exit 1; }
 	@mkdir -p $(NEW) results/jmh
 	@set -e; for bench in $(BENCHES); do \
@@ -215,9 +217,9 @@ measure-jmh: $(JAR) results/machine.txt ## Все бенчмарки JMH с на
 		mv $(NEW)/$$bench.json.tmp results/jmh/$$bench.json; \
 	done
 
-measure-node: results/machine.txt ## Все эксперименты на Node.js, вывод в results/node/
+measure-node: results/machine.txt ## Эксперименты на Node.js из NODE_SCRIPTS, вывод в results/node/
 	@test -n "$(strip $(NODE_SCRIPTS))" || { echo "NODE_SCRIPTS не называет ни одного скрипта" >&2; exit 1; }
-	$(call record,results/node/version.txt,node --version,Версия Node отличается от версии остальных результатов)
+	$(call record,results/node/version.txt,node --version,Версия Node изменилась)
 	@mkdir -p $(NEW)
 	@set -e -o pipefail; for script in $(NODE_SCRIPTS); do \
 		MASK=0 node node/$$script.js | tee $(NEW)/$$script.txt; \
@@ -323,8 +325,9 @@ demo-trace: $(JAR) ## Компилятор: демо с журналами HotSp
 		-Xlog:inlinecache=trace:file=$(TRACE)/inlinecache.log:uptime \
 		-Xlog:nmethod+barrier=trace:file=$(TRACE)/osr.log:uptime \
 		-cp $(JAR) meetup.jit.ToggleLiveDemo 100000 12 > $(TRACE)/demo.txt 2> $(TRACE)/tiered.log
-	@test -s $(TRACE)/inlinecache.log
-	@test -s $(TRACE)/tiered.log
+	@for log in inlinecache tiered; do \
+		test -s $(TRACE)/$$log.log || { echo "Журнала $(TRACE)/$$log.log нет или он пуст" >&2; exit 1; }; \
+	done
 	@set -e -o pipefail; { grep -E 't= +9[.,]5 ' $(TRACE)/demo.txt; grep -E 't= +10[.,]0 ' $(TRACE)/demo.txt; \
 		tools/demo-trace-summary.sh $(TRACE); } | tee $(TRACE)/summary.txt
 
@@ -385,7 +388,8 @@ asm: $(JAR) ## Все части: машинный код циклов и лов
 	@set -e -o pipefail; \
 	"$(JAVA)" -Xbatch -XX:+PrintCompilation -cp $(JAR) meetup.jit.AsmGuard > build/asm/guard-run.txt; \
 	grep -E 'AsmGuard::score|^warm|^call with' build/asm/guard-run.txt > build/asm/asm-guard-log.txt; \
-	grep -q 'made not entrant: uncommon trap' build/asm/asm-guard-log.txt
+	grep -q 'made not entrant: uncommon trap' build/asm/asm-guard-log.txt \
+		|| { echo "В build/asm/asm-guard-log.txt нет строки made not entrant: uncommon trap" >&2; exit 1; }
 	$(call listing,,$(SUM),meetup.memory.AsmBranch,BranchBench::sumIfLarge,sum-cmov)
 	$(call listing,,$(SUM),meetup.memory.AsmBranch sumIfLarge sorted,BranchBench::sumIfLarge,sum-cmov-sorted)
 	$(call listing,-XX:ConditionalMoveLimit=0,$(SUM),meetup.memory.AsmBranch,BranchBench::sumIfLarge,sum-if)
@@ -407,15 +411,19 @@ asm: $(JAR) ## Все части: машинный код циклов и лов
 		ONLY=1 tools/hsdis-listing.sh "CacheProbe::$${loop%%:*}" < build/asm/sums.txt > build/asm/asm-sum-$${loop#*:}.s; \
 	done; \
 	grep -E '^(sums of all longs|  .* ms +[0-9.,]+ ns per read$$)' build/asm/sums.txt > build/asm/asm-sums-log.txt; \
-	test "$$(grep -c 'ns per read' build/asm/asm-sums-log.txt)" -eq 15
+	rows=$$(grep -c 'ns per read' build/asm/asm-sums-log.txt || true); \
+	test "$$rows" -eq 15 || { echo "В build/asm/asm-sums-log.txt строк с замерами: $$rows. Нужно 15" >&2; exit 1; }
 	mv build/asm/asm-*.s build/asm/asm-guard-log.txt build/asm/asm-sums-log.txt results/extra/
 
 # make howto checks that every one of these records is written before it moves any of them
 HOWTO_RECORDS := java-gc jol node-gc node-trace-opt node-deopt node-same-map node-dictionary node-ic node-young
 
+# In the recipe matching is grep that also succeeds when no line matches.
+# Then a record stays empty, and the check at the end of the recipe names it.
 howto: $(JAR) ## Память и компилятор: примеры вывода флагов диагностики JVM и Node в results/extra/howto-*
 	@mkdir -p build/howto results/extra
 	@set -e -o pipefail; \
+	matching() { grep "$$@" || [ $$? -eq 1 ]; }; \
 	"$(JAVA)" -Xms64m -Xmx64m -XX:+UseSerialGC -Xlog:gc -cp $(JAR) meetup.memory.GcLogDemo > build/howto/java-gc.txt; \
 	"$(JAVA)" -cp $(JAR) meetup.memory.JolLong > build/howto/jol.txt 2> /dev/null; \
 	node --trace-gc node/howto-gc.js > build/howto/node-gc.txt; \
@@ -431,20 +439,24 @@ howto: $(JAR) ## Память и компилятор: примеры вывод
 		awk -v script="$$(pwd -P)/node/shapes.js" -f tools/v8-load-ic.awk build/howto/ic-$$kinds.log \
 			>> build/howto/howto-node-ic.txt; \
 	done; \
-	test "$$(grep -c '^  arr\[i\]\.x: ' build/howto/howto-node-ic.txt)" -eq 12; \
-	grep '^\[.*\]\[info\]\[gc\]' build/howto/java-gc.txt | sed -n 1,8p > build/howto/howto-java-gc.txt; \
-	grep -v WARNING build/howto/jol.txt > build/howto/howto-jol.txt; \
-	grep Scavenge build/howto/node-gc.txt | sed -n 1,3p | sed -E 's/, pooled.*//' > build/howto/howto-node-gc.txt; \
-	grep sumX build/howto/node-trace-opt.txt | sed -n 1,3p \
+	sites=$$(grep -c '^  arr\[i\]\.x: ' build/howto/howto-node-ic.txt || true); \
+	test "$$sites" -eq 12 || { echo "В build/howto/howto-node-ic.txt строк arr[i].x: $$sites. Нужно 12" >&2; exit 1; }; \
+	matching '^\[.*\]\[info\]\[gc\]' build/howto/java-gc.txt | sed -n 1,8p > build/howto/howto-java-gc.txt; \
+	matching -v WARNING build/howto/jol.txt > build/howto/howto-jol.txt; \
+	matching Scavenge build/howto/node-gc.txt | sed -n 1,3p | sed -E 's/, pooled.*//' > build/howto/howto-node-gc.txt; \
+	matching sumX build/howto/node-trace-opt.txt | sed -n 1,3p \
 		| sed -E 's/ \(sfi = 0x[0-9a-f]+\)//; s/ 0x[0-9a-f]+//g' > build/howto/howto-node-trace-opt.txt; \
-	grep -E '(completed optimizing|bailout) .*<JSFunction (score|getX) |^Node |^warm |^call with ' \
+	matching -E '(completed optimizing|bailout) .*<JSFunction (score|getX) |^Node |^warm |^call with ' \
 		build/howto/node-deopt.txt \
 		| sed -E 's/ \(sfi = 0x[0-9a-f]+\)//; s/ 0x[0-9a-f]+//g; s/ - took [^]]*//; s/, opt id [0-9]+//' \
 		| sed -E 's/, deopt exit .*/]/' > build/howto/howto-node-deopt.txt; \
 	thrown=$$(grep -c deoptimizing build/howto/howto-node-deopt.txt || true); \
 	test "$$thrown" = 2 || { echo "В журнале build/howto/node-deopt.txt строк deoptimizing для score и getX:" \
-		"$$thrown, нужно две" >&2; exit 1; }; \
-	for file in $(HOWTO_RECORDS); do test -s build/howto/howto-$$file.txt; done; \
+		"$$thrown. Нужно две" >&2; exit 1; }; \
+	for file in $(HOWTO_RECORDS); do \
+		test -s build/howto/howto-$$file.txt \
+			|| { echo "Записи build/howto/howto-$$file.txt нет или она пуста" >&2; exit 1; }; \
+	done; \
 	mv $(HOWTO_RECORDS:%=build/howto/howto-%.txt) results/extra/
 
 steady: $(JAR) ## Компилятор: замер на HotSpot без JMH, вес в static final и в параметре

@@ -3,9 +3,9 @@ package meetup.memory;
 import java.util.Arrays;
 
 /**
- * Calls a loop of {@link BranchBench} so that {@code make asm} can capture its machine code. The first argument is
- * {@code sumIfLarge} or {@code sumIfLargeMixed}. The second argument {@code sorted} sorts the data, otherwise the
- * data stay random.
+ * Calls a loop of {@link BranchBench} so that {@code make asm} can capture its machine code.
+ * The loop is {@code sumIfLargeMixed} when the first argument names it and {@code sumIfLarge} otherwise.
+ * {@code main} sorts the random data when the second argument is {@code sorted}.
  */
 public final class AsmBranch {
 

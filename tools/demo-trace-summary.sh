@@ -2,17 +2,19 @@
 # Prints what the logs of make demo-trace show about the slow window of the demo: the calls of scoreDynamic that
 # start in the interpreter and the versions of the loop of main around them.
 #
-# The first lines name every version of scoreDynamic that C2 compiled for an entry in the middle of the loop: when
-# HotSpot installed it, how many times HotSpot made it not entrant and how many of its dependencies are targets of a
-# call site.
+# The first lines name every version of scoreDynamic that C2 compiled for an entry in the middle of the loop:
+# when HotSpot installed it, how many times HotSpot made it not entrant
+# and how many dependencies on the target of a call site it has.
 # The next line gives the same count of dependencies for the versions that C2 compiled for a regular call.
 # HotSpot logs a dependency when the compiler declares it and once more in the list of the compilation, so the
 # script counts the different lines.
 #
-# The table has a row for every second of the JVM with an event of the counter or a line of the barrier.
-# The first number is the count of the events of the back branch counter of the interpreter.
-# The second number is the count of the lines of the entry barrier of the versions from the first lines.
-# HotSpot writes such a line when it hands the version to the interpreter.
+# Then the script prints a table with a row for a second of the JVM.
+# The row gives the number of the events of the back branch counter of the interpreter in scoreDynamic in that second
+# and the number of the lines "Running osr nmethod entry barrier" of the OSR versions listed above.
+# A second without such events and lines has no row.
+# When the logs have no line that sets the call of scoreDynamic to the interpreter, the script says so after the table
+# and ends.
 #
 # The timeline has the moments when HotSpot installed a version of the loop of main or a C2 version of scoreDynamic
 # for a regular call.
@@ -23,11 +25,15 @@
 # Around the last of them it has the notifications of the back branch counter of main and the first and the last
 # event of the interpreter in scoreDynamic.
 #
-# The last lines are counts.
-# The first line has the events and the barrier lines from that first event to that last one.
-# The next lines have the events before the first one and the events between the first two notifications of main
-# after the call was set to the interpreter.
-# The last line has the lines of the inline cache log about scoreDynamic after that moment.
+# The last lines are counts around the binding: the last line "set to interpreter" of the call of scoreDynamic.
+# The events of the window are the events of the interpreter in scoreDynamic that are not earlier
+# than 2 ms before the binding. When the logs have no such event, the script ends without the last lines.
+# First the script counts the events of the window and the barrier lines from the first of these events
+# to the last one, with a millisecond added on each side for the barrier lines.
+# Then it counts the events of the interpreter in scoreDynamic before the window.
+# Then it counts the events of the window between the first two notifications that the C1 code of main
+# sent in the two seconds after the binding. When the log has fewer than two such notifications, it says so instead.
+# Finally it counts the lines of the inline cache log about scoreDynamic that follow the line of the binding.
 #
 # Usage: tools/demo-trace-summary.sh <directory with the logs>
 set -euo pipefail
@@ -39,7 +45,7 @@ fi
 dir=$1
 for log in compilation.log tiered.log osr.log inlinecache.log; do
     if [ ! -s "$dir/$log" ]; then
-        echo "Журнал $log пуст или не читается" >&2
+        echo "Журнала $log нет или он пуст" >&2
         exit 1
     fi
 done
@@ -55,12 +61,13 @@ targets() {
       inside && /<dependency type=\x27call_site_target_value\x27/ && !seen[$0]++ { count++ }
       inside && /<\/task>/ { inside = 0; closed++ }
       END {
-        if (opened != 1 || closed != 1) exit 1
+        if (opened != 1 || closed != 1) {
+          print "В compilation.log элементов task с compile_id " id ": открыто " opened + 0 ", закрыто " closed + 0 \
+            ". Нужен ровно один полностью записанный элемент task" > "/dev/stderr"
+          exit 1
+        }
         print count + 0
-      }' "$dir/compilation.log" || {
-        echo "В журнале компиляции нет целой задачи компиляции $1" >&2
-        return 1
-    }
+      }' "$dir/compilation.log"
 }
 
 compiled=$(grep "<nmethod " "$dir/compilation.log" | grep "compiler='c2'" | grep -F "$method" || true)
@@ -208,7 +215,7 @@ awk -v bounds="$bounds" -v bound="$bound" -v window="$dir/window.txt" '
       row(first, "scoreDynamic: первое событие интерпретатора, не раньше чем за 2 мс до привязки")
       row(last, "scoreDynamic: последнее событие интерпретатора")
     }
-    printf "%.6f %.6f %d %d\n", first, last, before, between > window
+    printf "%.6f %.6f %d %d\n", first, last, before, (notices >= 2 ? between : -1) > window
   }' "$dir/compilation.log" "$dir/tiered.log" | sort -s -n -k1,1 | awk -F'\t' '{ printf "%8s с  %s\n", $1, $2 }'
 
 read -r first last before between < "$dir/window.txt"
@@ -234,7 +241,12 @@ awk -v addresses="$addresses" -v first="$first" -v last="$last" -v before="$befo
     print "от первого события после привязки до последнего: событий интерпретатора " events + 0 \
       ", строк барьера входа " barrier + 0
     print "событий интерпретатора до привязки: " before
-    print "событий интерпретатора между первыми двумя уведомлениями main после привязки: " between
+    if (between >= 0) {
+      print "событий интерпретатора между первыми двумя уведомлениями main после привязки: " between
+    } else {
+      print "за две секунды после привязки в журнале меньше двух уведомлений main из кода C1:" \
+        " события между ними не посчитаны"
+    }
   }' "$dir/osr.log" "$dir/tiered.log"
 # The lines after the line of the last binding, by the order of the file: the log has a millisecond for its clock
 after=$({ grep "'scoreDynamic'" "$dir/inlinecache.log" || true; } \

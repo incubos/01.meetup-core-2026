@@ -4,8 +4,7 @@
 # The output must hold one version of that function made by TurboFan, so run Node with --no-use-osr.
 # The listing is complete: the instructions follow each other and the last one ends at the size that V8 gives.
 # The address of an instruction becomes an offset from the start of the code, as in the listings of HotSpot.
-# A jump out of the code gets <outside>.
-# The comments of V8 are dropped.
+# A jump out of the code gets <outside>. The comments of V8 are dropped.
 # They hold addresses of objects, which change between runs.
 #
 # Usage: tools/v8-listing.sh <function> < output.txt
@@ -67,7 +66,8 @@ awk -v name="$1" '
   inside && /^[A-Za-z-]/ { inside = 0 }
   END {
     if (versions != 1 || named != 1) {
-      print "Оптимизированных версий функции " name " в выводе: " versions + 0 ", нужна одна" > "/dev/stderr"
+      print "У функции " name " в выводе строк name: " named + 0 ", заголовков Instructions: " versions + 0 \
+        ". Нужна одна строка name и один заголовок Instructions" > "/dev/stderr"
       exit 1
     }
     if (!turbofan) {
@@ -78,8 +78,14 @@ awk -v name="$1" '
       print "В листинге функции " name " есть пропуск: инструкции идут не подряд" > "/dev/stderr"
       exit 1
     }
-    if (count == 0 || last + 4 != size) {
-      print "Листинг функции " name " не полный: кончается на " last + 4 ", размер " size > "/dev/stderr"
+    if (count == 0) {
+      print "В листинге функции " name " нет инструкций, а заголовок Instructions называет размер " size \
+        " байт" > "/dev/stderr"
+      exit 1
+    }
+    if (last + 4 != size) {
+      print "Листинг функции " name " не сходится с заголовком Instructions: последняя инструкция кончается на" \
+        " байте " last + 4 ", а размер в заголовке " size " байт" > "/dev/stderr"
       exit 1
     }
     for (i = 1; i <= count; i++) print rows[i]

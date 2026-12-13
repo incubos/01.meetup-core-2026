@@ -11,9 +11,12 @@ import java.util.SplittableRandom;
  *   build/toggles-native -Dfeature.weight=0
  * </pre>
  *
- * <p>Native Image initializes application classes at run time by default, so the compiler does not
- * know StaticFlags.WEIGHT and the loop stays. make native-baked shows the opposite case: the weight is
- * set while the image is built and the loop disappears.
+ * <p>Native Image initializes application classes at run time by default,
+ * so the compiler does not know StaticFlags.WEIGHT.
+ * With the weight 0 set at start, a call of scoreStatic on 10 million longs takes more than a millisecond
+ * (results/extra/native.txt).
+ * With the weight 0 set while the image is built, as {@code make native-baked} does,
+ * a call takes less than 10 ns at all three array sizes (results/extra/native-baked.txt).
  */
 public final class ToggleSteadyMain {
 
@@ -24,12 +27,15 @@ public final class ToggleSteadyMain {
     static long sink;
 
     static void main() {
-        // The same weight passed as a parameter, like a bean field
+        // Like TogglesBench.beanField, main passes beanWeight to score as an argument
         long beanWeight = Long.getLong(
                 StaticFlags.PROPERTY,
                 // The weight when the property is not set: the feature is off
                 0L);
-        System.out.printf("feature.weight: static final=%d, параметр=%d%n", StaticFlags.WEIGHT, beanWeight);
+        System.out.printf(
+                "feature.weight: static final=%d, параметр=%d%n",
+                StaticFlags.WEIGHT,
+                beanWeight);
         for (int size : new int[]{1_000, 100_000, 10_000_000}) {
             long[] data = new SplittableRandom(42).longs(size).toArray();
             double st = measure(() -> Scoring.scoreStatic(data));

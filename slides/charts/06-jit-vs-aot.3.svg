@@ -13,5 +13,5 @@
 <rect x="770" y="215" width="380" height="140" rx="14" fill="#eef1f6"/>
 <text x="960" y="277" font-size="32" font-weight="700" fill="#1f2933" text-anchor="middle">вес читает программа</text>
 <text x="960" y="327" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">код уже готов</text>
-<text x="50" y="629" font-size="32" fill="#64748b">Вес 0 при запуске: -Dfeature.weight=0, массив на 10 млн элементов</text>
+<text x="50" y="629" font-size="32" fill="#64748b">Вес 0 при запуске: свойство feature.weight=0, массив на 10 млн элементов</text>
 </svg>

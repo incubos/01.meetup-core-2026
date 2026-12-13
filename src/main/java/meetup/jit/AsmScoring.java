@@ -20,7 +20,7 @@ public final class AsmScoring {
             total += Scoring.scoreStatic(data);
             total += Scoring.score(
                     data,
-                    // The weight is 0, as the value of StaticFlags
+                    // The weight
                     0);
         }
         System.out.println(total);

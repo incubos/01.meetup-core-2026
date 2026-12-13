@@ -1,8 +1,9 @@
 package meetup.jit;
 
 /**
- * Hot code that depends on a numeric feature. The three versions differ only in where the weight comes
- * from, and that decides whether the JIT can remove the loop entirely.
+ * Hot code that depends on a numeric feature.
+ * The three versions differ only in where the weight comes from,
+ * and that decides whether the JIT can remove the loop entirely.
  */
 public final class Scoring {
 
@@ -31,8 +32,9 @@ public final class Scoring {
     }
 
     /**
-     * The weight is a static final. With WEIGHT == 0 the call time does not depend on the array size
-     * because C2 removes the loop (see TogglesBench).
+     * The weight is a static final.
+     * With WEIGHT == 0 the listing of C2 that {@code make asm} records for this method has no loop.
+     * In the record of TogglesBench.staticFinal a call with this weight takes less than 10 ns at all three array sizes.
      */
     public static long scoreStatic(long[] data) {
         long s = 0;
@@ -45,7 +47,7 @@ public final class Scoring {
     /**
      * The weight comes from a MutableCallSite.
      */
-    public static long scoreDynamic(long[] data) {
+    public static long scoreDynamic(long[] data) throws Throwable {
         long w = DynamicFlags.weight();
         long s = 0;
         for (long v : data) {

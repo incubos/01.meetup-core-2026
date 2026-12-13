@@ -69,7 +69,8 @@ public class TrustBench {
     @Setup
     public void setup() {
         if (StaticFlags.WEIGHT != 0) {
-            throw new IllegalStateException("The weight must be 0: run with -Dfeature.weight=0");
+            throw new IllegalStateException(
+                    "The weight is " + StaticFlags.WEIGHT + ", expected 0: run with -Dfeature.weight=0");
         }
         data = new SplittableRandom(42).longs(size).toArray();
         fieldWeight = StaticFlags.WEIGHT;

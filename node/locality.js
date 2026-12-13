@@ -16,7 +16,7 @@ function time(f, a) {
     sink += f(a);
     best = Math.min(best, Number(process.hrtime.bigint() - t0));
   }
-  // An observable store keeps V8 from dropping the sums
+  // Stores the result of the measured calls: a compiler may drop a computation whose result is unused
   globalThis.sink = sink;
   return (best / 1e6).toFixed(1).padStart(6) + ' мс';
 }

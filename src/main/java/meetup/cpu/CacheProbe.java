@@ -25,8 +25,10 @@ import java.util.SplittableRandom;
  * <p>The groups of the burst and of the reads of other lines compare the times of whole passes.
  * They show whether the gain in the time of a pass stays, not in which iterations the mode was on.
  *
- * <p>The time is the best of several passes. The cost of a block is the time of a pass divided by the number of
- * 128-byte blocks of the array. The cost of a read is the time of a pass divided by the number of reads.
+ * <p>The probe prints the time of the fastest of nine timed runs.
+ * A timed run is one pass, but for the sums over the array of 64 KB it is 1024 passes.
+ * The cost of a block is that time divided by the number of 128-byte blocks of the array.
+ * The cost of a read is that time divided by the number of reads in a timed run.
  *
  * <p>Run with {@code make probe-cache}.
  * The target {@code asm} passes the argument {@code sums} to run only the sums and print the code of their methods.
@@ -36,7 +38,7 @@ public final class CacheProbe {
     private static final int PASSES = 9;
 
     /**
-     * How many times a method runs on a small array before its measured passes, which are regular calls of it.
+     * How many times a method runs on a small array before its measured passes.
      * For a distance that does not fit the small array these warmup calls have no iterations.
      */
     private static final int WARMUP_CALLS = 30_000;
@@ -70,10 +72,15 @@ public final class CacheProbe {
      */
     private static final int LARGE_LONGS = 100_000_000;
 
+    private static final String LARGE_IN_TITLE = LARGE_LONGS / 1_000_000 + " million longs";
+
+    private static final String LARGE_IN_ROW = LARGE_LONGS / 1_000_000 + "M longs";
+
     private static final int SMALL_LONGS = 8 * 1024;
 
     /**
-     * The value that two loops of the sums xor with. It is not final, so the compiler reads it as a variable.
+     * The mask of the two loops with an XOR: sumXorOutside XORs every long with it and sumXorInside XORs the sum.
+     * It is not final, so the compiler reads it as a variable.
      */
     private static long mask = 0x5555_5555_5555_5555L;
 
@@ -104,6 +111,7 @@ public final class CacheProbe {
         }
         latency();
         firstReadOfBlock();
+
         long[] small = fill(
                 SMALL_LONGS,
                 // The seed
@@ -112,6 +120,7 @@ public final class CacheProbe {
                 LARGE_LONGS,
                 // The seed
                 42);
+
         period(
                 small,
                 large);
@@ -366,6 +375,7 @@ public final class CacheProbe {
     private static void sameParity(
             long[] small,
             long[] large) {
+        // The distance is a number of 128-byte blocks, so both reads fall into 64-byte blocks of the same parity
         System.out.println("step of 128 bytes and a second read of a block of the same parity in every iteration");
         for (int blocks : new int[] {-32, -8, -4, -2, -1, 1, 2, 4, 8}) {
             report(
@@ -506,6 +516,20 @@ public final class CacheProbe {
         }
     }
 
+    /**
+     * An address-like value is 8-byte aligned and lies in a range of 1 GB that starts at 0x600000000.
+     */
+    private static long value(
+            String kind,
+            SplittableRandom random) {
+        return switch (kind) {
+            case "zeros" -> 0L;
+            case "small numbers" -> random.nextInt(1000);
+            case "address-like" -> 0x0000_0006_0000_0000L + ((long) random.nextInt(1 << 27) << 3);
+            default -> random.nextLong();
+        };
+    }
+
     private static void dependentChain() {
         System.out.println("dependent chain with a step of 128 bytes and an extra read in the hops");
         long[] small = chain(SMALL_LONGS);
@@ -536,6 +560,13 @@ public final class CacheProbe {
                     small,
                     large);
         }
+    }
+
+    private static String chainName(
+            int bytes,
+            int period) {
+        String offset = (bytes > 0 ? "+" : "") + bytes;
+        return "extra read at " + offset + " B every " + (period == 1 ? "hop" : period + " hops");
     }
 
     private static void independentReads(
@@ -577,13 +608,12 @@ public final class CacheProbe {
     private static void sums(
             long[] small,
             long[] large) {
-        System.out.println("sums of all longs of an array of 64 KB and of an array of 100 million longs");
+        System.out.println("sums of all longs of an array of 64 KB and of an array of " + LARGE_IN_TITLE);
         Pass[] loops = {
                 CacheProbe::sum1, CacheProbe::sumPair, CacheProbe::sumXorOutside, CacheProbe::sumXorInside,
                 CacheProbe::sum2, CacheProbe::sum4, CacheProbe::sum8};
-        // The loops from the second to the fifth take two longs per iteration.
-        // They differ in what stands between two values of a sum.
-        // It is one addition, an addition with a xor or one addition per two longs.
+        // The loops from the second to the fifth read two longs per iteration.
+        // They differ in the number of sums and in the operations between two values of a sum.
         String[] names = {
                 "1 sum", "1 sum, two longs per iteration", "1 sum, xor outside the sum", "1 sum, xor inside the sum",
                 "2 sums", "4 sums", "8 sums"};
@@ -599,7 +629,7 @@ public final class CacheProbe {
         }
         for (int i = 0; i < loops.length; i++) {
             reportEachRead(
-                    "100M longs, " + names[i],
+                    LARGE_IN_ROW + ", " + names[i],
                     loops[i],
                     large,
                     // One pass over the large array is long enough
@@ -609,7 +639,7 @@ public final class CacheProbe {
         }
         // The same pass over the large array as the step 8 of StrideBench
         reportEachRead(
-                "100M longs, 1 sum, every eighth long",
+                LARGE_IN_ROW + ", 1 sum, every eighth long",
                 CacheProbe::strided8,
                 large,
                 // One pass
@@ -620,7 +650,7 @@ public final class CacheProbe {
 
     private static void parallelChains() {
         System.out.println(
-                "chains of dependent reads at once over a random cycle of 128-byte blocks of 100 million longs");
+                "chains of dependent reads at once over a random cycle of 128-byte blocks of " + LARGE_IN_TITLE);
         int blocks = LARGE_LONGS / BLOCK_LONGS;
         int[] next = cycle(
                 blocks,
@@ -641,11 +671,13 @@ public final class CacheProbe {
                 start[chain] = order[(int) ((long) chain * blocks / count)] * BLOCK_LONGS;
             }
             int steps = PARALLEL_READS / count;
+
             long total = ParallelChains.walk(
                     a,
                     start,
                     // A quarter of a pass before the timer
                     steps / 4);
+
             double best = Double.MAX_VALUE;
             for (int i = 0; i < PASSES; i++) {
                 long begin = System.nanoTime();
@@ -657,6 +689,7 @@ public final class CacheProbe {
                         best,
                         (System.nanoTime() - begin) / 1e6);
             }
+
             sink = total;
             System.out.printf(
                     // The time of a pass and the time per read of any chain
@@ -665,28 +698,6 @@ public final class CacheProbe {
                     best,
                     best * 1e6 / ((double) steps * count));
         }
-    }
-
-    private static String chainName(
-            int bytes,
-            int period) {
-        String offset = (bytes > 0 ? "+" : "") + bytes;
-        return "extra read at " + offset + " B every " + (period == 1 ? "hop" : period + " hops");
-    }
-
-    /**
-     * A value of the kind that the group of the content measures. Address-like values look like addresses of
-     * user space: they are 8-byte aligned and lie in a range of 1 GB that starts at 0x600000000.
-     */
-    private static long value(
-            String kind,
-            SplittableRandom random) {
-        return switch (kind) {
-            case "zeros" -> 0L;
-            case "small numbers" -> random.nextInt(1000);
-            case "address-like" -> 0x0000_0006_0000_0000L + ((long) random.nextInt(1 << 27) << 3);
-            default -> random.nextLong();
-        };
     }
 
     // ---- The loops ----
@@ -962,7 +973,7 @@ public final class CacheProbe {
 
     /**
      * One sum of all longs, two longs per iteration.
-     * Every long is xored with the mask before the addition, so one addition stands between two values of the sum.
+     * Every long is XORed with the mask before the addition, so one addition stands between two values of the sum.
      * The length of the array is a multiple of 2.
      */
     private static long sumXorOutside(long[] a) {
@@ -977,9 +988,8 @@ public final class CacheProbe {
 
     /**
      * One sum of all longs, two longs per iteration.
-     * The sum is xored with the mask after every addition.
-     * So an addition and a xor stand between two values of the sum.
-     * The length of the array is a multiple of 2.
+     * The sum is XORed with the mask after every addition,
+     * so an addition and an XOR stand between two values of the sum. The length of the array is a multiple of 2.
      */
     private static long sumXorInside(long[] a) {
         long m = mask;
@@ -1047,8 +1057,8 @@ public final class CacheProbe {
     }
 
     /**
-     * A chain that steps by one 128-byte block: the element at the start of every block holds the index of the next
-     * block.
+     * A chain that steps by one 128-byte block:
+     * the first long of every whole block, at an index {@code i}, holds {@code i + BLOCK_LONGS}.
      */
     private static long[] chain(int longs) {
         long[] chain = new long[longs];
@@ -1083,8 +1093,8 @@ public final class CacheProbe {
     }
 
     /**
-     * A chain in which every block holds two reads. The first read leads {@code offset} longs further in the same
-     * block. The second read leads to the next block.
+     * A chain that makes two hops per block: from the start of the block to the long at {@code offset} inside it
+     * and from there to the start of the block {@code next[block]}.
      */
     private static long[] twoReads(
             int[] next,
@@ -1106,9 +1116,11 @@ public final class CacheProbe {
                 // At least one cycle
                 1,
                 30_000_000 / reads);
+
         long total = chase(
                 chain,
                 WARMUP_CYCLES);
+
         double best = Double.MAX_VALUE;
         for (int i = 0; i < PASSES; i++) {
             long start = System.nanoTime();
@@ -1119,6 +1131,7 @@ public final class CacheProbe {
                     best,
                     (System.nanoTime() - start) / 1e6);
         }
+
         sink = total;
         System.out.printf(
                 "  %-38s %8.3f ms   %6.2f ns per read%n",
@@ -1130,8 +1143,10 @@ public final class CacheProbe {
     /**
      * Runs a loop twice on the large array outside of the timer.
      * A pass over the small array has 510 iterations.
-     * It ends before the end of a burst of 1024 iterations and before the first reads of other lines.
-     * Only a pass over the large array runs them.
+     * In the loop {@code burst} such a pass ends inside the burst of 1024 iterations.
+     * In the loop {@code foreign} it ends before the first reads at the indexes from {@code spots},
+     * which the loop makes every 1024 iterations.
+     * So only a pass over the large array runs the iterations after the burst and those reads.
      */
     private static void warmUpOn(
             Pass pass,
@@ -1140,9 +1155,8 @@ public final class CacheProbe {
     }
 
     /**
-     * Times {@code repeats} passes of a loop over one array.
-     * The loop reads every {@code step}-th long of the array.
-     * It prints the time of all repeats and the time per long that the loop reads.
+     * Runs series of {@code repeats} passes of a loop that reads every {@code step}-th long of one array.
+     * Prints the time of the fastest series and the average time of one read in that series.
      */
     private static void reportEachRead(
             String name,
@@ -1153,12 +1167,13 @@ public final class CacheProbe {
         long total = 0;
         // About 100 million reads before the timer on the small array
         int warmUp = Math.max(
-                // At least three passes, which is more reads on the large array
+                // At least three passes
                 3,
                 (int) (100_000_000L / a.length));
         for (int i = 0; i < warmUp; i++) {
             total += pass.run(a);
         }
+
         double best = Double.MAX_VALUE;
         for (int i = 0; i < PASSES; i++) {
             long start = System.nanoTime();
@@ -1169,9 +1184,9 @@ public final class CacheProbe {
                     best,
                     (System.nanoTime() - start) / 1e6);
         }
+
         sink = total;
         System.out.printf(
-                // The time of all repeats of the pass and the time per long
                 "  %-42s %8.3f ms   %6.3f ns per read%n",
                 name,
                 best,
@@ -1187,6 +1202,7 @@ public final class CacheProbe {
         for (int i = 0; i < WARMUP_CALLS; i++) {
             total += pass.run(small);
         }
+
         double best = Double.MAX_VALUE;
         for (int i = 0; i < PASSES; i++) {
             long start = System.nanoTime();
@@ -1195,6 +1211,7 @@ public final class CacheProbe {
                     best,
                     (System.nanoTime() - start) / 1e6);
         }
+
         sink = total;
         System.out.printf(
                 "  %-38s %8.3f ms   %6.2f ns per block%n",

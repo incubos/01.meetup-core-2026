@@ -20,8 +20,7 @@ public final class StrideProbe {
     private static final int PASSES = 9;
 
     /**
-     * How many times a loop runs on a small array before its measured passes. A measured pass is a regular call of
-     * a method that already ran this many times.
+     * How many times a loop runs on a small array before its measured passes over the large one.
      */
     private static final int WARMUP_CALLS = 30_000;
 
@@ -67,7 +66,11 @@ public final class StrideProbe {
         StrideProbe probe = new StrideProbe(
                 small,
                 fill(LARGE_LONGS));
-        System.out.printf("Array of 100 million longs, best of %d passes%n", PASSES);
+
+        System.out.printf(
+                "Array of %d million longs, best of %d passes%n",
+                LARGE_LONGS / 1_000_000,
+                PASSES);
         probe.stepInBytes();
         probe.literalOrVariable();
         probe.readsInBlock();
@@ -75,8 +78,11 @@ public final class StrideProbe {
         probe.direction();
         probe.extraRead();
         probe.dependentReads();
+
         for (int megabytes : new int[] {8, 16, 32, 64, 128, 256}) {
-            System.out.printf("array of %d MB%n", megabytes);
+            System.out.printf(
+                    "array of %d MB%n",
+                    megabytes);
             new StrideProbe(
                     small,
                     fill(megabytes * 128 * 1024)).threeSteps();
@@ -389,10 +395,12 @@ public final class StrideProbe {
         long[] smallChain = chain(
                 small.length,
                 step);
+
         long total = 0;
         for (int i = 0; i < WARMUP_CALLS; i++) {
             total += chase(smallChain);
         }
+
         double best = Double.MAX_VALUE;
         for (int i = 0; i < PASSES; i++) {
             long start = System.nanoTime();
@@ -401,6 +409,7 @@ public final class StrideProbe {
                     best,
                     (System.nanoTime() - start) / 1e6);
         }
+
         sink = total;
         double reads = array.length / (double) step;
         System.out.printf(
@@ -415,6 +424,7 @@ public final class StrideProbe {
         for (int i = 0; i < WARMUP_CALLS; i++) {
             total += variant.pass().run(small);
         }
+
         double best = Double.MAX_VALUE;
         for (int i = 0; i < PASSES; i++) {
             long start = System.nanoTime();
@@ -423,10 +433,15 @@ public final class StrideProbe {
                     best,
                     (System.nanoTime() - start) / 1e6);
         }
+
         sink = total;
         // A step of up to one block touches every block. A longer step skips blocks.
         double allBlocks = array.length / (double) BLOCK_LONGS;
         double touched = variant.step() <= BLOCK_LONGS ? allBlocks : allBlocks * BLOCK_LONGS / variant.step();
-        System.out.printf("  %-26s %8.3f ms   %5.2f ns per block%n", variant.name(), best, best * 1e6 / touched);
+        System.out.printf(
+                "  %-26s %8.3f ms   %5.2f ns per block%n",
+                variant.name(),
+                best,
+                best * 1e6 / touched);
     }
 }

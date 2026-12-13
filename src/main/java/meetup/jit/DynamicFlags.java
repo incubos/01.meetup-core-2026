@@ -12,8 +12,6 @@ import java.lang.invoke.MutableCallSite;
  * In the recorded demo each switch makes the standard C2 version of scoreDynamic not entrant
  * ("made not entrant" in -XX:+PrintCompilation), and C2 compiles a new one.
  * The OSR version does not depend on the target.
- *
- * <p>A SwitchPoint behaves as if it were implemented on top of a MutableCallSite.
  */
 public final class DynamicFlags {
 
@@ -30,12 +28,8 @@ public final class DynamicFlags {
     private DynamicFlags() {
     }
 
-    public static long weight() {
-        try {
-            return (long) WEIGHT.invokeExact();
-        } catch (Throwable t) {
-            throw new AssertionError(t);
-        }
+    public static long weight() throws Throwable {
+        return (long) WEIGHT.invokeExact();
     }
 
     public static void setWeight(long weight) {

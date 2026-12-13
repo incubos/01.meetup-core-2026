@@ -59,7 +59,9 @@ public class TogglesBench {
                 StaticFlags.PROPERTY,
                 Long.toString(weight));
         if (StaticFlags.WEIGHT != weight) {
-            throw new IllegalStateException("StaticFlags already holds another value: do not run with -f 0");
+            throw new IllegalStateException(
+                    "StaticFlags holds the weight " + StaticFlags.WEIGHT + ", expected " + weight
+                            + ": do not run with -f 0");
         }
         DynamicFlags.setWeight(weight);
         beanWeight = weight;
@@ -79,7 +81,7 @@ public class TogglesBench {
     }
 
     @Benchmark
-    public long mutableCallSite() {
+    public long mutableCallSite() throws Throwable {
         return Scoring.scoreDynamic(data);
     }
 }

@@ -104,10 +104,9 @@ fi
 DU
 chmod +x stub/xcrun nopkill/pkill bigdu/du
 
-failed=0
 fail() {
   echo "FAIL $1" >&2
-  failed=1
+  exit 1
 }
 
 # Runs the script with the stub. The first argument is the prefix of the names of the output files.
@@ -122,7 +121,6 @@ run() {
   # The checks of a run whose stub could not prepare it would only report its consequences
   if [ -e "$name.calls.broken" ]; then
     fail "$name: $(cat "$name.calls.broken")"
-    exit 1
   fi
 }
 
@@ -147,7 +145,7 @@ refuses() {
   [ ! -e "$name.calls" ] || fail "$name: a recording started"
 }
 
-# Whether the process that the file names ends within five seconds
+# Whether the file names a process and that process ends within five seconds
 gone() {
   local pid deadline=$((SECONDS + 5))
   pid=$(cat "$1") || return 1
@@ -202,7 +200,7 @@ JAVA="$here/jdk 25/java" VARIANTS=single run own-java l1d probe.jar 5
 [ "$status" -eq 0 ] || fail "own-java: exit code $status: $(cat own-java.err)"
 [ "$(cat own-java.calls.java)" = "$here/jdk 25/java" ] || fail "own-java: the recorder got $(cat own-java.calls.java)"
 
-# Without a number of passes a recording makes 400 passes of l1d, and two recordings 2000 and 4000 of branches
+# Without a number of passes the script asks for 400 passes of l1d and for 2000 and 4000 passes of branches
 run l1d-passes l1d probe.jar
 [ "$status" -eq 0 ] || fail "l1d-passes: exit code $status"
 [ "$(grep -c ' 400 ' l1d-passes.calls)" -eq 5 ] || fail "l1d-passes: calls $(cat l1d-passes.calls)"
@@ -238,8 +236,11 @@ run no-passes l1d probe.jar 0
 refuses no-passes "проходов"
 VARIANTS=branch-sorted run most-passes branches probe.jar 1073741823
 [ "$status" -eq 0 ] || fail "most-passes: exit code $status"
+[ "$(grep -o 'sorted [0-9]*' most-passes.calls | tr '\n' ' ')" = "sorted 1073741823 sorted 2147483646 " ] \
+  || fail "most-passes: calls $(cat most-passes.calls)"
 VARIANTS=single run most-l1d l1d probe.jar 2147483647
 [ "$status" -eq 0 ] || fail "most-l1d: exit code $status"
+[ "$(grep -c ' 2147483647 ' most-l1d.calls)" -eq 1 ] || fail "most-l1d: calls $(cat most-l1d.calls)"
 LIMIT=0 run no-limit l1d probe.jar 5
 refuses no-limit "LIMIT"
 
@@ -270,11 +271,12 @@ ROW='<row><string ref="1"/><fixed-decimal ref="3"/></row>' VARIANTS=single run n
 fails no-name 1 "без имени метрики"
 
 HANG=1 LIMIT=1 VARIANTS=single run watchdog l1d probe.jar 5
+# The recorder is checked first: gone stops one that still runs, and a failed check ends the test
+gone watchdog.calls.pid || fail "watchdog: the recorder did not start or still runs: $(cat watchdog.err)"
 fails watchdog 1 "дольше 1 с"
-gone watchdog.calls.pid || fail "watchdog: the recorder still runs"
 before="$here/bigdu:" HANG=1 VARIANTS=single run large-trace l1d probe.jar 5
+gone large-trace.calls.pid || fail "large-trace: the recorder did not start or still runs: $(cat large-trace.err)"
 fails large-trace 1 "больше 4 ГБ"
-gone large-trace.calls.pid || fail "large-trace: the recorder still runs"
 
 OUTLIVE=1 VARIANTS=single run outlived l1d probe.jar 5
 [ "$status" -eq 0 ] || fail "outlived: the script does not stop the probe, exit code $status: $(cat outlived.err)"
@@ -286,5 +288,4 @@ OUTLIVE=1 VARIANTS="single step64" run outlived-twice l1d probe.jar 5
 before="$here/nopkill:" OUTLIVE=1 VARIANTS=single run unstoppable l1d probe.jar 5
 fails unstoppable 1 "pkill -9 -f 'meetup\\.cpu\\.MissProbe"
 
-[ "$failed" -eq 0 ] || exit 1
 echo "xctrace-counts.sh проходит все проверки"

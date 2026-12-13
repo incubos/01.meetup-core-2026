@@ -15,7 +15,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 /**
  * Checks that a pass of every loop of {@link MissProbe} makes as many iterations as {@code MissProbe.iterations} says.
  *
- * <p>Also checks the extra reads of the loops and the iterations that the probe writes for all its passes.
+ * <p>Also checks the sum that a stream gives at each of its two steps, the extra reads of the loops
+ * and the iterations that the probe writes for its measured passes.
  */
 // A broken chain keeps a pass running forever, so JUnit stops waiting for a test after a minute and fails it
 @Timeout(value = 1, unit = TimeUnit.MINUTES, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
@@ -211,7 +212,33 @@ class MissProbeTest {
     }
 
     @Test
-    void writesIterationsOfAllPasses(@TempDir Path directory) throws Exception {
+    void streamsSumLongsAtTheirSteps() {
+        // Every element holds its own index, so a stream gives the sum of the indices that it read
+        long[] indexed = new long[4096];
+        for (int i = 0; i < indexed.length; i++) {
+            indexed[i] = i;
+        }
+        // A stream starts at the index 16 and stops 64 elements before the end of the array
+        int end = indexed.length - 64;
+        long wide = (end - 16) / 16;
+        long narrow = (end - 16) / 8;
+
+        // With a step of 16 the stream reads the indices 16, 32 and so on
+        assertEquals(
+                16 * wide * (wide + 1) / 2,
+                MissProbe.run(
+                        "single",
+                        indexed));
+        // With a step of 8 it reads the indices 16, 24 and so on
+        assertEquals(
+                16 * narrow + 8 * narrow * (narrow - 1) / 2,
+                MissProbe.run(
+                        "step64",
+                        indexed));
+    }
+
+    @Test
+    void writesIterationsOfMeasuredPasses(@TempDir Path directory) throws Exception {
         // The iterations of one pass over the 32 Mi longs of the probe: its steps of 8 longs or the hops of a chain
         Map<String, Long> expectedIterationsPerPass =
                 Map.of(

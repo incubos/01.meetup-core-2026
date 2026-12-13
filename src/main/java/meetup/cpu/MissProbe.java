@@ -66,17 +66,20 @@ public final class MissProbe {
         long[] large = prepare(
                 LARGE_LONGS,
                 chain);
+
         long total = 0;
         for (int i = 0; i < WARMUP_CALLS; i++) {
             total += run(
                     variant,
                     small);
         }
+
         for (int pass = 0; pass < passes; pass++) {
             total += run(
                     variant,
                     large);
         }
+
         sink = total;
         Files.writeString(
                 Path.of(args[2]),
@@ -161,13 +164,14 @@ public final class MissProbe {
                     a,
                     NEIGHBOUR,
                     EVERY_64);
-            default -> throw new IllegalArgumentException(variant);
+            default -> throw new IllegalArgumentException("Unknown variant of the probe: " + variant);
         };
     }
 
     /**
-     * Reads one long every {@code step} longs and, every {@code period} iterations, one more long {@code delta} longs
-     * further. The period is a power of two. A period that no pass reaches means no extra read.
+     * Reads {@code a[i]} and moves {@code i} by {@code step} longs per iteration.
+     * Every {@code period} iterations the loop also reads {@code a[i + delta]}. The period is a power of two.
+     * When the period is greater than the number of iterations of a pass, the loop makes no extra read.
      */
     private static long stream(
             long[] a,

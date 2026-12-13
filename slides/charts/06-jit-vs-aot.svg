@@ -28,5 +28,5 @@
 <rect x="1170" y="425" width="380" height="140" rx="14" fill="#d6efe1"/>
 <text x="1360" y="487" font-size="36" font-weight="700" fill="#1f9458" text-anchor="middle">цикла нет</text>
 <text x="1360" y="537" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">0,5 нс на вызов</text>
-<text x="50" y="629" font-size="32" fill="#64748b">Вес 0 при запуске: -Dfeature.weight=0, массив на 10 млн элементов</text>
+<text x="50" y="629" font-size="32" fill="#64748b">Вес 0 при запуске: свойство feature.weight=0, массив на 10 млн элементов</text>
 </svg>

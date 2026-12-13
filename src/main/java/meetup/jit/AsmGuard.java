@@ -1,8 +1,10 @@
 package meetup.jit;
 
 /**
- * Calls {@code score} many times without the argument 42, then once with 42, then many times again. {@code make asm}
- * captures the machine code of {@code score} compiled before the call with 42 and the compilation events around it.
+ * Calls {@code score} many times without the argument 42, then once with 42, then many times again.
+ * {@code make asm} runs the class twice.
+ * One run prints the machine code of {@code score} compiled before the call with 42,
+ * and the other run prints the compilation events around that call.
  */
 public final class AsmGuard {
 

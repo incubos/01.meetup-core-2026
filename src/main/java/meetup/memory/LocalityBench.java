@@ -36,13 +36,12 @@ import java.util.concurrent.TimeUnit;
  *   <li>sumIfLarge is a traversal with a condition under the default C2 flags.
  *   <li>sumIfLargeBranchy is the same with ConditionalMoveLimit=0, so C2 does not replace the if with cmov.
  *       In the order SORTED the outcome of the condition changes once in a pass, but the objects are scattered.
- *       The question for the audience is which of the two matters more.
  *   <li>primitiveSum sums as many values as sum does and reads them from a long[]: the baseline without boxing.
  * </ul>
  *
  * <p>JVM flags:
  * <ul>
- *   <li>Serial GC: a young collection copies objects in the order it traverses the references.
+ *   <li>Serial GC.
  *   <li>A large young generation, chosen so that the collection forced by SORTED_THEN_YOUNG_GC is the only one
  *       (check with -Xlog:gc).
  * </ul>

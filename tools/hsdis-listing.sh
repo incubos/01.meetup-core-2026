@@ -1,19 +1,19 @@
 #!/bin/bash
 # Prints the machine code of a method from the standard input.
-# HotSpot printed it with PrintAssembly and the library hsdis.
-# The listing is the last C2 version of the method. With FIRST=1 in the environment it is the first one.
+# HotSpot printed it with PrintAssembly and the library hsdis. The listing is the last C2 version of the method.
+# With FIRST=1 in the environment it is the first one.
 # With ONLY=1 the script fails when the output has more than one C2 version of the method.
 # Versions that the JIT compiled for an entry in the middle of a loop do not count: the script skips them.
 # The listing starts at the verified entry point and ends before the exception handler.
-# An address inside the code of the method becomes an offset from the entry point and an address of a jump outside it
-# becomes <outside>.
-# The offsets of the code do not change between runs, but a constant that the method builds from pieces of an address
-# of a runtime stub does.
+# An address inside the code of the method becomes an offset from the entry point,
+# and an address of a jump outside it becomes <outside>.
+# So the listing does not depend on where HotSpot placed the method.
+# A constant that the method builds from pieces of an address of a runtime stub still changes between runs.
 #
 # Usage: tools/hsdis-listing.sh <method as the log names it> < output.txt
 # For example: tools/hsdis-listing.sh Scoring::scoreStatic < build/asm/score-static.txt
-# The script fails when it finds no decoded instructions, which means that hsdis is missing, and when the section of
-# the method does not end.
+# The script fails when it finds no decoded instructions of a C2 version of the method: hsdis may be missing.
+# It also fails when the section of the method does not end.
 set -o pipefail
 if [ -z "$1" ]; then
     echo "Usage: $0 <method as the log names it> < output.txt" >&2
@@ -90,7 +90,7 @@ awk -v name="$1" -v first="${FIRST:-0}" -v only="${ONLY:-0}" '
     }
     if (!ended) { print "Секция метода " name " не закончилась: вывод оборван" > "/dev/stderr"; exit 1 }
     if (only && versions > 1) {
-      print "У метода " name " версий C2 в выводе: " versions ", нужна одна" > "/dev/stderr"
+      print "У метода " name " версий C2 в выводе: " versions ". Нужна одна" > "/dev/stderr"
       exit 1
     }
     for (i = 1; i <= n; i++) print rows[i]

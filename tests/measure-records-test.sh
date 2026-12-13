@@ -11,10 +11,9 @@ trap 'rm -rf "$here"' EXIT
 cd "$here" || exit 1
 unset FAIL
 
-failed=0
 fail() {
   echo "FAIL $1" >&2
-  failed=1
+  exit 1
 }
 
 # Checks that the file holds the line and nothing else
@@ -65,6 +64,14 @@ holds results/node/constant.txt 'new constant, MASK 0'
 holds results/node/stride.txt old
 MASK=7 make_fake node-constant || fail "node-constant: $(cat make.log)"
 grep -q '^new constant, MASK 0$' make.log || fail "node-constant passes another mask: $(cat make.log)"
+# A partial measurement refuses a version of Node other than the recorded one and keeps the record
+recorded=$(cat results/node/version.txt)
+echo v0.0.1 > results/node/version.txt
+make_fake measure-node NODE_SCRIPTS=constant && fail "measure-node passes with another version of Node"
+grep -qF "Версия Node изменилась: в results/node/version.txt записано «v0.0.1», сейчас «$(node --version)»" \
+  make.log || fail "measure-node with another version of Node: $(cat make.log)"
+holds results/node/version.txt v0.0.1
+echo "$recorded" > results/node/version.txt
 
 echo old > results/jmh/Good.json
 echo old > results/jmh/Bad.json
@@ -108,14 +115,14 @@ for image in build/toggles-native build/toggles-native-baked; do
   printf '#!/bin/sh\necho old image\n' > "$image"
   chmod +x "$image"
 done
-# Writes at the path of the option -o an image that prints a line
+# Creates an executable file at the path that follows -o. When run, the file prints a line with its own name.
 cat > fake-native-image <<'IMAGE'
 #!/bin/sh
 while [ $# -gt 0 ]; do
   [ "$1" = -o ] && image=$2
   shift
 done
-printf '#!/bin/sh\necho new image\n' > "$image"
+printf '#!/bin/sh\necho "new image of %s"\n' "$(basename "$image")" > "$image"
 chmod +x "$image"
 IMAGE
 chmod +x fake-native-image
@@ -137,7 +144,8 @@ holds results/extra/overlap-probe.txt old
 PATH="$here/sysctl-stub:$PATH" make_fake -o check-tools -o demo-trace -o probe-gc measure-extra \
   NATIVE_IMAGE="$here/fake-native-image" && fail "measure-extra passes with failing counters"
 holds results/extra/overlap-probe.txt 'new passes'
-holds results/extra/native.txt 'new image'
+holds results/extra/native.txt 'new image of toggles-native'
+holds results/extra/native-baked.txt 'new image of toggles-native-baked'
 holds results/extra/l1d-misses.txt 'counts of l1d'
 holds results/extra/branch-misses.txt old
 echo old > results/extra/StrideVectorized.json
@@ -176,5 +184,4 @@ grep -q 'Полный замер не закончен' charts.log || fail "char
 full MAKE=true || fail "measure: $(cat make.log)"
 [ ! -e results/incomplete ] || fail "a passed measure leaves results/incomplete"
 
-[ "$failed" -eq 0 ] || exit 1
 echo "Замеры сохраняют прежние записи при отказе"

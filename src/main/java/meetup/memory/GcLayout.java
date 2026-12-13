@@ -12,10 +12,10 @@ import java.util.Arrays;
 import java.util.Collections;
 
 /**
- * Shows where the objects of the sorted list of {@link LocalityBench} lie before and after the forced young
- * collection, under the collector and the heap that the JVM was started with.
+ * Shows where the objects of a sorted list lie before and after a forced young collection.
+ * The probe sets no collector and no size of the heap: it prints the arguments that the JVM was started with.
  *
- * <p>The probe builds the list as the benchmark does and reads the address of every {@link Long} with JOL.
+ * <p>The probe builds the list as {@link LocalityBench} does and reads the address of every {@link Long} with JOL.
  * It prints three rows: after the fill, after the sort and after the forced young collection.
  * A row has the number of collections so far and the time of a pass over the list.
  * It also has two counts of elements: those whose object lies right after the object of the previous element and
@@ -91,7 +91,7 @@ public final class GcLayout {
                 vm,
                 list,
                 before,
-                // The order of the list is the one of the row before, so a changed address is a moved object
+                // The list keeps its order between the two rows, so a changed address is a moved object
                 true);
         sink += primitives[0];
     }

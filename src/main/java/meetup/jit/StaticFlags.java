@@ -6,8 +6,7 @@ package meetup.jit;
  * <p>C2 treats this static final field as a constant: the value is compiled into the machine code,
  * and C2 can simplify the expressions that use it.
  * For javac WEIGHT is not a compile-time constant because its initializer calls Long.getLong.
- * The value is known only at run time. A static compiler does not know it unless the class is initialized
- * while the image is built.
+ * A static compiler does not know the value unless the class is initialized while the image is built.
  */
 public final class StaticFlags {
 

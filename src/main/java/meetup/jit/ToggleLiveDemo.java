@@ -4,7 +4,7 @@ import java.util.SplittableRandom;
 
 /**
  * Live demo: the feature switches every 3 seconds and the demo prints the time of one call.
- * After a switch the code is deoptimized, may run slowly for a moment, and is recompiled for the new value.
+ * {@link DynamicFlags} describes what HotSpot does with the compiled code of scoreDynamic at a switch.
  *
  * <p>The JIT output goes to a separate file. Otherwise it mixes with the demo output:
  * <pre>
@@ -31,7 +31,7 @@ public final class ToggleLiveDemo {
      */
     private static volatile long consumed;
 
-    static void main(String[] args) {
+    static void main(String[] args) throws Throwable {
         int size = args.length > 0 ? Integer.parseInt(args[0]) : 100_000;
         long runNs = (args.length > 1 ? Long.parseLong(args[1]) : 30) * 1_000_000_000L;
         long switchEveryNs = 3_000_000_000L;
@@ -40,9 +40,15 @@ public final class ToggleLiveDemo {
         long[] data = new SplittableRandom(42).longs(size).toArray();
         long weight = 3;
         DynamicFlags.setWeight(weight);
-        System.out.printf("size=%,d, feature.weight переключается каждые 3 с%n", size);
-        System.out.printf("JDK: %s%n", Runtime.version());
-        System.out.printf("System.nanoTime(): %,.1f нс/вызов%n", nanoTimeCost());
+        System.out.printf(
+                "size=%,d, feature.weight переключается каждые 3 с%n",
+                size);
+        System.out.printf(
+                "JDK: %s%n",
+                Runtime.version());
+        System.out.printf(
+                "System.nanoTime(): %,.1f нс/вызов%n",
+                nanoTimeCost());
 
         long sink = 0;
         long calls = 0;
@@ -77,7 +83,9 @@ public final class ToggleLiveDemo {
             if (now >= nextSwitch) {
                 weight = (weight == 0) ? 3 : 0;
                 DynamicFlags.setWeight(weight);
-                System.out.printf(">>> feature.weight -> %d%n", weight);
+                System.out.printf(
+                        ">>> feature.weight -> %d%n",
+                        weight);
                 do {
                     nextSwitch += switchEveryNs;
                 } while (nextSwitch <= now);

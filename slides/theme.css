@@ -11,7 +11,6 @@ section {
   --accent: #2563d9;
   --panel: #eef1f6;
 
-  /* The title is pinned to the top of the slide. Everything else flows below it. */
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
@@ -74,8 +73,8 @@ section li + li {
   margin-top: 12px;
 }
 
-/* A picture is a paragraph made of one picture, or <p class="steps"> with the pictures of one chart click by click:
-   every next picture has more parts of the chart and covers the previous one. */
+/* A chart is a paragraph with one picture or <p class="steps"> with the pictures of one chart.
+   The pictures of <p class="steps"> lie one over another, and a click shows the next one. */
 
 /* A picture takes all the free height of the slide and fits into it entirely */
 section > :is(p:has(> img:only-child), .steps) {
@@ -119,13 +118,20 @@ section > :is(p:has(> img:only-child), .steps) ~ :is([data-marpit-fragment], [cl
     visibility: hidden;
   }
 
-  body[data-bespoke-view='overview'] :is([class|='with'], .answer) {
-    visibility: visible;
-  }
-
   /* The question to the room stays until the click that shows the first picture */
   .steps:has(> img:first-of-type[data-bespoke-marp-fragment='inactive']) > .ask {
     visibility: visible;
+  }
+
+  /* The overview of all slides shows every slide as after its last click: all its parts and no question.
+     Marp puts every selector of a theme under section, so the rules name body inside :is().
+     The rules above are more specific, so these rules win only as !important. */
+  :is([class|='with'], .answer):is(body[data-bespoke-view='overview'] *) {
+    visibility: visible !important;
+  }
+
+  .ask:is(body[data-bespoke-view='overview'] *) {
+    visibility: hidden !important;
   }
 }
 

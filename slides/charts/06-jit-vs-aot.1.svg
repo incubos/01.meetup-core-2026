@@ -7,5 +7,5 @@
 <path d="M1550 180 L1533.4 173.0 L1533.4 187.0 z" fill="#b8c2cc"/>
 <text x="60" y="280" font-size="52" font-weight="700" fill="#1f2933" text-anchor="start">AOT</text>
 <text x="60" y="326" font-size="30" font-weight="400" fill="#64748b" text-anchor="start">Native Image</text>
-<text x="50" y="629" font-size="32" fill="#64748b">Вес 0 при запуске: -Dfeature.weight=0, массив на 10 млн элементов</text>
+<text x="50" y="629" font-size="32" fill="#64748b">Вес 0 при запуске: свойство feature.weight=0, массив на 10 млн элементов</text>
 </svg>
