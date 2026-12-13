@@ -1,8 +1,8 @@
-[0.005s][info][gc] Using Serial
-[0.030s][info][gc] GC(0) Pause Young (Allocation Failure) 18M->3M(61M) 2.072ms
-[0.036s][info][gc] GC(1) Pause Young (Allocation Failure) 20M->5M(61M) 2.906ms
-[0.041s][info][gc] GC(2) Pause Young (Allocation Failure) 22M->7M(61M) 2.635ms
-[0.046s][info][gc] GC(3) Pause Young (Allocation Failure) 24M->9M(61M) 2.566ms
-[0.051s][info][gc] GC(4) Pause Young (Allocation Failure) 26M->10M(61M) 2.649ms
-[0.056s][info][gc] GC(5) Pause Young (Allocation Failure) 27M->14M(61M) 2.893ms
-[0.061s][info][gc] GC(6) Pause Young (Allocation Failure) 31M->16M(61M) 2.219ms
+[0.003s][info][gc] Using Serial
+[0.024s][info][gc] GC(0) Pause Young (Allocation Failure) 18M->3M(61M) 1.567ms
+[0.028s][info][gc] GC(1) Pause Young (Allocation Failure) 20M->5M(61M) 2.364ms
+[0.032s][info][gc] GC(2) Pause Young (Allocation Failure) 22M->7M(61M) 2.086ms
+[0.035s][info][gc] GC(3) Pause Young (Allocation Failure) 24M->9M(61M) 1.957ms
+[0.039s][info][gc] GC(4) Pause Young (Allocation Failure) 26M->10M(61M) 1.902ms
+[0.042s][info][gc] GC(5) Pause Young (Allocation Failure) 27M->14M(61M) 2.424ms
+[0.046s][info][gc] GC(6) Pause Young (Allocation Failure) 31M->16M(61M) 1.672ms

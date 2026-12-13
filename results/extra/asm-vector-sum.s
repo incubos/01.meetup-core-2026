@@ -80,7 +80,7 @@
 +0x13c: b.lt #+0xb0
 +0x140: ldr x11, [x28, #0x30]  ; ImmutableOopMap {r10=Oop }
     ;*goto {reexecute=1 rethrow=0 return_oop=0}
-    ; - (reexecute) meetup.cpu.VectorSumBench::oneVectorSum@36 (line 82)
+    ; - (reexecute) meetup.cpu.VectorSumBench::oneVectorSum@36 (line 86)
 +0x144: ldr wzr, [x11]  ;   {poll}
 +0x148: cmp w13, w12
 +0x14c: b.lt #+0x90
@@ -107,7 +107,7 @@
 +0x1a0: str q16, [sp, #0x10]
 +0x1a4: bl #<outside>  ; ImmutableOopMap {rfp=NarrowOop }
     ;*if_icmpge {reexecute=1 rethrow=0 return_oop=0}
-    ; - (reexecute) meetup.cpu.VectorSumBench::oneVectorSum@17 (line 82)
+    ; - (reexecute) meetup.cpu.VectorSumBench::oneVectorSum@17 (line 86)
     ;   {runtime_call UncommonTrapBlob}
 +0x1a8: nop  ;   {post_call_nop}
 +0x1ac: movk xzr, #0x2c0
@@ -117,7 +117,7 @@
 +0x1bc: str q16, [sp, #0x10]
 +0x1c0: bl #<outside>  ; ImmutableOopMap {rfp=NarrowOop }
     ;*if_icmpge {reexecute=1 rethrow=0 return_oop=0}
-    ; - (reexecute) meetup.cpu.VectorSumBench::oneVectorSum@17 (line 82)
+    ; - (reexecute) meetup.cpu.VectorSumBench::oneVectorSum@17 (line 86)
     ;   {runtime_call UncommonTrapBlob}
 +0x1c4: nop  ;   {post_call_nop}
 +0x1c8: movk xzr, #0x2dc
@@ -125,7 +125,7 @@
 +0x1d0: mov w1, #-0xa
 +0x1d4: bl #<outside>  ; ImmutableOopMap {}
     ;*arraylength {reexecute=0 rethrow=0 return_oop=0}
-    ; - meetup.cpu.VectorSumBench::oneVectorSum@16 (line 82)
+    ; - meetup.cpu.VectorSumBench::oneVectorSum@16 (line 86)
     ;   {runtime_call UncommonTrapBlob}
 +0x1d8: nop  ;   {post_call_nop}
 +0x1dc: movk xzr, #0x2f0
@@ -134,7 +134,7 @@
 +0x1e8: str x8, [x28, #0x4c0]
 +0x1ec: b #<outside>  ;   {runtime_call SafepointBlob}
 +0x1f0: mov x8, #0xc180  ;   {runtime_call Stub::method_entry_barrier}
-+0x1f4: movk x8, #0x1f51, lsl #16
++0x1f4: movk x8, #0x1d54, lsl #16
 +0x1f8: movk x8, #1, lsl #32
 +0x1fc: blr x8
 +0x200: b #+0x24

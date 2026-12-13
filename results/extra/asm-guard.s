@@ -21,7 +21,7 @@
 +0x50: mov w1, #-0xbb
 +0x54: bl #<outside>  ; ImmutableOopMap {}
     ;*if_icmpne {reexecute=1 rethrow=0 return_oop=0}
-    ; - (reexecute) meetup.jit.AsmGuard::score@3 (line 17)
+    ; - (reexecute) meetup.jit.AsmGuard::score@3 (line 19)
     ;   {runtime_call UncommonTrapBlob}
 +0x58: nop  ;   {post_call_nop}
 +0x5c: movk xzr, #0x150
@@ -29,8 +29,8 @@
 +0x64: adr x8, #+0x3c  ;   {internal_word}
 +0x68: str x8, [x28, #0x4c0]
 +0x6c: b #<outside>  ;   {runtime_call SafepointBlob}
-+0x70: mov x8, #0x4180  ;   {runtime_call Stub::method_entry_barrier}
-+0x74: movk x8, #0x19a7, lsl #16
++0x70: mov x8, #0xc180  ;   {runtime_call Stub::method_entry_barrier}
++0x74: movk x8, #0x1d54, lsl #16
 +0x78: movk x8, #1, lsl #32
 +0x7c: blr x8
 +0x80: b #+0x24

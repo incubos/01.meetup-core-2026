@@ -11,11 +11,11 @@
 <text x="300" y="742" font-size="34" font-weight="400" fill="#64748b" text-anchor="middle">1 тыс.</text>
 <text x="720" y="742" font-size="34" font-weight="400" fill="#64748b" text-anchor="middle">100 тыс.</text>
 <text x="1140" y="742" font-size="34" font-weight="400" fill="#64748b" text-anchor="middle">10 млн элементов</text>
-<path d="M300 462.6 L720 330.1 L1140 198.4" fill="none" stroke="#64707d" stroke-width="6" stroke-linejoin="round"/>
-<circle cx="300" cy="462.6" r="12" fill="#64707d"/>
-<circle cx="720" cy="330.1" r="12" fill="#64707d"/>
-<circle cx="1140" cy="198.4" r="12" fill="#64707d"/>
-<text x="530" y="286.1359607118004" font-size="38" font-weight="700" fill="#1f2933" text-anchor="middle">вес в поле объекта</text>
-<text x="1180" y="214.39301316360644" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">4,9 мс</text>
+<path d="M300 463.1 L720 330.7 L1140 198.3" fill="none" stroke="#64707d" stroke-width="6" stroke-linejoin="round"/>
+<circle cx="300" cy="463.1" r="12" fill="#64707d"/>
+<circle cx="720" cy="330.7" r="12" fill="#64707d"/>
+<circle cx="1140" cy="198.3" r="12" fill="#64707d"/>
+<text x="530" y="286.70472995355755" font-size="38" font-weight="700" fill="#1f2933" text-anchor="middle">вес в поле объекта</text>
+<text x="1180" y="214.34480967352948" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">4,9 мс</text>
 <text x="50" y="806" font-size="32" fill="#64748b">Время одного вызова, обе оси логарифмические. JMH, OpenJDK 25, Apple M3</text>
 </svg>

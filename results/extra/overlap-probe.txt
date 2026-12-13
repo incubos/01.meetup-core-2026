@@ -1,0 +1,5 @@
+Array of 4000 longs, the fastest of 9 rounds, the time of one pass
+  step 1    independent passes   1002.1 ns    chained passes   1018.6 ns
+  step 2    independent passes    497.8 ns    chained passes    510.9 ns
+  step 4    independent passes    242.9 ns    chained passes    256.1 ns
+  step 8    independent passes    115.5 ns    chained passes    129.9 ns

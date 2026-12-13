@@ -76,7 +76,7 @@
 +0x12c: b.lt #+0xc0
 +0x130: ldr x10, [x28, #0x30]  ; ImmutableOopMap {c_rarg0=Oop }
     ;*goto {reexecute=1 rethrow=0 return_oop=0}
-    ; - (reexecute) meetup.jit.TrustBench::staticFinalDouble@43 (line 117)
+    ; - (reexecute) meetup.jit.TrustBench::staticFinalDouble@43 (line 118)
 +0x134: ldr wzr, [x10]  ;   {poll}
 +0x138: cmp w16, w13
 +0x13c: b.lt #+0xa4
@@ -108,7 +108,7 @@
 +0x1a4: str w14, [sp, #4]
 +0x1a8: bl #<outside>  ; ImmutableOopMap {rfp=NarrowOop }
     ;*if_icmpge {reexecute=1 rethrow=0 return_oop=0}
-    ; - (reexecute) meetup.jit.TrustBench::staticFinalDouble@18 (line 117)
+    ; - (reexecute) meetup.jit.TrustBench::staticFinalDouble@18 (line 118)
     ;   {runtime_call UncommonTrapBlob}
 +0x1ac: nop  ;   {post_call_nop}
 +0x1b0: movk xzr, #0x2c4
@@ -118,7 +118,7 @@
 +0x1c0: mov w1, #-0xa
 +0x1c4: bl #<outside>  ; ImmutableOopMap {}
     ;*arraylength {reexecute=0 rethrow=0 return_oop=0}
-    ; - meetup.jit.TrustBench::staticFinalDouble@8 (line 117)
+    ; - meetup.jit.TrustBench::staticFinalDouble@8 (line 118)
     ;   {runtime_call UncommonTrapBlob}
 +0x1c8: nop  ;   {post_call_nop}
 +0x1cc: movk xzr, #0x2e0
@@ -126,8 +126,8 @@
 +0x1d4: adr x8, #+0x190  ;   {internal_word}
 +0x1d8: str x8, [x28, #0x4c0]
 +0x1dc: b #<outside>  ;   {runtime_call SafepointBlob}
-+0x1e0: mov x8, #0x180  ;   {runtime_call Stub::method_entry_barrier}
-+0x1e4: movk x8, #0x2638, lsl #16
++0x1e0: mov x8, #0xc180  ;   {runtime_call Stub::method_entry_barrier}
++0x1e4: movk x8, #0x1e54, lsl #16
 +0x1e8: movk x8, #1, lsl #32
 +0x1ec: blr x8
 +0x1f0: b #+0x24

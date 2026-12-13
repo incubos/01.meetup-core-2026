@@ -5,10 +5,10 @@
 <rect x="480" y="128" width="34" height="22" rx="0" fill="#2563d9"/>
 <text x="528" y="150" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">отсортированный</text>
 <line x1="56" y1="620" x2="1564" y2="620" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
-<rect x="155" y="549.3777935951637" width="150" height="70.62220640483635" rx="0" fill="#64707d"/>
-<text x="230" y="533.3777935951637" font-size="40" font-weight="700" fill="#64707d" text-anchor="middle">0,53</text>
-<rect x="315" y="549.36200847117" width="150" height="70.63799152882996" rx="0" fill="#2563d9"/>
-<text x="390" y="533.36200847117" font-size="40" font-weight="700" fill="#2563d9" text-anchor="middle">0,53</text>
+<rect x="155" y="549.46440703687" width="150" height="70.53559296312999" rx="0" fill="#64707d"/>
+<text x="230" y="533.46440703687" font-size="40" font-weight="700" fill="#64707d" text-anchor="middle">0,53</text>
+<rect x="315" y="550.2585132565177" width="150" height="69.7414867434822" rx="0" fill="#2563d9"/>
+<text x="390" y="534.2585132565177" font-size="40" font-weight="700" fill="#2563d9" text-anchor="middle">0,52</text>
 <text x="310" y="668" font-size="36" font-weight="700" fill="#1f2933" text-anchor="middle">Java</text>
 <text x="50" y="732" font-size="32" fill="#64748b">1 млн чисел, мс. Java: JMH, Node 26: лучший из 15. Сравниваем порядки данных</text>
 </svg>

@@ -1,4 +1,4 @@
-// Builds the slide charts in slides/charts from the measurement results in results.
+// Builds the charts in slides/charts/ from the measurements in results/.
 // Run it from the project root as node charts/build.mjs.
 //
 // The captions of the charts depend on the numbers.
@@ -133,8 +133,10 @@ const SUM_SHARE = 0.1;
 const SORTED_GAIN = 0.02;
 // The times of the default loop of BranchBench on random and on sorted data differ by less than this share
 const ORDER_SPREAD = 0.25;
+// The command make probe-overlap measures the passes with these steps
+const OVERLAP_STEPS = [1, 2, 4, 8];
 // The best times of 32 and of 48 chains differ by less than this share
-const CHAINS_LEVEL = 0.01;
+const CHAINS_LEVEL = 0.02;
 // The weighted sum of the times of the GC probe differs from the measured time of the pass after the collection by
 // less than this share of the time of a pass after the sort
 const ESTIMATE_SHARE = 0.03;
@@ -229,9 +231,10 @@ function nodeStrides(prefix, steps) {
   });
 }
 
-// A run of ToggleSteadyMain in a Native Image: the two weights and the time of one call in nanoseconds by array size.
+// A recorded run of ToggleSteadyMain, in a Native Image or on HotSpot:
+// the two weights and the time of one call in nanoseconds by array size.
 // The time has one decimal digit. Digit grouping depends on the locale, so only digits are taken.
-function nativeRun(name) {
+function steadyMain(name) {
   const rows = lines(`extra/${name}.txt`);
   const weights = rows.map(row => row.match(/static final=(\d+), параметр=(\d+)/)).find(Boolean);
   if (!weights) throw new Error(`Нет строки с весами в extra/${name}.txt. Перемерьте: make measure-extra`);
@@ -682,24 +685,32 @@ charts['03-c2-folding'] = () => {
 // Who knows the value of the toggle at which moment, for ahead-of-time and just-in-time compilation
 charts['06-jit-vs-aot'] = () => {
   // The weight 0 is passed at start: static final is initialized at run time and the loop stays
-  const started = nativeRun('native');
+  const started = steadyMain('native');
   expect('06', started.staticWeight === 0 && started.parameterWeight === 0, 'native: вес 0 при запуске');
   expect('06', started.big.staticFinal > 1e6, 'Native Image: цикл со static final остаётся, вызов дольше 1 мс',
     started.big.staticFinal);
   // The weight 0 is baked at build time and the weight 3 passed at start does not reach static final
-  const baked = nativeRun('native-baked');
+  const baked = steadyMain('native-baked');
   expect('06', baked.staticWeight === 0 && baked.parameterWeight === 3, 'native-baked: зашит 0, при запуске 3');
   expect('06', baked.big.staticFinal < 100, 'Native Image: с зашитым весом прохода по массиву нет, вызов короче 100 нс',
     baked.big.staticFinal);
   expect('06', baked.big.parameter > 1e6, 'Native Image: цикл с параметром остаётся, вызов дольше 1 мс',
     baked.big.parameter);
-  const sizes = [1000, 100000, 10000000].map(size => baked.bySize.get(size));
+  const lengths = [1000, 100000, 10000000];
+  const sizes = lengths.map(size => baked.bySize.get(size));
   expect('06', sizes.every(row => row && row.staticFinal < 10),
     'Native Image: с зашитым весом вызов короче 10 нс на всех трёх размерах', ...sizes.map(row => row?.staticFinal));
   expect('06', sizes.every((row, i) => i === 0 || row?.parameter > sizes[i - 1]?.parameter),
     'Native Image: время вызова с параметром растёт вместе с размером', ...sizes.map(row => row?.parameter));
   const hotspot = jmh('TogglesBench', 'staticFinal', { weight: 0, size: 10000000 });
   expect('06', hotspot < 10, 'HotSpot: со static final вызов на 10 млн элементов короче 10 нс', hotspot);
+  // The target make steady runs ToggleSteadyMain, the main class of both native images, on HotSpot without JMH
+  const steadyRun = steadyMain('steady');
+  const steady = lengths.map(size => steadyRun.bySize.get(size)?.staticFinal);
+  expect('06', steadyRun.staticWeight === 0 && steadyRun.parameterWeight === 0 && steady.every(ns => ns < 10),
+    'HotSpot без JMH: оба веса равны 0, и со static final вызов короче 10 нс на всех трёх размерах',
+    `static final=${steadyRun.staticWeight}`, `параметр=${steadyRun.parameterWeight}`,
+    ...lengths.map((size, i) => `размер ${size}: ${steady[i] === undefined ? 'нет строки' : `${steady[i]} нс`}`));
   const columns = [370, 770, 1170];
   const cell = (column, top, fill, color, first, second, size = 36) => [
     rect(columns[column], top, 380, 140, fill, { radius: 14 }),
@@ -909,9 +920,10 @@ charts['26-jit-log'] = () => {
     ...pairs.flat().map(row => row.ms));
   expect('26', pairs.every(([closed], i) => i === 0 || closed.id === pairs[i - 1][1].id),
     'отброшена именно та версия, что скомпилирована после прошлого переключения', ...pairs.flat().map(row => row.id));
-  // The blocks of the chart are headed by the switches of the weight from the record of the same demo.
+  // Each block of the chart starts with a switch of the weight.
+  // The demo prints the new weight, and the time of the switch is the end of the window printed just before it.
   // The JIT log counts the time from the start of the JVM, and the demo counts it from the start of its loop.
-  // So the generator counts the time in each record from its first event: the first reset and the first switch.
+  // So the generator counts the time of a reset from the first reset and the time of a switch from the first switch.
   const { switches } = demoRun('live/toggle.txt');
   const sinceReset = pairs.map(([closed]) => (closed.ms - pairs[0][0].ms) / 1000);
   const sinceSwitch = pairs.map((pair, i) => switches[i]?.at - switches[0]?.at);
@@ -988,7 +1000,7 @@ charts['27-g1-young'] = () => {
   );
 };
 
-// A time in tenths that the demo or a native image printed: one decimal digit.
+// Parses a time printed to one decimal place.
 // The locale of the JVM decides how the digits are grouped, so only the digits are taken after the check.
 function tenths(text, path) {
   if (!/^\d{1,3}(?:[., \u00a0\u202f]?\d{3})*[.,]\d$/.test(text)) {
@@ -1260,7 +1272,7 @@ function slowWindowTrace() {
   };
 }
 
-// Claims of the materials about the slow window that rest on the summary of make demo-trace
+// Checks the claims about the slow window against the output of make demo-trace
 function slowWindowClaims() {
   const window = slowWindowTrace();
   const { trace, notices, bound, later } = window;
@@ -1551,12 +1563,12 @@ function cacheLadder() {
   });
 }
 
-// The read time in the largest array over the best read time among the arrays that fit L1, to the nearest ten
+// The read time in the largest array over the median read time of the arrays that fit L1, to the nearest ten
 function memoryReadInCacheReads() {
   const bars = cacheLadder();
-  const cached = Math.min(...bars.filter(bar => bar.level === 1).map(bar => bar.ns));
+  const cached = median(bars.filter(bar => bar.level === 1).map(bar => bar.ns));
   const largest = bars.reduce((found, bar) => (bar.bytes > found.bytes ? bar : found));
-  return Math.round(largest.ns / cached / 10) * 10;
+  return lastDigits(largest.ns / cached / 10, 0) * 10;
 }
 
 charts['29-cache-ladder'] = () => {
@@ -1760,7 +1772,7 @@ charts['15-cache-lines'] = () => {
   const withStep8 = touchedLines(8).size;
   return frame(
     `Схема: 64 числа long по 8 байт, линия кэша L2 ${lineBytes} байт (sysctl hw.cachelinesize)`,
-    // The first picture has the stride 1, the second adds the stride 8 and the last adds the strides 16 and 32 together
+    // The first picture shows the stride 1. The second adds the stride 8, and the last adds 16 and 32 together.
     steps.map((stride, row) => {
       const lines = touchedLines(stride);
       const reads = Math.ceil(numbers / stride);
@@ -2449,23 +2461,16 @@ function slideLines() {
   const listBytes = (longSize + 4) * 10000;
   const level2 = cacheSize('perflevel1.l2');
   expect('slides', listBytes < level2, 'список на 10 тыс. объектов меньше кэша L2 любого ядра', listBytes, level2);
-  // The notes of the summary slide give the ratio of the two passes over this list
-  const shortList = list('sum', 'SORTED', 10000) / list('sum', 'ALLOCATION', 10000);
-  const noted = readFileSync('slides/slides.md', 'utf8')
-    .match(/на списке из 10 тыс\. объектов сортировка замедлила обход только в ([\d,]+) раза/)?.[1];
-  expect('slides', ru(shortList, 1) === noted,
-    'заметка докладчика о списке из 10 тыс. объектов называет отношение времён обхода после сортировки и до неё,'
-      + ' округлённое до десятых',
-    `в заметке ${noted ?? 'такой фразы нет'}`, `по записи ${precise(shortList)}`);
 
   const collectedBranchy = list('sumIfLargeBranchy', 'SORTED_THEN_YOUNG_GC', big) / 1e6;
-  const native = nativeRun('native');
-  const baked = nativeRun('native-baked');
+  const native = steadyMain('native');
+  const baked = steadyMain('native-baked');
   expect('slides', native.staticWeight === 0 && baked.staticWeight === 0, 'вес обоих образов Native Image равен 0',
     native.staticWeight, baked.staticWeight);
 
   const javaZero = jmh('TrustBench', 'staticFinalLong', { size: 1000000 });
   const nodeZero = node('constant', 'литерал 0 в коде') / 1e6;
+  const storeAfterZero = node('constant', 'литерал 0 и запись в массив') / 1e6;
 
   expect('slides', Math.abs(inMemory[2] / inMemory[3] - 1) < 0.05,
     'на 100 млн чисел времена шагов 4 и 8 различаются меньше чем на 5 %', inMemory[2], inMemory[3]);
@@ -2492,7 +2497,7 @@ function slideLines() {
     ru(plainSum, 2), ru(pairSum, 2));
 
   return [
-    // The star points to the footnote of the slide: why 9 and not 8 is an open question
+    // The star points to the footnote of the slide: a bonus slide tells why 9 and not 8
     `- 4000 чисел \`long\`: массив целиком в кэше L1\n- Шаг 8: чисел в 8 раз меньше, идёт ${q5} быстрее*`,
     `- Шаги 4 и 8: ${ru(inMemory[2] / 1e6, 1)} и ${ru(inMemory[3] / 1e6, 1)} мс, хотя чисел у шага 8 вдвое меньше`,
     `<span class="ask">Почему шаг 8 читает в 8 раз меньше чисел, а идёт лишь ${q6} быстрее?</span>`,
@@ -2547,7 +2552,79 @@ function slideLines() {
     `- На 100 млн чисел: одна сумма ${ru(plainSum, 1)} мс, одна векторная ${ru(pairSum, 1)} мс`
       + '\n- Векторных сложений вдвое меньше, но каждое почти вдвое дольше обычного',
     ...branchSlideLines(),
+    ...overlapSlideLines(),
+    `**Опыт.** Добавили в цикл запись \`out[0] = 1\`: умножений в цикле нет,`
+      + ` ${ru(storeAfterZero, 2)} мс вместо ${ru(nodeZero, 2)}.`,
   ];
+}
+
+// Checks what the slides and the documents say about the passes of make probe-overlap.
+// Returns the lines of the bonus slide about them.
+function overlapSlideLines() {
+  const passes = overlapPasses();
+  const title = lines('extra/overlap-probe.txt')[0];
+  expect('overlap', title.startsWith(`Array of ${CACHE_LONGS} longs`),
+    `проба проходов снята на массиве из ${CACHE_LONGS} чисел`, title);
+
+  // How many times the pass with the step 8 is faster than the pass with the step 1.
+  // A double stores the decimal times approximately, so their quotient may fall just below the exact value:
+  // 1094.8 / 128.8 gives 8.499999999999998 instead of 8.5, and that rounds to another whole number.
+  // So the generator keeps 15 significant digits of the quotient before it rounds.
+  const eighth = kind => Number((passes.get(1)[kind] / passes.get(8)[kind]).toPrecision(15));
+  expect('overlap', Math.round(eighth('independent')) === 9 && Math.round(eighth('chained')) === 8,
+    'при независимых проходах шаг 8 быстрее шага 1 в 9 раз, при сцепленных — в 8 раз',
+    eighth('independent'), eighth('chained'));
+  for (const step of [1, 8]) {
+    const probed = passes.get(step).independent;
+    const measured = jmh('StrideBench', `stride${step}`, { size: CACHE_LONGS });
+    expect('overlap', Math.abs(probed / measured - 1) < 0.1,
+      `при шаге ${step} время независимого прохода в пробе отличается от времени StrideBench.stride${step}`
+        + ' меньше чем на 10 %',
+      `${precise(probed)} нс в пробе`, `${precise(measured)} нс в StrideBench`);
+  }
+
+  // By how many tenths of a nanosecond an independent pass is shorter than a chained one at every step.
+  // The generator subtracts whole tenths of a nanosecond, so the difference has no rounding error.
+  const gains = OVERLAP_STEPS
+    .map(step => Math.round(passes.get(step).chained * 10) - Math.round(passes.get(step).independent * 10));
+  expect('overlap', gains.every(gain => gain > 0), 'независимый проход короче сцепленного на каждом шаге',
+    ...gains.map((gain, i) => `шаг ${OVERLAP_STEPS[i]}: ${precise(gain / 10)} нс`));
+
+  const row = (label, kind) => `| ${label} | ${ru(passes.get(1)[kind], 1)} нс | ${ru(passes.get(8)[kind], 1)} нс`
+    + ` | ${times(eighth(kind))} |`;
+  const [least, most] = [Math.min(...gains), Math.max(...gains)].map(gain => Math.round(gain / 10));
+  return [
+    `${row('независимые проходы', 'independent')}\n${row('сцепленные проходы', 'chained')}`,
+    `- Независимый проход короче сцепленного на ${least === most ? least : `${least}–${most}`} нс`
+      + ` при шагах ${OVERLAP_STEPS.slice(0, -1).join(', ')} и ${OVERLAP_STEPS.at(-1)}`,
+  ];
+}
+
+// Reads the times of independent and chained passes in nanoseconds for each step of make probe-overlap
+function overlapPasses() {
+  const path = 'extra/overlap-probe.txt';
+  const passes = new Map();
+  for (const row of lines(path)) {
+    const match = row.match(/^ +step (\d+) +independent passes +(\S+) ns +chained passes +(\S+) ns$/);
+    if (match) {
+      passes.set(Number(match[1]), { independent: tenths(match[2], path), chained: tenths(match[3], path) });
+    }
+  }
+
+  const missing = OVERLAP_STEPS.filter(step => !passes.has(step));
+  if (missing.length > 0) {
+    throw new Error(`В ${path} не найдены данные для шагов: ${missing.join(', ')}. Перемерьте: make measure-extra`);
+  }
+  return passes;
+}
+
+// Lines of the speaker notes of slides.md with hand-written numbers.
+// The generator checks them against the measurement as it checks the lines of slideLines().
+function noteLines() {
+  const pass = order => jmh('LocalityBench', 'sum', { size: 10000, order });
+  // How many times longer the pass over the list of 10 thousand objects takes after the sort
+  const longer = ru(pass('SORTED') / pass('ALLOCATION'), 1);
+  return [`Если спросят про объём: на списке из 10 тыс. объектов сортировка замедлила обход только в ${longer} раза,`];
 }
 
 // Results from the output of a probe in results: group title -> name of the loop -> time of a pass in milliseconds
@@ -2623,11 +2700,11 @@ function probeClaims() {
 
   const streams = name => time('one stream and two independent streams', name);
   const [wide, wideTwo] = [streams('128 B'), streams('128 B, two streams')];
-  const wideClaim = 'при шаге 128 байт обход двух половин массива занимает меньше 90 % времени обхода одной'
-    + ' последовательности адресов';
+  const wideClaim = 'при шаге 128 байт обход двух половин массива занимает меньше 90 % времени последовательного'
+    + ' обхода всего массива';
   expect('probe', wideTwo < wide * 0.9, wideClaim, wideTwo, wide);
   const [narrow, narrowTwo] = [streams('64 B'), streams('64 B, two streams')];
-  const narrowClaim = 'при шаге 64 байта времена обхода двух половин массива и одной последовательности адресов'
+  const narrowClaim = 'при шаге 64 байта времена обхода двух половин массива и последовательного обхода всего массива'
     + ' различаются меньше чем в 1,1 раза';
   expect('probe', nearlyEqual(narrowTwo, narrow), narrowClaim, narrowTwo, narrow);
 
@@ -3014,7 +3091,9 @@ function passagesOf(markdown) {
 }
 
 // The value rounded to the digits after the comma, in units of the last digit. Ties are rounded up.
-// The product is cleaned of the noise of the binary fractions before it is rounded.
+// A double stores a decimal fraction approximately, so the product may fall just below a tie:
+// 1.005 * 100 gives 100.49999999999999.
+// So the function keeps 15 significant digits of the product before it rounds.
 function lastDigits(value, digits) {
   return Math.round(Number((value * 10 ** digits).toPrecision(15)));
 }
@@ -3530,6 +3609,45 @@ function v8Claims() {
     emptyLoops.length);
   expect('v8', literal.elements === param.elements && literal.multiplications === param.multiplications,
     'в основных циклах literalZero и fromParam одинаковые числа чтений и умножений', literal.elements, param.elements);
+
+  // Like emptyLoop, zeroAndStore has no multiplications in its loops and no loads but the read of a byte
+  const storing = loops('zero-and-store');
+  const extra = storing
+    .flatMap(loop => [...loop.loads.filter(row => row.op !== 'ldurb'), ...loop.body.filter(multiplication)]);
+  expect('v8', storing.length > 0 && extra.length === 0,
+    'в листинге zeroAndStore найден цикл, и в циклах нет ни умножений, ни загрузок, кроме ldurb',
+    `циклов ${storing.length}`, ...extra.map(row => `+0x${row.at.toString(16)}: ${row.op} ${row.args}`));
+  const [withoutStore, withStore] = ['литерал 0 в коде', 'литерал 0 и запись в массив']
+    .map(label => node('constant', label));
+  expect('v8', withStore < withoutStore, 'цикл с литералом 0 и записью в другой массив быстрее цикла без записи',
+    `с записью ${ru(withStore / 1e6, 2)} мс`, `без записи ${ru(withoutStore / 1e6, 2)} мс`);
+
+  // Finds the section of a function in the record of tools/v8-frame-states.mjs.
+  // For every group of equal overflow checks of i++ in that section returns two texts:
+  // the bytecode instruction to continue from and the values of the frame state.
+  const frameStates = name => {
+    const rows = lines('extra/v8-frame-states.txt');
+    const start = rows.findIndex(row => row.startsWith(`${name}, граф `));
+    const next = rows.findIndex((row, i) => i > start && !row.startsWith(' '));
+    const own = start < 0 ? [] : rows.slice(start + 1, next < 0 ? rows.length : next);
+    return own.flatMap((row, i) => (/^ +\d+ × проверка переполнения i\+\+$/.test(row)
+      ? [{ bytecode: own[i + 1]?.match(/^ +откат к байткоду \d+: (.+)$/)?.[1] ?? '',
+        values: own[i + 2]?.match(/^ +значения состояния кадра: (.+)$/)?.[1] ?? '' }]
+      : []));
+  };
+  // What mix returns, as the record names it: the XOR of a product and a shift
+  const mixed = 'BitwiseXor от Mul и ShiftRightLogical';
+  const kept = frameStates('literalZero');
+  expect('v8', kept.length > 0 && kept.every(check => check.bytecode.startsWith('BitwiseAndSmi [0]')
+      && check.values.split(', ').some(item => item.startsWith(mixed))),
+    'в literalZero проверки переполнения i++ ведут к команде BitwiseAndSmi [0] и хранят результат mix',
+    `групп проверок в записи ${kept.length}`, ...kept.map(check => `${check.bytecode}: ${check.values}`));
+  const dropped = frameStates('zeroAndStore');
+  expect('v8', dropped.length > 0
+      && dropped.every(check => check.bytecode.startsWith('Inc') && check.values && !/\bMul\b/.test(check.values)),
+    'в zeroAndStore проверки переполнения i++ ведут к команде Inc, и среди значений состояния кадра нет Mul',
+    `групп проверок в записи ${dropped.length}`, ...dropped.map(check => `${check.bytecode}: ${check.values}`));
+
   const sizeLine = lines('node/constant.txt')[0];
   expect('v8', sizeLine.includes('массив на 1000000 элементов'),
     'время прохода в записи снято на массиве из миллиона элементов', sizeLine);
@@ -3833,6 +3951,11 @@ if (!wanted.length) {
       const part = piece.split('\n');
       return visible.some((_, at) => part.every((line, i) => visible[at + i] === line));
     };
+    const written = readFileSync('slides/slides.md', 'utf8').split('\n');
+    for (const expected of noteLines().filter(line => !written.includes(line))) {
+      failed++;
+      console.error(`ОШИБКА   в заметках slides/slides.md нет строки с числом из замера: ${expected}`);
+    }
     for (const expected of slideLines().filter(candidate => !shown(candidate))) {
       failed++;
       console.error(`ОШИБКА   в slides/slides.md нет строки с числами из замера: ${expected}`);

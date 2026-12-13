@@ -9,8 +9,8 @@
 +0x20: b.ne #+0x198
 +0x24: mov x14, x1
 +0x28: ldr w10, [x1, #0xc]  ; implicit exception: dispatches to +0x178
-+0x2c: cbz w10, #+0x154
-+0x30: sub w12, w10, #1
++0x2c: sub w12, w10, #1
++0x30: cbz w10, #+0x154
 +0x34: cmp w12, w10
 +0x38: b.hs #+0x15c
 +0x3c: sub w13, w10, #0xf
@@ -67,7 +67,7 @@
 +0x108: b.lt #+0x80
 +0x10c: ldr x15, [x28, #0x30]  ; ImmutableOopMap {r14=Oop }
     ;*goto {reexecute=1 rethrow=0 return_oop=0}
-    ; - (reexecute) meetup.cpu.CacheProbe::sum1@19 (line 942)
+    ; - (reexecute) meetup.cpu.CacheProbe::sum1@19 (line 956)
 +0x110: ldr wzr, [x15]  ;   {poll}
 +0x114: cmp w11, w13
 +0x118: b.lt #+0x54
@@ -92,7 +92,7 @@
 +0x164: str w10, [sp]
 +0x168: bl #<outside>  ; ImmutableOopMap {rfp=Oop }
     ;*if_icmpge {reexecute=1 rethrow=0 return_oop=0}
-    ; - (reexecute) meetup.cpu.CacheProbe::sum1@7 (line 942)
+    ; - (reexecute) meetup.cpu.CacheProbe::sum1@7 (line 956)
     ;   {runtime_call UncommonTrapBlob}
 +0x16c: nop  ;   {post_call_nop}
 +0x170: movk xzr, #0x264
@@ -100,7 +100,7 @@
 +0x178: mov w1, #-0xa
 +0x17c: bl #<outside>  ; ImmutableOopMap {}
     ;*arraylength {reexecute=0 rethrow=0 return_oop=0}
-    ; - meetup.cpu.CacheProbe::sum1@6 (line 942)
+    ; - meetup.cpu.CacheProbe::sum1@6 (line 956)
     ;   {runtime_call UncommonTrapBlob}
 +0x180: nop  ;   {post_call_nop}
 +0x184: movk xzr, #0x278
@@ -108,8 +108,8 @@
 +0x18c: adr x8, #+0x144  ;   {internal_word}
 +0x190: str x8, [x28, #0x4c0]
 +0x194: b #<outside>  ;   {runtime_call SafepointBlob}
-+0x198: mov x8, #0x180  ;   {runtime_call Stub::method_entry_barrier}
-+0x19c: movk x8, #0x26b8, lsl #16
++0x198: mov x8, #0xc180  ;   {runtime_call Stub::method_entry_barrier}
++0x19c: movk x8, #0x1dd4, lsl #16
 +0x1a0: movk x8, #1, lsl #32
 +0x1a4: blr x8
 +0x1a8: b #+0x24

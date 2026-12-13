@@ -7,26 +7,26 @@
 <line x1="50" y1="190" x2="1550" y2="190" stroke="#d8dde3" stroke-width="3" stroke-linecap="round"/>
 <text x="60" y="244" font-size="32" font-weight="700" fill="#1f2933" text-anchor="start">3-я секунда: вес сменили на 0</text>
 <rect x="50" y="260" width="1500" height="66" rx="12" fill="#fad9d7"/>
-<text x="76" y="306" font-size="34" font-weight="700" fill="#1f2933" text-anchor="start">3183</text>
-<text x="330" y="306" font-size="34" font-weight="400" fill="#1f2933" text-anchor="start">250</text>
+<text x="76" y="306" font-size="34" font-weight="700" fill="#1f2933" text-anchor="start">3178</text>
+<text x="330" y="306" font-size="34" font-weight="400" fill="#1f2933" text-anchor="start">249</text>
 <text x="600" y="306" font-size="34" font-weight="400" fill="#1f2933" text-anchor="start">4 — C2</text>
 <text x="800" y="306" font-size="30" font-weight="700" fill="#d64545" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">made not entrant</text>
 <text x="1524" y="306" font-size="30" font-weight="400" fill="#1f2933" text-anchor="end">старая версия отброшена</text>
 <rect x="50" y="336" width="1500" height="66" rx="12" fill="#d6efe1"/>
-<text x="76" y="382" font-size="34" font-weight="700" fill="#1f2933" text-anchor="start">3183</text>
-<text x="330" y="382" font-size="34" font-weight="400" fill="#1f2933" text-anchor="start">261</text>
+<text x="76" y="382" font-size="34" font-weight="700" fill="#1f2933" text-anchor="start">3178</text>
+<text x="330" y="382" font-size="34" font-weight="400" fill="#1f2933" text-anchor="start">259</text>
 <text x="600" y="382" font-size="34" font-weight="400" fill="#1f2933" text-anchor="start">4 — C2</text>
 <text x="1524" y="382" font-size="30" font-weight="400" fill="#1f2933" text-anchor="end">новая компиляция</text>
 <text x="60" y="464" font-size="32" font-weight="700" fill="#1f2933" text-anchor="start">6-я секунда: вес сменили на 3</text>
 <rect x="50" y="480" width="1500" height="66" rx="12" fill="#fad9d7"/>
-<text x="76" y="526" font-size="34" font-weight="700" fill="#1f2933" text-anchor="start">6183</text>
-<text x="330" y="526" font-size="34" font-weight="400" fill="#1f2933" text-anchor="start">261</text>
+<text x="76" y="526" font-size="34" font-weight="700" fill="#1f2933" text-anchor="start">6178</text>
+<text x="330" y="526" font-size="34" font-weight="400" fill="#1f2933" text-anchor="start">259</text>
 <text x="600" y="526" font-size="34" font-weight="400" fill="#1f2933" text-anchor="start">4 — C2</text>
 <text x="800" y="526" font-size="30" font-weight="700" fill="#d64545" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">made not entrant</text>
 <text x="1524" y="526" font-size="30" font-weight="400" fill="#1f2933" text-anchor="end">старая версия отброшена</text>
 <rect x="50" y="556" width="1500" height="66" rx="12" fill="#d6efe1"/>
-<text x="76" y="602" font-size="34" font-weight="700" fill="#1f2933" text-anchor="start">6183</text>
-<text x="330" y="602" font-size="34" font-weight="400" fill="#1f2933" text-anchor="start">291</text>
+<text x="76" y="602" font-size="34" font-weight="700" fill="#1f2933" text-anchor="start">6178</text>
+<text x="330" y="602" font-size="34" font-weight="400" fill="#1f2933" text-anchor="start">288</text>
 <text x="600" y="602" font-size="34" font-weight="400" fill="#1f2933" text-anchor="start">4 — C2</text>
 <text x="1524" y="602" font-size="30" font-weight="400" fill="#1f2933" text-anchor="end">новая компиляция</text>
 <text x="50" y="906" font-size="32" fill="#64748b">Журнал -XX:+PrintCompilation в демо, строки метода с циклом. Apple M3</text>

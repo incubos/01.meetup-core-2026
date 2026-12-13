@@ -1,4 +1,4 @@
-Node v26.14.0
+Node v26.15.0
 [marking ADDR <JSFunction withBranch (sfi = ADDR)> for optimization to MAGLEV, ConcurrencyMode::kConcurrent, reason: hot and stable]
 [compiling method ADDR <JSFunction withBranch (sfi = ADDR)> (target MAGLEV) OSR, mode: ConcurrencyMode::kConcurrent]
 [completed compiling ADDR <JSFunction withBranch (sfi = ADDR)> (target MAGLEV) OSR]
@@ -9,37 +9,37 @@ Node v26.14.0
 [compiling method ADDR <JSFunction withBranch (sfi = ADDR)> (target TURBOFAN_JS) OSR, mode: ConcurrencyMode::kConcurrent]
 [completed compiling ADDR <JSFunction withBranch (sfi = ADDR)> (target TURBOFAN_JS) OSR]
 [completed optimizing ADDR <JSFunction withBranch (sfi = ADDR)> (target TURBOFAN_JS) OSR]
-случайный, с if                2.99 мс
+случайный, с if                2.66 мс
 [marking ADDR <JSFunction withoutBranch (sfi = ADDR)> for optimization to MAGLEV, ConcurrencyMode::kConcurrent, reason: hot and stable]
 [compiling method ADDR <JSFunction withoutBranch (sfi = ADDR)> (target MAGLEV) OSR, mode: ConcurrencyMode::kConcurrent]
 [completed compiling ADDR <JSFunction withoutBranch (sfi = ADDR)> (target MAGLEV) OSR]
 [marking ADDR <JSFunction withoutBranch (sfi = ADDR)> for optimization to TURBOFAN_JS, ConcurrencyMode::kConcurrent, reason: hot and stable]
-[compiling method ADDR <JSFunction withoutBranch (sfi = ADDR)> (target TURBOFAN_JS) OSR, mode: ConcurrencyMode::kConcurrent]
 [compiling method ADDR <JSFunction withoutBranch (sfi = ADDR)> (target TURBOFAN_JS), mode: ConcurrencyMode::kConcurrent]
-[completed compiling ADDR <JSFunction withoutBranch (sfi = ADDR)> (target TURBOFAN_JS) OSR]
-[completed optimizing ADDR <JSFunction withoutBranch (sfi = ADDR)> (target TURBOFAN_JS) OSR]
 [completed compiling ADDR <JSFunction withoutBranch (sfi = ADDR)> (target TURBOFAN_JS)]
 [completed optimizing ADDR <JSFunction withoutBranch (sfi = ADDR)> (target TURBOFAN_JS)]
-случайный, без if              0.59 мс
+[compiling method ADDR <JSFunction withoutBranch (sfi = ADDR)> (target TURBOFAN_JS) OSR, mode: ConcurrencyMode::kConcurrent]
+[completed compiling ADDR <JSFunction withoutBranch (sfi = ADDR)> (target TURBOFAN_JS) OSR]
+[completed optimizing ADDR <JSFunction withoutBranch (sfi = ADDR)> (target TURBOFAN_JS) OSR]
+случайный, без if              0.58 мс
 [marking ADDR <JSFunction withBranch (sfi = ADDR)> for optimization to MAGLEV, ConcurrencyMode::kConcurrent, reason: hot and stable]
 [compiling method ADDR <JSFunction withBranch (sfi = ADDR)> (target MAGLEV) OSR, mode: ConcurrencyMode::kConcurrent]
 [completed compiling ADDR <JSFunction withBranch (sfi = ADDR)> (target MAGLEV) OSR]
 [marking ADDR <JSFunction withBranch (sfi = ADDR)> for optimization to TURBOFAN_JS, ConcurrencyMode::kConcurrent, reason: hot and stable]
-[compiling method ADDR <JSFunction withBranch (sfi = ADDR)> (target TURBOFAN_JS), mode: ConcurrencyMode::kConcurrent]
-[completed compiling ADDR <JSFunction withBranch (sfi = ADDR)> (target TURBOFAN_JS)]
-[completed optimizing ADDR <JSFunction withBranch (sfi = ADDR)> (target TURBOFAN_JS)]
 [compiling method ADDR <JSFunction withBranch (sfi = ADDR)> (target TURBOFAN_JS) OSR, mode: ConcurrencyMode::kConcurrent]
+[compiling method ADDR <JSFunction withBranch (sfi = ADDR)> (target TURBOFAN_JS), mode: ConcurrencyMode::kConcurrent]
 [completed compiling ADDR <JSFunction withBranch (sfi = ADDR)> (target TURBOFAN_JS) OSR]
 [completed optimizing ADDR <JSFunction withBranch (sfi = ADDR)> (target TURBOFAN_JS) OSR]
-отсортированный, с if          0.65 мс
+[completed compiling ADDR <JSFunction withBranch (sfi = ADDR)> (target TURBOFAN_JS)]
+[completed optimizing ADDR <JSFunction withBranch (sfi = ADDR)> (target TURBOFAN_JS)]
+отсортированный, с if          0.64 мс
 [marking ADDR <JSFunction withoutBranch (sfi = ADDR)> for optimization to MAGLEV, ConcurrencyMode::kConcurrent, reason: hot and stable]
 [compiling method ADDR <JSFunction withoutBranch (sfi = ADDR)> (target MAGLEV) OSR, mode: ConcurrencyMode::kConcurrent]
 [completed compiling ADDR <JSFunction withoutBranch (sfi = ADDR)> (target MAGLEV) OSR]
 [marking ADDR <JSFunction withoutBranch (sfi = ADDR)> for optimization to TURBOFAN_JS, ConcurrencyMode::kConcurrent, reason: hot and stable]
+[compiling method ADDR <JSFunction withoutBranch (sfi = ADDR)> (target TURBOFAN_JS) OSR, mode: ConcurrencyMode::kConcurrent]
 [compiling method ADDR <JSFunction withoutBranch (sfi = ADDR)> (target TURBOFAN_JS), mode: ConcurrencyMode::kConcurrent]
 [completed compiling ADDR <JSFunction withoutBranch (sfi = ADDR)> (target TURBOFAN_JS)]
 [completed optimizing ADDR <JSFunction withoutBranch (sfi = ADDR)> (target TURBOFAN_JS)]
-[compiling method ADDR <JSFunction withoutBranch (sfi = ADDR)> (target TURBOFAN_JS) OSR, mode: ConcurrencyMode::kConcurrent]
 [completed compiling ADDR <JSFunction withoutBranch (sfi = ADDR)> (target TURBOFAN_JS) OSR]
 [completed optimizing ADDR <JSFunction withoutBranch (sfi = ADDR)> (target TURBOFAN_JS) OSR]
-отсортированный, без if        0.59 мс
+отсортированный, без if        0.58 мс

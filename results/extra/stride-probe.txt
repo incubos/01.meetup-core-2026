@@ -1,81 +1,81 @@
 Array of 100 million longs, best of 9 passes
 step in bytes, one read per step
-  64 B                         12.102 ms    1.94 ns per block
-  72 B                         12.099 ms    1.94 ns per block
-  80 B                         12.020 ms    1.92 ns per block
-  96 B                         12.017 ms    1.92 ns per block
-  112 B                        11.917 ms    1.91 ns per block
-  120 B                        11.936 ms    1.91 ns per block
-  128 B                        18.726 ms    3.00 ns per block
-  136 B                        18.807 ms    3.20 ns per block
-  160 B                        18.364 ms    3.67 ns per block
-  192 B                        13.661 ms    3.28 ns per block
-  256 B                        10.061 ms    3.22 ns per block
-  384 B                         9.087 ms    4.36 ns per block
-  512 B                         5.468 ms    3.50 ns per block
+  64 B                         11.950 ms    1.91 ns per block
+  72 B                         11.932 ms    1.91 ns per block
+  80 B                         11.909 ms    1.91 ns per block
+  96 B                         11.878 ms    1.90 ns per block
+  112 B                        11.839 ms    1.89 ns per block
+  120 B                        11.837 ms    1.89 ns per block
+  128 B                        18.610 ms    2.98 ns per block
+  136 B                        18.633 ms    3.17 ns per block
+  160 B                        18.073 ms    3.61 ns per block
+  192 B                        13.478 ms    3.23 ns per block
+  256 B                        10.246 ms    3.28 ns per block
+  384 B                         9.040 ms    4.34 ns per block
+  512 B                         5.533 ms    3.54 ns per block
 the same step as a literal and as a variable
-  64 B literal                 11.863 ms    1.90 ns per block
-  64 B                         12.224 ms    1.96 ns per block
-  128 B literal                15.948 ms    2.55 ns per block
-  128 B                        19.006 ms    3.04 ns per block
-  256 B literal                 8.990 ms    2.88 ns per block
-  256 B                        10.243 ms    3.28 ns per block
+  64 B literal                 11.826 ms    1.89 ns per block
+  64 B                         11.990 ms    1.92 ns per block
+  128 B literal                16.002 ms    2.56 ns per block
+  128 B                        18.609 ms    2.98 ns per block
+  256 B literal                 9.132 ms    2.92 ns per block
+  256 B                        10.073 ms    3.22 ns per block
 step of 128 bytes, which longs of the block are read
-  128 B literal                15.943 ms    2.55 ns per block
-  128 B, second half only      16.046 ms    2.57 ns per block
-  128 B, both halves           12.110 ms    1.94 ns per block
-  128 B, two neighbours        26.138 ms    4.18 ns per block
-  128 B, four reads            12.264 ms    1.96 ns per block
+  128 B literal                16.009 ms    2.56 ns per block
+  128 B, second half only      16.085 ms    2.57 ns per block
+  128 B, both halves           11.961 ms    1.91 ns per block
+  128 B, two neighbours        25.904 ms    4.14 ns per block
+  128 B, four reads            12.017 ms    1.92 ns per block
 one stream and two independent streams
-  64 B                         12.202 ms    1.95 ns per block
-  64 B, two streams            11.786 ms    1.89 ns per block
-  128 B                        18.858 ms    3.02 ns per block
-  128 B, two streams           15.662 ms    2.51 ns per block
-  256 B                        10.372 ms    3.32 ns per block
-  256 B, two streams            8.788 ms    2.81 ns per block
+  64 B                         11.996 ms    1.92 ns per block
+  64 B, two streams            11.766 ms    1.88 ns per block
+  128 B                        18.937 ms    3.03 ns per block
+  128 B, two streams           15.188 ms    2.43 ns per block
+  256 B                        10.216 ms    3.27 ns per block
+  256 B, two streams            8.567 ms    2.74 ns per block
 forward and backward
-  64 B                         12.124 ms    1.94 ns per block
-  64 B, backward               12.112 ms    1.94 ns per block
-  128 B                        19.288 ms    3.09 ns per block
-  128 B, backward              19.102 ms    3.06 ns per block
+  64 B                         12.010 ms    1.92 ns per block
+  64 B, backward               11.992 ms    1.92 ns per block
+  128 B                        18.620 ms    2.98 ns per block
+  128 B, backward              18.906 ms    3.02 ns per block
 step of 128 bytes and one extra read every 64 iterations
-  128 B, no periodic read      28.838 ms    4.61 ns per block
-  128 B, extra read at 64 B    11.971 ms    1.92 ns per block
-  128 B, extra read at -64 B   12.009 ms    1.92 ns per block
-  128 B, extra read at 128 B   24.220 ms    3.88 ns per block
-  128 B, extra read at 256 B   24.274 ms    3.88 ns per block
-  128 B, extra read at 32 B    24.176 ms    3.87 ns per block
-  128 B, extra read at 8192 B   24.161 ms    3.87 ns per block
-  128 B, extra read at 192 B   12.126 ms    1.94 ns per block
-  128 B, extra read at 320 B   12.016 ms    1.92 ns per block
-  128 B, extra read at 8256 B   14.350 ms    2.30 ns per block
+  128 B, no periodic read      27.964 ms    4.47 ns per block
+  128 B, extra read at 64 B    11.901 ms    1.90 ns per block
+  128 B, extra read at -64 B   11.902 ms    1.90 ns per block
+  128 B, extra read at 128 B   23.782 ms    3.81 ns per block
+  128 B, extra read at 256 B   23.915 ms    3.83 ns per block
+  128 B, extra read at 32 B    23.135 ms    3.70 ns per block
+  128 B, extra read at 8192 B   23.506 ms    3.76 ns per block
+  128 B, extra read at 192 B   11.894 ms    1.90 ns per block
+  128 B, extra read at 320 B   11.910 ms    1.91 ns per block
+  128 B, extra read at 8256 B   13.841 ms    2.21 ns per block
 dependent reads, every read waits for the previous one
-  step 64 B                    19.681 ms    1.57 ns per read
-  step 120 B                   14.243 ms    2.14 ns per read
-  step 128 B                   60.701 ms    9.71 ns per read
-  step 136 B                   63.362 ms   10.77 ns per read
-  step 192 B                   61.390 ms   14.73 ns per read
+  step 64 B                    19.512 ms    1.56 ns per read
+  step 120 B                   14.110 ms    2.12 ns per read
+  step 128 B                   59.260 ms    9.48 ns per read
+  step 136 B                   62.709 ms   10.66 ns per read
+  step 192 B                   60.267 ms   14.46 ns per read
 array of 8 MB
-  64 B                          0.073 ms    1.12 ns per block
-  128 B                         0.035 ms    0.53 ns per block
+  64 B                          0.070 ms    1.07 ns per block
+  128 B                         0.035 ms    0.54 ns per block
   256 B                         0.018 ms    0.54 ns per block
 array of 16 MB
-  64 B                          0.154 ms    1.18 ns per block
-  128 B                         0.147 ms    1.12 ns per block
-  256 B                         0.069 ms    1.06 ns per block
+  64 B                          0.141 ms    1.07 ns per block
+  128 B                         0.087 ms    0.66 ns per block
+  256 B                         0.045 ms    0.68 ns per block
 array of 32 MB
-  64 B                          0.398 ms    1.52 ns per block
-  128 B                         0.681 ms    2.60 ns per block
-  256 B                         0.322 ms    2.46 ns per block
+  64 B                          0.406 ms    1.55 ns per block
+  128 B                         0.639 ms    2.44 ns per block
+  256 B                         0.310 ms    2.36 ns per block
 array of 64 MB
-  64 B                          0.959 ms    1.83 ns per block
-  128 B                         1.568 ms    2.99 ns per block
-  256 B                         0.816 ms    3.11 ns per block
+  64 B                          0.995 ms    1.90 ns per block
+  128 B                         1.549 ms    2.95 ns per block
+  256 B                         0.752 ms    2.87 ns per block
 array of 128 MB
-  64 B                          2.015 ms    1.92 ns per block
-  128 B                         3.139 ms    2.99 ns per block
-  256 B                         1.690 ms    3.22 ns per block
+  64 B                          1.995 ms    1.90 ns per block
+  128 B                         3.075 ms    2.93 ns per block
+  256 B                         1.621 ms    3.09 ns per block
 array of 256 MB
-  64 B                          4.046 ms    1.93 ns per block
-  128 B                         6.345 ms    3.03 ns per block
-  256 B                         3.457 ms    3.30 ns per block
+  64 B                          4.016 ms    1.91 ns per block
+  128 B                         6.304 ms    3.01 ns per block
+  256 B                         3.351 ms    3.20 ns per block

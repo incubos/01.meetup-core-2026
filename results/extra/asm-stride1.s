@@ -108,7 +108,7 @@
 +0x18c: str x8, [x28, #0x4c0]
 +0x190: b #<outside>  ;   {runtime_call SafepointBlob}
 +0x194: mov x8, #0xc180  ;   {runtime_call Stub::method_entry_barrier}
-+0x198: movk x8, #0x2051, lsl #16
++0x198: movk x8, #0x1fd4, lsl #16
 +0x19c: movk x8, #1, lsl #32
 +0x1a0: blr x8
 +0x1a4: b #+0x24

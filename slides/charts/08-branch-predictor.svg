@@ -2,7 +2,7 @@
 <rect x="0" y="114" width="1600" height="476" fill="#fff"/>
 <text x="50" y="170" font-size="40" font-weight="700" fill="#1f2933" text-anchor="start">переход</text>
 <text x="50" y="216" font-size="32" font-weight="400" fill="#64748b" text-anchor="start">случайные</text>
-<text x="1550" y="190" font-size="48" font-weight="700" fill="#d64545" text-anchor="end">2,0 мс</text>
+<text x="1550" y="190" font-size="48" font-weight="700" fill="#d64545" text-anchor="end">1,9 мс</text>
 <rect x="360" y="150" width="28" height="50" rx="0" fill="#2563d9"/>
 <rect x="393" y="150" width="28" height="50" rx="0" fill="#2563d9"/>
 <rect x="426" y="150" width="28" height="50" rx="0" fill="#b8c2cc"/>

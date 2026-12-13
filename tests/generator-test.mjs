@@ -1,6 +1,6 @@
 // Runs the generator of the charts on changed inputs.
-// The generator must refuse records, listings and texts that do not confirm a conclusion of the talk
-// and must pass on a change that keeps the conclusions.
+// The generator must refuse records, listings and texts that do not confirm a conclusion of the talk.
+// A case without an expected message changes a record so that every check still holds, and the generator must succeed.
 // Every case changes one input file of a copy of the repository.
 // A case with a chart that must stay also writes a marker into the chart, so a chart drawn anew is seen.
 // The changes find their places by the structure of the files, so they survive a new measurement.
@@ -18,8 +18,11 @@ const slides = 'slides/slides.md';
 const vectorized = 'results/extra/StrideVectorized.json';
 const sums = 'results/extra/VectorSums.json';
 const sumListing = { file: 'results/extra/asm-vector-sum.s', fixture: 'tests/fixtures/asm-vector-sum.s' };
+const overlap = 'results/extra/overlap-probe.txt';
+const storeListing = 'results/extra/asm-v8-zero-and-store.s';
+const frameStates = 'results/extra/v8-frame-states.txt';
 
-// Names a change, so the report of a case tells what the case wrote
+// Gives a change a description, which the report of a case shows
 const named = (name, change) => Object.defineProperty(change, 'name', { value: name });
 
 // Gives the change that keeps the first group of the match and replaces the rest of the match with the value
@@ -39,7 +42,7 @@ const otherNumber = pattern => named(
   }),
 );
 
-// Sets the score of a JMH metric and scales its error, so the relative error stays
+// Sets the score of a JMH metric and scales its error, so the relative error stays the same
 const scale = (metric, score) => {
   metric.scoreError *= score / metric.score;
   metric.score = score;
@@ -101,12 +104,38 @@ const laterLastReset = text => {
 // Adds a second to the time of every line of the JIT log, as after a slower start of the JVM
 const allLinesLater = text => text.replace(/^\d+/gm, ms => Number(ms) + 1000);
 const faster = time => time / 1.4;
+const steadyOnHotSpot = 'HotSpot без JMH: оба веса равны 0, и со static final вызов короче 10 нс на всех трёх размерах';
+const nineAndEight = 'при независимых проходах шаг 8 быстрее шага 1 в 9 раз, при сцепленных — в 8 раз';
+// Gives two times of a step from the record of the overlap probe: first the independent pass, then the chained one
+const passesOf = (text, step) => text
+  .match(new RegExp(`step ${step} +independent passes +([\\d.,]+) ns +chained passes +([\\d.,]+) ns`))
+  .slice(1).map(time => decimal(time));
+// Writes the two times of a step into the record of the overlap probe
+const withPasses = (text, step, independent, chained) => text.replace(
+  new RegExp(`(step ${step} +independent passes +)[\\d.,]+( ns +chained passes +)[\\d.,]+`),
+  (match, before, between) => `${before}${independent.toFixed(1)}${between}${chained.toFixed(1)}`);
+const tenTimesIndependent = named('independent: step 1 / step 8 = 10.4',
+  text => withPasses(text, 8, passesOf(text, 1)[0] / 10.4, passesOf(text, 8)[1]));
+const nineTimesChained = named('chained: step 1 / step 8 = 9.4',
+  text => withPasses(text, 8, passesOf(text, 8)[0], passesOf(text, 1)[1] / 9.4));
+// Doubling all times preserves their ratios when the times are printed to one decimal place
+const slowerPasses = named('all pass times × 2', text => text.replace(
+  /(passes +)([\d.,]+)( ns)/g, (match, before, time, after) => `${before}${(decimal(time) * 2).toFixed(1)}${after}`));
+const longerIndependent = named('step 2: independent = chained + 50 ns',
+  text => withPasses(text, 2, passesOf(text, 2)[1] + 50, passesOf(text, 2)[1]));
+const noWorkWithStore = 'в листинге zeroAndStore найден цикл, и в циклах нет ни умножений, ни загрузок, кроме ldurb';
+const keepsMixed = 'в literalZero проверки переполнения i++ ведут к команде BitwiseAndSmi [0] и хранят результат mix';
+const keepsNoProduct = 'в zeroAndStore проверки переполнения i++ ведут к команде Inc, и среди значений состояния'
+  + ' кадра нет Mul';
+// Adds the result of mix to the last frame state of the record, which belongs to zeroAndStore
+const mixedInLastState = named('the result of mix in the last frame state', text => text.replace(
+  /(значения состояния кадра: [^\n]+)\n$/, '$1, BitwiseXor от Mul и ShiftRightLogical\n'));
 // The version of Node.js of the main measurement, as the generator shows it in its messages
 const measuredNode = `Node ${readFileSync(join(root, 'results/node/version.txt'), 'utf8').split('\n')[0]}`;
-// What the generator says when the note of the summary slide and the record give different ratios
-const notedRatio =
-  'заметка докладчика о списке из 10 тыс. объектов называет отношение времён обхода после сортировки и до неё,'
-  + ' округлённое до десятых';
+// What the generator says when the note of the summary slide and the record give different ratios.
+// The test checks only the text before the number: a new measurement may change the number.
+const notedRatio = 'в заметках slides/slides.md нет строки с числом из замера: Если спросят про объём: на списке из'
+  + ' 10 тыс. объектов сортировка замедлила обход только в ';
 // Writes the ratio 0,5 into that note
 const otherNotedRatio = text => text.replace(
   /(сортировка замедлила обход только в )[\d,]+( раза)/, (match, before, after) => `${before}0,5${after}`);
@@ -120,6 +149,32 @@ const decimal = time => Number(time.replace(',', '.'));
 const slowerMemory = text => text.replace(
   /(512 MB +)([\d.,]+)( ms +)([\d.,]+)/,
   (match, size, ms, unit, ns) => `${size}${(decimal(ms) * 2).toFixed(3)}${unit}${(decimal(ns) * 2).toFixed(2)}`);
+
+// Keeps the median read time of the four arrays that fit L1, because only the two extreme rows change.
+// The row with the shortest read gets a quarter of its pass time,
+// and the row with the longest read gets 2.45 ns per read, just below the limit of 2.5 ns of the generator.
+const widerCachedReads = named('the extreme times of a read in L1 move apart', text => {
+  const rows = ['16 KB', '32 KB', '64 KB', '128 KB']
+    .map(size => text.match(new RegExp(`^ +${size} +([\\d.,]+) ms +([\\d.,]+) ns per read$`, 'm')))
+    .toSorted((a, b) => decimal(a[2]) - decimal(b[2]));
+  // Both columns of a row are computed for one number of reads:
+  // a pass makes as many full cycles over the 128-byte blocks of its array as fit into 30 million reads
+  const timed = ([row, ms], pass) => {
+    const blocks = Number(row.match(/(\d+) KB/)[1]) * 1024 / 128;
+    const reads = blocks * Math.floor(30e6 / blocks);
+    const passed = pass(reads).toFixed(3);
+    return row.replace(ms, () => passed).replace(/[\d.,]+( ns per read)$/, `${(passed * 1e6 / reads).toFixed(2)}$1`);
+  };
+  return text.replace(rows[0][0], () => timed(rows[0], () => decimal(rows[0][1]) / 4))
+    .replace(rows.at(-1)[0], () => timed(rows.at(-1), reads => 2.45 * reads / 1e6));
+});
+// Gives the 48 chains the pass time of the 32 chains plus 10 %.
+// All the chains together make 6 million reads per pass, and the time of a read follows from the pass time.
+const slowerMostChains = named('48 chains: the pass time of 32 chains + 10 %', text => {
+  const passed = (decimal(text.match(/32 chains +([\d.,]+) ms/)[1]) * 1.1).toFixed(3);
+  return text.replace(/(48 chains +)[\d.,]+( ms +)[\d.,]+/,
+    (match, before, between) => `${before}${passed}${between}${(passed / 6).toFixed(2)}`);
+});
 
 // Matches the two lines of a variant of BranchProbe up to and including one number of the second line.
 // The second argument is a pattern of the second line before that number, and the group ends where the number starts.
@@ -238,8 +293,8 @@ const cases = [
   // The time with the flag is beyond the tolerance in both directions: 1.3 times less and 1.3 times more
   { file: vectorized, changes: [strideAgainstMain('4000', 1 / 1.3)], expected: `на массиве из 4000 ${apart}` },
   { file: vectorized, changes: [strideAgainstMain('100000000', 1.3)], expected: `на массиве из 100000000 ${apart}` },
-  // Each case makes one pass of VectorSumBench over 4000 longs 1.4 times slower or faster,
-  // so a ratio of two passes leaves the range that the generator allows.
+  // Each case multiplies or divides a recorded loop time of VectorSumBench by 1.4,
+  // so the ratio of two loop times leaves the allowed range.
   // The first two cases slow down the plain sum and then the vector sum.
   { file: sums, changes: [retimed('oneSum', { size: '4000' }, slower)],
     expected: 'на 4000 числах времена одной векторной и одной обычной суммы различаются меньше чем в 1,15 раза' },
@@ -272,6 +327,13 @@ const cases = [
   { file: 'results/extra/native-baked.txt',
     changes: [after(/(size= +100\D?000 +static final: +)[\d,.\u00a0\u202f]+/, '500.0')],
     expected: 'на всех трёх размерах', args: ['06'] },
+  { file: 'results/extra/steady.txt',
+    changes: [after(/(size= +100\D?000 +static final: +)[\d,.\u00a0\u202f]+/, '50.0')],
+    expected: steadyOnHotSpot, args: ['06'] },
+  { file: 'results/extra/steady.txt', changes: [['static final=0,', 'static final=3,']],
+    expected: steadyOnHotSpot, args: ['06'] },
+  { file: 'results/extra/steady.txt', changes: [['параметр=0', 'параметр=3']],
+    expected: steadyOnHotSpot, args: ['06'] },
   { file: 'results/incomplete', changes: [named('unfinished', () => 'unfinished')],
     expected: 'Полный замер не закончен', args: ['08'], intact: 'slides/charts/08-branch-predictor.svg' },
   { file: 'results/extra/howto-node-dictionary.txt', changes: [[/^Node v[\d.]+$/m, 'Node v0.0.1']],
@@ -290,10 +352,10 @@ const cases = [
   { file: 'results/jmh/LocalityBench.json',
     changes: [retimed('sumIfLargeBranchy', { order: 'SORTED_THEN_YOUNG_GC', size: '10000000' }, fiveTimesSlower)],
     expected: 'обход в порядке добавления более чем втрое дольше обхода после сортировки', args: ['11'] },
-  // The notes of the summary slide give the ratio of the two passes over the list of 10 thousand objects
+  // One case changes the measured ratio for 10,000 objects. The other changes the ratio in the speaker notes.
   { file: 'results/jmh/LocalityBench.json', changes: [retimed('sum', { order: 'SORTED', size: '10000' }, slower)],
     expected: notedRatio },
-  { file: 'slides/slides.md', changes: [otherNotedRatio], expected: `${notedRatio}». Значения: в заметке 0,5, ` },
+  { file: 'slides/slides.md', changes: [otherNotedRatio], expected: notedRatio },
   { file: 'results/jmh/StrideBench.json', changes: [retimed('stride4', { size: '100000000' }, tenthSlower)],
     expected: 'на 100 млн чисел времена шагов 4 и 8 различаются меньше чем на 5 %' },
   { file: 'results/jmh/StrideBench.json', changes: [retimed('stride16', { size: '100000000' }, belowStepEight)],
@@ -330,6 +392,22 @@ const cases = [
   { file: 'results/extra/asm-trust-double.s', changes: [[/(fmul\s+d\d+, d\d+, )d\d+/g, '$1d31']],
     expected: 'в staticFinalDouble умножение на константу 0.0 осталось в цикле' },
   { file: 'results/extra/v8-branch-log.txt', changes: null, expected: 'сначала нужен замер, make node-branch-asm' },
+  // Three changes to the zeroAndStore listing: a multiplication in the loop, a word load in the loop
+  // and no conditional jumps
+  { file: storeListing, changes: [[/adds (w\d+), (w\d+), #0x1 \(1\)/g, 'mul $1, $2, $2']], expected: noWorkWithStore },
+  { file: storeListing, changes: [[/ldurb w(\d+), \[x\d+, #-?\d+\]/g, 'ldr w$1, [x5, x6]']],
+    expected: noWorkWithStore },
+  { file: storeListing, changes: [[/\b(?:cbz|cbnz|tbz|tbnz|b\.\w+) .*$/gm, 'nop']], expected: noWorkWithStore },
+  { file: 'results/node/constant.txt', changes: [after(/(литерал 0 и запись в массив +)[\d.]+/, '9.00')],
+    expected: 'цикл с литералом 0 и записью в другой массив быстрее цикла без записи' },
+  // For literalZero a case changes the operand of BitwiseAndSmi
+  // or replaces the result of mix in the frame state with a product.
+  // For zeroAndStore a case replaces Inc or adds the result of mix to the frame state.
+  { file: frameStates, changes: [['BitwiseAndSmi [0]', 'BitwiseAndSmi [1]']], expected: keepsMixed },
+  { file: frameStates, changes: [[/BitwiseXor от Mul и ShiftRightLogical/g, 'Mul от Parameter и Constant']],
+    expected: keepsMixed },
+  { file: frameStates, changes: [[/: Inc\b/, ': Star0']], expected: keepsNoProduct },
+  { file: frameStates, changes: [mixedInLastState], expected: keepsNoProduct },
   { file: 'results/extra/asm-v8-with-branch.s', changes: [[/b\.lt/g, 'b.ge']],
     expected: 'в цикле Node.js с if за сравнением элемента стоит переход через сложение' },
   { file: 'results/extra/asm-v8-without-branch.s', changes: [[/cset/g, 'csinc']],
@@ -353,6 +431,22 @@ const cases = [
     expected: '«Загадка: те же линии, разное время» ссылается на несуществующий файл' },
   { file: 'results/extra/cache-sizes.txt', changes: [[/(perflevel0\.l1dcachesize: )\d+/, '$116384']],
     expected: 'массив из 4000 чисел помещается в L1' },
+  { file: overlap, changes: [['Array of 4000 longs', 'Array of 8000 longs']],
+    expected: 'проба проходов снята на массиве из 4000 чисел' },
+  { file: overlap, changes: [[/^ +step 4 .*\n/m, '']],
+    expected: 'extra/overlap-probe.txt не найдены данные для шагов: 4' },
+  { file: overlap, changes: [tenTimesIndependent], expected: nineAndEight },
+  { file: overlap, changes: [nineTimesChained], expected: nineAndEight },
+  { file: overlap, changes: [slowerPasses],
+    expected: 'при шаге 1 время независимого прохода в пробе отличается от времени StrideBench.stride1 меньше чем на'
+      + ' 10 %' },
+  { file: overlap, changes: [longerIndependent], expected: 'независимый проход короче сцепленного на каждом шаге' },
+  { file: slides, changes: [otherNumber(/(\| независимые проходы \| )(\d+,\d)/)],
+    expected: `${slideLine} с числами из замера: | независимые проходы` },
+  { file: slides, changes: [otherNumber(/(Независимый проход короче сцепленного на )(\d+)/)],
+    expected: `${slideLine} с числами из замера: - Независимый проход короче сцепленного на` },
+  { file: slides, changes: [otherNumber(/(умножений в цикле нет, )(\d+,\d+)/)],
+    expected: `${slideLine} с числами из замера: **Опыт.** Добавили в цикл запись` },
   { file: 'results/extra/cache-sizes.txt', changes: [[/(perflevel1\.l1dcachesize: )\d+/, '$116384']],
     expected: 'массив из 4000 чисел помещается в L1' },
   { file: 'results/extra/cache-sizes.txt', changes: [[/(perflevel1\.l2cachesize: )\d+/, '$1131072']],
@@ -367,6 +461,9 @@ const cases = [
     expected: 'в массивах не больше L1 чтение быстрее, чем в любом массиве больше L1' },
   { file: 'results/extra/cache-probe.txt', changes: [rowTimes('16 MB', '32 MB')],
     expected: 'в массивах не больше L2 чтение быстрее, чем в любом массиве больше L2' },
+  { file: 'results/extra/cache-probe.txt', changes: [widerCachedReads], expected: null },
+  { file: 'results/extra/cache-probe.txt', changes: [slowerMostChains],
+    expected: 'лучшие времена 32 и 48 цепочек различаются меньше чем на 2 %' },
   { file: 'results/extra/cache-probe.txt', changes: [slowerMemory],
     expected: `${slideLine} с числами из замера: **Вывод.** Одно чтение из памяти` },
   { file: 'results/extra/gc-layout.txt',
@@ -436,7 +533,6 @@ const run = args => {
   return { status: result.status, errors };
 };
 
-// What a change writes: the name of a function or the pattern and its replacement
 const written = change => (typeof change === 'function' ? change.name : `${change[0]} → ${change[1]}`);
 
 let failed = 0;

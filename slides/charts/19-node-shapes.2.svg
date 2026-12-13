@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="612" viewBox="0 154 1600 612" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
 <rect x="0" y="154" width="1600" height="612" fill="#fff"/>
 <line x1="36" y1="640" x2="864" y2="640" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
-<rect x="108.33333333333333" y="527.7566539923954" width="136.66666666666666" height="112.24334600760456" rx="0" fill="#2563d9"/>
-<text x="176.66666666666666" y="509.7566539923954" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">0,72</text>
+<rect x="108.33333333333333" y="529.7348484848485" width="136.66666666666666" height="110.2651515151515" rx="0" fill="#2563d9"/>
+<text x="176.66666666666666" y="511.7348484848485" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">0,71</text>
 <text x="176.66666666666666" y="686" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">1 форма</text>
-<rect x="381.6666666666667" y="449.80988593155894" width="136.66666666666666" height="190.19011406844106" rx="0" fill="#64707d"/>
-<text x="450" y="431.80988593155894" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">1,22</text>
+<rect x="381.6666666666667" y="450.530303030303" width="136.66666666666666" height="189.46969696969697" rx="0" fill="#64707d"/>
+<text x="450" y="432.530303030303" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">1,22</text>
 <text x="450" y="686" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">4 формы</text>
 <text x="940" y="250" font-size="38" font-weight="400" fill="#1f2933" text-anchor="start">Объекты в массиве:</text>
 <text x="940" y="320" font-size="44" font-weight="700" fill="#2563d9" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">{ x, y }</text>

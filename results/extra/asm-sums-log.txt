@@ -1,16 +1,16 @@
 sums of all longs of an array of 64 KB and of an array of 100 million longs
   64 KB, 1 sum                                  2.220 ms    0.265 ns per read
-  64 KB, 1 sum, two longs per iteration         2.217 ms    0.264 ns per read
-  64 KB, 1 sum, xor outside the sum             2.222 ms    0.265 ns per read
-  64 KB, 1 sum, xor inside the sum              4.428 ms    0.528 ns per read
-  64 KB, 2 sums                                 1.128 ms    0.134 ns per read
-  64 KB, 4 sums                                 0.726 ms    0.087 ns per read
-  64 KB, 8 sums                                 0.664 ms    0.079 ns per read
-  100M longs, 1 sum                            26.626 ms    0.266 ns per read
-  100M longs, 1 sum, two longs per iteration   26.610 ms    0.266 ns per read
-  100M longs, 1 sum, xor outside the sum       26.725 ms    0.267 ns per read
-  100M longs, 1 sum, xor inside the sum        53.052 ms    0.531 ns per read
-  100M longs, 2 sums                           14.332 ms    0.143 ns per read
-  100M longs, 4 sums                           13.868 ms    0.139 ns per read
-  100M longs, 8 sums                           13.566 ms    0.136 ns per read
-  100M longs, 1 sum, every eighth long         12.229 ms    0.978 ns per read
+  64 KB, 1 sum, two longs per iteration         2.220 ms    0.265 ns per read
+  64 KB, 1 sum, xor outside the sum             2.225 ms    0.265 ns per read
+  64 KB, 1 sum, xor inside the sum              4.130 ms    0.492 ns per read
+  64 KB, 2 sums                                 1.142 ms    0.136 ns per read
+  64 KB, 4 sums                                 0.713 ms    0.085 ns per read
+  64 KB, 8 sums                                 0.665 ms    0.079 ns per read
+  100M longs, 1 sum                            26.591 ms    0.266 ns per read
+  100M longs, 1 sum, two longs per iteration   26.547 ms    0.265 ns per read
+  100M longs, 1 sum, xor outside the sum       26.648 ms    0.266 ns per read
+  100M longs, 1 sum, xor inside the sum        53.042 ms    0.530 ns per read
+  100M longs, 2 sums                           13.638 ms    0.136 ns per read
+  100M longs, 4 sums                           12.339 ms    0.123 ns per read
+  100M longs, 8 sums                           12.334 ms    0.123 ns per read
+  100M longs, 1 sum, every eighth long         11.818 ms    0.945 ns per read
