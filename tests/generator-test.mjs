@@ -54,6 +54,12 @@ const scale = (metric, score) => {
   metric.score = score;
 };
 
+// Changes the recorded duration of the pass after the sort in the section of node/locality.js with the default settings
+const nodeSortedAt = multiple => named(`node/locality: time after the sort ≈ ${multiple} × time before it`, text => {
+  const created = Number(text.match(/объекты в порядке создания +([\d.]+)/)[1]);
+  return text.replace(/(объекты после сортировки +)[\d.]+/, `$1${(created * multiple).toFixed(1)}`);
+});
+
 // The record of sumIfLarge where the time on the sorted data is the given share of the time on the random data
 const sortedAt = share => named(`sumIfLarge: sorted time = ${share} × random time`, text => {
   const rows = JSON.parse(text);
@@ -401,6 +407,10 @@ const cases = [
     changes: [['mov   x0, xzr                  ; s = 0;  // s: x0',
       'mov   x0, x1                   ; s = 0;  // s: x0']],
     expected: 'не повторяет results/extra/asm-score-static.s' },
+  { file: slides, changes: [['reason: <mark>wrong map</mark>', 'reason: <mark>wrong type</mark>']],
+    expected: 'не повторяет results/extra/howto-node-deopt.txt' },
+  { file: slides, changes: [['<mark>&lt;JSFunction getX&gt;</mark>', '<mark><JSFunction getX></mark>']],
+    expected: 'содержит знак <: его нужно записать как &lt;' },
   { file: 'results/extra/asm-trust-double.s', changes: [[/(fmul\s+d\d+, d\d+, )d\d+/g, '$1d31']],
     expected: 'в staticFinalDouble умножение на константу 0.0 осталось в цикле' },
   { file: 'results/extra/v8-branch-log.txt', changes: null, expected: 'сначала нужен замер, make node-branch-asm' },
@@ -457,6 +467,26 @@ const cases = [
     expected: `${slideLine} с числами из замера: | независимые проходы` },
   { file: slides, changes: [otherNumber(/(Независимый проход короче сцепленного на )(\d+)/)],
     expected: `${slideLine} с числами из замера: - Независимый проход короче сцепленного на` },
+  { file: slides, changes: [otherNumber(/(\*\*×)(\d+)(?=\*\*\n\nизменили порядок ссылок)/)],
+    expected: `${slideLine} с числами из замера: <span class="part memory"></span>` },
+  { file: slides, changes: [otherNumber(/(\*\*×)(\d+(?:,\d)?)(?=\*\*\n\nпереход стал предсказуемым)/)],
+    expected: `${slideLine} с числами из замера: <span class="part cpu"></span>` },
+  { file: slides, changes: [otherNumber(/(\| `s = \(s \+ a\[i\]\) \^ m` \| )(\d+,\d+)/)],
+    expected: `${slideLine} с числами из замера: | Цикл, 100 млн чисел` },
+  { file: slides, changes: [otherNumber(/(\| 3 \| \d+(?:,\d+)? мс \| )(\d+(?:,\d+)?)/)],
+    expected: `${slideLine} с числами из замера: | Вес, массив на 10 млн` },
+  { file: 'results/jmh/TogglesBench.json',
+    changes: [retimed('staticFinal', { weight: '3', size: '10000000' }, fiftyNanoseconds)],
+    expected: 'с весом 3 вызов со static final на 10 млн элементов дольше 1 мс». Значения: 0,00005' },
+  { file: slides, changes: [otherNumber(/(После сборки все )(\d+)/)],
+    expected: `${slideLine} с числами из замера: **Вывод.** После сборки все` },
+  { file: slides, changes: [otherNumber(/(на 64 байта дальше, проход ускоряется: с )(\d+,\d)/)],
+    expected: '\n- Если раз в 16 тысяч итераций читать ещё число на 64 байта дальше' },
+  // Two slides repeat the line about step 16, and the generator refuses another step number in either copy
+  { file: slides, changes: [otherNumber(/(вместо двух, а идёт [^\n]+ шага )(\d)(?=\n- Если раз в 16 тысяч)/)],
+    expected: '\n- Если раз в 16 тысяч итераций читать ещё число на 64 байта дальше' },
+  { file: slides, changes: [otherNumber(/(вместо двух, а идёт [^\n]+ шага )(\d)(?=\n- Если изредка)/)],
+    expected: '\n- Если изредка читать ещё и вторую 64-байтную половину' },
   { file: slides, changes: [otherNumber(/(в кэше L1, шаг 8 был быстрее в )(\d+)/)],
     expected: `${slideLine} с числами из замера: - На 4000 числах, в кэше L1` },
   { file: slides, changes: [otherNumber(/(обход с чтением `x` стал в )(\d+)/)],
@@ -471,6 +501,21 @@ const cases = [
     expected: 'список на 10 тыс. объектов меньше кэша L2' },
   { file: 'results/extra/native.txt', changes: [['static final=0,', 'static final=3,']],
     expected: 'вес обоих образов Native Image равен 0' },
+  { file: 'results/extra/native.txt',
+    changes: [after(/(size= +10\D?000\D?000 +static final: +)[\d,.\u00a0\u202f]+/, '50.0')],
+    expected: 'цикл со static final остаётся, вызов дольше 1 мс». Значения: 0,00005', args: ['06'] },
+  { file: 'results/extra/native-baked.txt',
+    changes: [after(/(size= +10\D?000\D?000 .+параметр: +)[\d,.\u00a0\u202f]+/, '50.0')],
+    expected: 'цикл с параметром остаётся, вызов дольше 1 мс». Значения: 0,00005', args: ['06'] },
+  { file: 'results/node/locality.txt', changes: [['10 млн объектов', '1 млн объектов']],
+    expected: '09: замер не подтверждает «в опыте Node.js 10 млн объектов»', args: ['09'],
+    intact: 'slides/charts/09-list-sum-times.svg' },
+  { file: 'results/node/locality.txt', changes: [['10 млн объектов', '1 млн объектов']],
+    expected: '21: замер не подтверждает «в опыте Node.js 10 млн объектов»', args: ['21'],
+    intact: 'slides/charts/21-node-gc.svg' },
+  { file: 'results/node/locality.txt', changes: [nodeSortedAt(1.9)],
+    expected: 'в Node после сортировки время обхода выросло более чем вдвое', args: ['09'],
+    intact: 'slides/charts/09-list-sum-times.svg' },
   { file: 'results/jmh/StrideBench.json', changes: [fasterInCache],
     expected: 'превышает время в L1 меньше чем на 10 %' },
   { file: 'results/extra/cache-sizes.txt', changes: [[/(perflevel0\.l2cachesize: )\d+/, '$11099511627776']],

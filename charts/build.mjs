@@ -356,10 +356,10 @@ function text(x, y, content, { size = 26, weight = 400, fill = C.ink, anchor = '
   return `<text x="${x}" y="${y}" ${look}>${esc(content)}</text>`;
 }
 
-function rect(x, y, width, height, fill, { radius = 0, stroke } = {}) {
+function rect(x, y, width, height, fill, { radius = 0, stroke, thick = 2 } = {}) {
   drawnTop = Math.min(drawnTop, y);
   drawnBottom = Math.max(drawnBottom, y + height);
-  const border = stroke ? ` stroke="${stroke}" stroke-width="2"` : '';
+  const border = stroke ? ` stroke="${stroke}" stroke-width="${thick}"` : '';
   const size = `width="${width}" height="${Math.max(height, 0)}"`;
   return `<rect x="${x}" y="${y}" ${size} rx="${radius}" fill="${fill}"${border}/>`;
 }
@@ -431,7 +431,7 @@ function forecastLegend(x, y) {
 
 // Vertical bars with a number above each one. A bar label is a string or a list of lines.
 // The mark field draws the red forecast bar.
-function vbars({ bars, digits, x0 = 80, x1 = 1560, base = 700, share = 0.6, valueAtBar = false }) {
+function vbars({ bars, digits, unit, x0 = 80, x1 = 1560, base = 700, share = 0.6, valueAtBar = false }) {
   const top = 230;
   const max = Math.max(...bars.flatMap(bar => [bar.value, bar.mark ?? 0]));
   const slot = (x1 - x0) / bars.length;
@@ -450,12 +450,16 @@ function vbars({ bars, digits, x0 = 80, x1 = 1560, base = 700, share = 0.6, valu
         bar.step,
         rect(center - width / 2, barTop, width, height(bar.value), bar.color ?? C.bar),
         bar.mark === undefined ? [] : line(center - reach, markY, center + reach, markY, C.red, { width: 7 }),
-        text(center, valueTop(barTop, markY) - 18, ru(bar.value, digits), { size: 42, weight: 700, anchor: 'middle' }),
+        text(center, valueTop(barTop, markY) - 18, measured(bar.value, digits, unit),
+          { size: 42, weight: 700, anchor: 'middle' }),
         [bar.label].flat().map((part, n) => text(center, base + 46 + n * 42, part, { size: 34, anchor: 'middle' })),
       );
     }),
   ];
 }
+
+// The shared unit of a chart whose bars stand too close for a unit at every value
+const unitLabel = (x, y, unit, anchor = 'start') => text(x, y, unit, { size: 36, weight: 700, anchor, fill: C.muted });
 
 // Groups of vertical bars with a label under every group
 function groupedBars({ groups, digits, base = 640, top = 210, width = 150 }) {
@@ -491,7 +495,7 @@ function groupedBars({ groups, digits, base = 640, top = 210, width = 150 }) {
 }
 
 // Horizontal bars: a label on the left in one or several lines, a number to the right of the bar
-function hbars({ rows, digits, x0 = 600, step: pitch = 150, thick = 84 }) {
+function hbars({ rows, digits, unit, x0 = 600, step: pitch = 150, thick = 84 }) {
   const [x1, y0] = [1380, 180];
   const max = Math.max(...rows.map(row => row.value));
   return rows.map((row, i) => {
@@ -502,15 +506,17 @@ function hbars({ rows, digits, x0 = 600, step: pitch = 150, thick = 84 }) {
       row.step,
       row.label.map((part, n) => text(x0 - 24, labelTop + n * 44, part, { size: 36, anchor: 'end' })),
       rect(x0, y, width, thick, row.color),
-      text(x0 + width + 20, y + thick / 2 + 16, ru(row.value, digits), { size: 46, weight: 700 }),
+      text(x0 + width + 20, y + thick / 2 + 16, measured(row.value, digits, unit), { size: 46, weight: 700 }),
     );
   });
 }
 
+const measured = (value, digits, unit) => (unit ? `${ru(value, digits)} ${unit}` : ru(value, digits));
+
 // A table of three columns: what, explanation, time.
 // Green rows mark calls that do not walk the array, and red rows mark calls that walk it.
-function table({ head, rows, x2 = 690 }) {
-  const [y0, pitch] = [200, 128];
+function table({ head, rows, x2 = 690, pitch = 128 }) {
+  const y0 = 200;
   return [
     text(60, y0 - 30, head[0], { size: 30, fill: C.muted }),
     text(x2, y0 - 30, head[1], { size: 30, fill: C.muted }),
@@ -578,18 +584,30 @@ function memoryPanel({ x, top, heading, values, targets, color, message }) {
   const objectTop = refTop + 150;
   const center = index => x + index * pitch + 38;
   const middle = x + (values.length * pitch - 10) / 2;
+  const reference = (index, fill, frame) => rect(x + index * pitch, refTop, 76, 62, fill, frame);
+  const object = (index, fill, frame) => rect(x + index * pitch, objectTop, 76, 80, fill, { radius: 10, ...frame });
+  const link = (index, target, stroke, width) =>
+    arrow(center(index), refTop + 31, center(target), objectTop - 4, stroke, width);
+
   return [
     text(middle, top + 22, heading, { size: 42, weight: 700, anchor: 'middle' }),
     text(x, top + 70, 'массив ссылок в ArrayList', { size: 32, fill: C.muted }),
     values.map((_, index) => [
-      rect(x + index * pitch, refTop, 76, 62, '#fff', { stroke: C.ink }),
+      reference(index, '#fff', { stroke: C.ink }),
       `<circle cx="${center(index)}" cy="${refTop + 31}" r="7" fill="${C.ink}"/>`,
     ]),
     values.map((value, index) => [
-      rect(x + index * pitch, objectTop, 76, 80, C.blueBg, { radius: 10, stroke: C.blue }),
+      object(index, C.blueBg, { stroke: C.blue }),
       text(center(index), objectTop + 51, value, { size: 30, weight: 700, anchor: 'middle' }),
     ]),
-    targets.map((target, index) => arrow(center(index), refTop + 31, center(target), objectTop - 4, color, 5)),
+    targets.map((target, index) => link(index, target, color, 5)),
+    // The first object of LONG_VALUES keeps its dark frame in every panel,
+    // and the reference to it is drawn over the others
+    targets.map((target, index) => (values[target] === LONG_VALUES[0] ? [
+      reference(index, 'none', { stroke: C.ink, thick: 6 }),
+      object(target, 'none', { stroke: C.ink, thick: 6 }),
+      link(index, target, C.ink, 9),
+    ] : [])),
     text(x, objectTop + 124, 'объекты Long в куче, адреса растут вправо', { size: 32, fill: C.muted }),
     text(middle, objectTop + 188, message, { size: 38, weight: 700, anchor: 'middle', fill: color }),
   ];
@@ -693,14 +711,14 @@ charts['06-jit-vs-aot'] = () => {
   const started = steadyMain('native');
   expect('06', started.staticWeight === 0 && started.parameterWeight === 0, 'native: вес 0 при запуске');
   expect('06', started.big.staticFinal > 1e6, 'Native Image: цикл со static final остаётся, вызов дольше 1 мс',
-    started.big.staticFinal);
+    started.big.staticFinal / 1e6);
   // The weight 0 is baked at build time and the weight 3 passed at start does not reach static final
   const baked = steadyMain('native-baked');
   expect('06', baked.staticWeight === 0 && baked.parameterWeight === 3, 'native-baked: зашит 0, при запуске 3');
   expect('06', baked.big.staticFinal < 100, 'Native Image: с зашитым весом прохода по массиву нет, вызов короче 100 нс',
     baked.big.staticFinal);
   expect('06', baked.big.parameter > 1e6, 'Native Image: цикл с параметром остаётся, вызов дольше 1 мс',
-    baked.big.parameter);
+    baked.big.parameter / 1e6);
   const lengths = [1000, 100000, 10000000];
   const sizes = lengths.map(size => baked.bySize.get(size));
   expect('06', sizes.every(row => row && row.staticFinal < 10),
@@ -892,6 +910,7 @@ charts['23-java-flags'] = () => {
     table({
       head: ['Где лежит флаг', 'Что происходит', 'Вызов'],
       x2: 720,
+      pitch: 100,
       rows: [
         row('staticFinalFlag', 'static final boolean', 'обхода нет', true),
         row('plainField', 'boolean-поле', 'флаг прочитан один раз: обхода нет', true, 1),
@@ -1409,10 +1428,10 @@ charts['05-live-toggle'] = () => {
   const seconds = Math.ceil(windows.at(-1).end);
   const left = 210;
   const right = 1550;
-  const bottom = 690;
+  const bottom = 560;
   const top = 150;
   const x = t => left + (right - left) * t / seconds;
-  const y = ns => bottom - Math.log10(Math.max(ns, 1)) * 90;
+  const y = ns => bottom - Math.log10(Math.max(ns, 1)) * 64;
   // Periods of a constant weight: from the start to the first switch, then from switch to switch
   const periods = [{ at: 0, weight: windows[0].weight }, ...switches]
     .map((change, i, all) => ({ from: change.at, to: all[i + 1]?.at ?? seconds, weight: change.weight }))
@@ -1420,7 +1439,6 @@ charts['05-live-toggle'] = () => {
   const firstFast = periods.find(period => period.weight === 0);
   const middle = (x(firstFast.from) + x(firstFast.to)) / 2;
   const axis = { size: 30, fill: C.muted, anchor: 'middle' };
-  const blue = { size: 30, fill: C.blue, anchor: 'middle', weight: 700 };
   return frame(
     `Среднее время вызова за 0,5 с. Цикл на ${size / 1000} тыс. чисел. OpenJDK ${jdkLine[1]}, ${machine()}`,
     [['1 нс', 1], ['100 нс', 100], ['1 мкс', 1e3], ['100 мкс', 1e5]].map(
@@ -1446,18 +1464,12 @@ charts['05-live-toggle'] = () => {
         window.weight === 0 ? C.blue : C.dark,
       )),
       index ? line(x(period.from), top, x(period.from), bottom, C.red, { width: 4, dash: '12 9' }) : [],
-      period === firstFast ? [
-        text(middle, y(noLoop) - 154, 'цикла нет: вызов', blue),
-        text(middle, y(noLoop) - 116, 'вместе с nanoTime()', blue),
-        text(middle, y(noLoop) - 78, `≈ ${short(noLoop)} нс, а сам`, blue),
-        text(middle, y(noLoop) - 40, `nanoTime() — ${short(nanoTime)} нс`, blue),
-      ] : [],
-      lagging.filter(window => window.end > period.from && window.end <= period.to).map(window => [
-        text(x(window.end) + 14, y(window.ns) + 80, 'после смены:', { size: 30, fill: C.red, weight: 700 }),
-        text(x(window.end) + 14, y(window.ns) + 118, 'вызов', { size: 30, fill: C.red, weight: 700 }),
-        // The star points to the footnote of the slide about the slow window
-        text(x(window.end) + 14, y(window.ns) + 156, 'ещё долгий*', { size: 30, fill: C.red, weight: 700 }),
-      ]),
+      period === firstFast
+        ? text(middle, y(noLoop) - 24, `≈ ${short(noLoop)} нс`, { ...axis, size: 40, fill: C.blue, weight: 700 })
+        : [],
+      // The star points to the footnote of the slide about the slow window
+      lagging.filter(window => window.end > period.from && window.end <= period.to).map(window =>
+        text(x(window.end) + 14, y(window.ns) + 44, '*', { size: 56, fill: C.red, weight: 700 })),
     )),
   );
 };
@@ -1501,16 +1513,17 @@ charts['07-branch-vs-cmov-times'] = () => {
     bars: orderPair(values),
   });
   return frame(
-    `Проход по 1 млн long, мс. JMH, ${jdk('BranchBench')}, ${machine()}`,
+    `Проход по 1 млн long. JMH, ${jdk('BranchBench')}, ${machine()}`,
     legend(60, 140, ORDER_LEGEND, { step: 420 }),
+    unitLabel(1560, 140, 'время прохода, мс', 'end'),
     groupedBars({
       digits: 2,
       top: 280,
       base: 660,
       groups: [
-        group('по умолчанию', plain, 'в листинге: cmov', 'сортировка не ускорила', C.red),
-        group('ConditionalMoveLimit=0', branchy, 'в листинге: переход', times(branchy[0] / branchy[1]), C.blue, 1),
-        group('s += halfMix(v)', mixed, 'в листинге: переход', times(mixed[0] / mixed[1]), C.blue, 2),
+        group('обычный цикл', plain, 'в листинге: cmov', 'сортировка не ускорила', C.red),
+        group('запретили cmov', branchy, 'в листинге: переход', times(branchy[0] / branchy[1]), C.blue, 1),
+        group('усложнили тело if', mixed, 'в листинге: переход', times(mixed[0] / mixed[1]), C.blue, 2),
       ],
     }),
   );
@@ -1621,6 +1634,14 @@ charts['29-cache-ladder'] = () => {
 // The time of one pass of LocalityBench over 10 million elements, in milliseconds
 const localityMs = (method, order) => jmh('LocalityBench', method, { size: 10000000, order }) / 1e6;
 
+// Milliseconds per pass from the record of node/locality.js.
+// The charts name 10 million objects, so a record with another number of objects is refused.
+function nodePassMs(chart, label, section) {
+  const heading = lines('node/locality.txt')[0];
+  expect(chart, heading.startsWith('10 млн объектов'), 'в опыте Node.js 10 млн объектов', heading);
+  return node('locality', label, section) / 1e6;
+}
+
 charts['09-list-sum-times'] = () => {
   const array = localityMs('primitiveSum', 'ALLOCATION');
   const inOrder = localityMs('sum', 'ALLOCATION');
@@ -1631,16 +1652,22 @@ charts['09-list-sum-times'] = () => {
   const arraySorted = localityMs('primitiveSum', 'SORTED');
   expect('09', arraySorted < array * 1.1, 'после сортировки обход long[] занимает меньше 110 % времени до сортировки',
     arraySorted, array);
+  const objects = ['объекты в порядке создания', 'объекты после сортировки']
+    .map(label => nodePassMs('09', label, 'Настройки по умолчанию'));
+  expect('09', objects[1] > objects[0] * 2, 'в Node после сортировки время обхода выросло более чем вдвое', ...objects);
   return frame(
-    `Сумма 10 млн чисел, время прохода, мс. JMH, ${jdk('LocalityBench')}, Serial GC, ${machine()}`,
+    `Сумма 10 млн чисел. JMH, ${jdk('LocalityBench')}, Serial GC, ${nodeVersion()}, ${machine()}`,
     hbars({
       digits: 1,
-      step: 170,
-      thick: 100,
+      unit: 'мс',
+      step: 104,
+      thick: 70,
       rows: [
-        { label: ['long[]'], value: array, color: C.bar },
-        { label: ['список', 'в порядке добавления'], value: inOrder, color: C.dark, step: 1 },
-        { label: ['список', 'после сортировки'], value: sorted, color: C.red, step: 2 },
+        { label: ['Java: long[]'], value: array, color: C.bar },
+        { label: ['Java: список', 'в порядке добавления'], value: inOrder, color: C.dark, step: 1 },
+        { label: ['Java: список', 'после сортировки'], value: sorted, color: C.red, step: 2 },
+        { label: ['Node.js: объекты', 'в порядке создания'], value: objects[0], color: C.dark, step: 3 },
+        { label: ['Node.js: объекты', 'после сортировки'], value: objects[1], color: C.red, step: 3 },
       ],
     }),
   );
@@ -1656,9 +1683,10 @@ charts['11-predictor-vs-memory'] = () => {
   const apart = 'обход в порядке добавления более чем втрое дольше обхода после сортировки и молодой сборки';
   expect('11', inOrder > together * 3, apart, inOrder, together);
   return frame(
-    `Список на 10 млн, ConditionalMoveLimit=0, мс. JMH, ${jdk('LocalityBench')}, ${machine()}`,
+    `Список на 10 млн, ConditionalMoveLimit=0. JMH, ${jdk('LocalityBench')}, ${machine()}`,
     hbars({
       digits: 1,
+      unit: 'мс',
       step: 170,
       thick: 100,
       rows: [
@@ -1721,7 +1749,8 @@ charts['13-stride-4000'] = () => {
   const faster = us.every((value, i) => i === 0 || value < us[i - 1]);
   expect('13', faster, 'с каждым шагом проход быстрее', ...us);
   return frame(
-    `Проход по long[] на 4000 чисел, мкс. JMH, ${jdk('StrideBench')}, ${machine()}`,
+    `Проход по long[] на 4000 чисел. JMH, ${jdk('StrideBench')}, ${machine()}`,
+    unitLabel(760, 118, 'время прохода, мкс'),
     forecastLegend(760, 170),
     strideLegend(760, 222),
     vbars({ digits: 2, bars: strideBars(us) }),
@@ -1734,7 +1763,8 @@ charts['14-stride-100m'] = () => {
   expect('14', ratio < 4, 'на большом массиве проход с шагом 1 занимает меньше 400 % времени прохода с шагом 8', ratio);
   expect('14', ms[4] >= ms[3], 'время шага 16 не меньше времени шага 8', ms[4], ms[3]);
   return frame(
-    `Проход по long[] на 100 млн чисел, мс. JMH, ${jdk('StrideBench')}, ${machine()}`,
+    `Проход по long[] на 100 млн чисел. JMH, ${jdk('StrideBench')}, ${machine()}`,
+    unitLabel(760, 118, 'время прохода, мс'),
     forecastLegend(760, 170),
     strideLegend(760, 222),
     // The star points to the footnote of the slide: the talk leaves the step 16 to the open questions
@@ -1822,9 +1852,10 @@ charts['25-step-one-sums'] = () => {
   expect('25', Math.abs(four / eighth - 1) < 0.1,
     'четыре суммы по всем числам и шаг 8 различаются по времени меньше чем на 10 %', four, eighth);
   return frame(
-    `Проход по long[] на 100 млн чисел, мс. Все варианты за один запуск. ${machine()}`,
+    `Проход по long[] на 100 млн чисел. Все варианты за один запуск. ${machine()}`,
     hbars({
       digits: 1,
+      unit: 'мс',
       step: 130,
       thick: 84,
       rows: [
@@ -2084,9 +2115,10 @@ charts['18-node-constant'] = () => {
   const fasterClaim = 'с нулём в коде проход быстрее, чем с параметром, но занимает больше 60 % его времени';
   expect('18', literal < param && literal > param * 0.6, fasterClaim, literal, param);
   return frame(
-    `Маска 0: фича выключена. Проход по 1 млн элементов, мс. ${nodeVersion()}, ${machine()}`,
+    `Маска 0: фича выключена. Проход по 1 млн элементов. ${nodeVersion()}, ${machine()}`,
     hbars({
       digits: 2,
+      unit: 'мс',
       x0: 560,
       step: 104,
       thick: 64,
@@ -2141,9 +2173,10 @@ charts['19-node-shapes'] = () => {
     'состояния места чтения записаны той же версией Node.js');
 
   return frame(
-    `Суммирование полей arr[i].x у 1000 объектов, нс на объект. ${nodeVersion()}, ${machine()}`,
+    `Сумма полей arr[i].x у 1000 объектов, время на объект. ${nodeVersion()}, ${machine()}`,
     vbars({
       digits: 2,
+      unit: 'нс',
       x0: 40,
       x1: 860,
       base: 640,
@@ -2225,8 +2258,9 @@ charts['20-node-branch'] = () => {
   expectNoGainFromSorting('20', 'в Java', java);
   const group = (label, values, step) => ({ label, bars: orderPair(values), step });
   return frame(
-    `1 млн чисел, мс. Java: JMH, ${nodeVersion()}: лучший из 15. Сравниваем порядки данных`,
+    `1 млн чисел. Java: JMH, ${nodeVersion()}: лучший из 15. Сравниваем порядки данных`,
     legend(60, 150, ORDER_LEGEND, { step: 420 }),
+    unitLabel(1560, 150, 'время прохода, мс', 'end'),
     groupedBars({
       digits: 2,
       top: 240,
@@ -2239,7 +2273,7 @@ charts['20-node-branch'] = () => {
 charts['21-node-gc'] = () => {
   const defaults = 'Настройки по умолчанию';
   const young = 'Молодое поколение увеличено';
-  const ms = (label, section) => node('locality', label, section) / 1e6;
+  const ms = (label, section) => nodePassMs('21', label, section);
   const group = (label, note, section, step) => ({
     label,
     note,
@@ -2287,8 +2321,9 @@ charts['21-node-gc'] = () => {
   );
   const colors = [[C.dark, 'порядок добавления'], [C.red, 'после сортировки'], [C.green, 'после сборки мусора']];
   return frame(
-    `10 млн объектов, время прохода, мс. ${nodeVersion()}, ${machine()}`,
+    `10 млн объектов. ${nodeVersion()}, ${machine()}`,
     legend(60, 140, colors, { step: 460 }),
+    unitLabel(60, 92, 'время прохода, мс'),
     groupedBars({ digits: 1, top: 230, base: 620, width: 140, groups }),
   );
 };
@@ -2408,6 +2443,8 @@ function slideLines() {
   const q5 = times(inCache[0] / inCache[3]);
   const q6 = times(inMemory[0] / inMemory[3]);
   const sixteen = stepSixteen(inMemory[4] / inMemory[3]);
+  const stepSixteenLine =
+    `- На каждые 128 байт массива проход с шагом 16 читает один \`long\` вместо двух, а идёт ${sixteen}`;
 
   const periodRow = probeLookup('extra/cache-probe.txt');
   const periodTitle = 'step of 128 bytes and one read at +64 B every `period` iterations';
@@ -2419,14 +2456,6 @@ function slideLines() {
   const fillTimes = [...new Set([Math.min(...fills), Math.max(...fills)].map(ms => ru(ms, 1)))].join('–');
   const otherArray = ['extra read at +64 B of the other array', 'no extra read']
     .map(name => periodRow('step of 128 bytes and one read every 64 iterations from another array', name).ms);
-
-  const nodeOrders =
-    ['объекты в порядке создания', 'объекты после сортировки']
-      .map(label => node('locality', label, 'Настройки по умолчанию') / 1e6);
-  expect('slides', nodeOrders[1] > nodeOrders[0] * 2, 'в Node после сортировки время обхода выросло более чем вдвое',
-    ...nodeOrders);
-  expect('slides', lines('node/locality.txt')[0].startsWith('10 млн объектов'), 'в опыте Node.js 10 млн объектов');
-  const nodeLocality = nodeOrders.map(short);
 
   const q4 = ['SORTED', 'ALLOCATION'].map(order => short(list('sumIfLargeBranchy', order, big) / 1e6));
   const serialGc = ['SORTED', 'SORTED_THEN_YOUNG_GC'].map(order => short(list('sum', order, big) / 1e6));
@@ -2449,6 +2478,8 @@ function slideLines() {
   expect('slides', slowEnd === 9.5, 'в демо медленное окно заканчивается на отметке 9,5 с', slowEnd);
 
   const nodeBranch = ['случайный, с if', 'отсортированный, с if'].map(label => node('branch', label));
+  // A ratio as a multiplier: "×13", "×2,1"
+  const multiplier = ratio => times(ratio).replace(/^в /, '×').replace(/ раза?$/, '');
   const votes = voteAnswers();
   const answers = votes.map(([title, letter]) => `${title}\n\n<div class="answer">Ответ: ${letter}</div>`);
   // Two answers of one slide cover each other, so the viewer reads the last one
@@ -2512,6 +2543,14 @@ function slideLines() {
     'на 100 млн чисел времена одной векторной и одной обычной суммы различаются меньше чем на 1 %',
     ru(plainSum, 2), ru(pairSum, 2));
 
+  // Nanoseconds per element for each loop over 100 million longs
+  const sumTimes = sums().large;
+
+  const weighed = (method, weight) => jmh('TogglesBench', method, { weight, size: big });
+  const staticWithWeight3Ms = weighed('staticFinal', 3) / 1e6;
+  expect('slides', staticWithWeight3Ms > 1, 'с весом 3 вызов со static final на 10 млн элементов дольше 1 мс',
+    staticWithWeight3Ms);
+
   return [
     // The star points to the footnote of the slide: a bonus slide tells why 9 and not 8
     `- 4000 чисел \`long\`: массив целиком в кэше L1\n- Шаг 8: чисел в 8 раз меньше, идёт ${q5} быстрее*`,
@@ -2529,38 +2568,49 @@ function slideLines() {
     '**Вывод.** Удалили `y` у половины объектов — обход с чтением `x` стал'
       + ` ${times(realShapesNs('поле удалено через delete') / realShapesNs('все поля заданы сразу'))}`
       + ' медленнее.<br>В горячий цикл передавайте объекты одной формы, если это допускает семантика программы.',
-    `- Node.js так же: после сортировки ${nodeLocality[1]} мс вместо ${nodeLocality[0]}`,
     // The share and both times come from one run of the probe
     `<div class="aside">С G1 по умолчанию сборка мусора перенесла только ${movedShare} % объектов списка,`
       + ` обход ${short(layout.sort.pass)} → ${short(layout.collected.pass)} мс: разбор в бонусе</div>`,
     `**Вывод.** Одно чтение из памяти — как ${memoryReadInCacheReads()} чтений из кэша L1.`,
     `**Загадка.** Линии те же, а шаг 1 ${q6} медленнее шага 8.<br>Ответ в акте 2.`,
     `**Итог.** \`long\` в массиве: 8 байт.<br>Объект \`Long\`: ${longBytes} и ещё ссылка на него.`,
-    `* **Сортировка переставила только ссылки,** и обход списка стал ${times(q3)} медленнее`,
-    `* **Молодая сборка мусора переложила объекты:** обход ${serialGc.join(' → ')} мс`
+    `- **Сортировка переставила только ссылки,** и обход списка стал ${times(q3)} медленнее`,
+    `- **Молодая сборка мусора переложила объекты:** обход ${serialGc.join(' → ')} мс`
       + ' (Serial GC, молодое поколение 2 ГБ)',
-    '* **Данные идут в кэш целыми линиями:** шаг 8 читает в 8 раз меньше чисел, но те же линии',
-    '* **Процессор угадывает переход:** в Node.js `if` остался переходом, и сортировка ускорила цикл'
+    '- **Данные идут в кэш целыми линиями:** шаг 8 читает в 8 раз меньше чисел, но те же линии',
+    '- **Процессор угадывает переход:** в Node.js `if` остался переходом, и сортировка ускорила цикл'
       + ` ${times(nodeBranch[0] / nodeBranch[1])}`,
     `**Вывод.** Только сортировка: ${q4[1]} → ${q4[0]} мс.`
       + `<br>Сортировка и сборка мусора: ${q4[1]} → ${ru(collectedBranchy, 1)} мс.`,
-    `* **Объекты вразброс дороже непредсказуемого \`if\`:** ${q4[0]} мс против ${q4[1]}`,
+    `- **Объекты вразброс дороже непредсказуемого \`if\`:** ${q4[0]} мс против ${q4[1]}`,
     ...answers,
     // The diagram of the lines reads every eighth long
     '- Шаг 8: чисел в 8 раз меньше, чем у шага 1, линии те же',
-    // The picture of an act, the ratio and what the ratio compares stand in one column
-    `<span class="part memory"></span>\n\n**${times(q3)}**\n\nобход списка после сортировки медленнее`,
-    `<span class="part cpu"></span>\n\n**${times(nodeBranch[0] / nodeBranch[1])}**`
-      + '\n\nцикл с `if` в Node.js после сортировки быстрее',
-    '<span class="part compiler"></span>\n\n'
-      + `**${times(
-        jmh('TogglesBench', 'beanField', { weight: 0, size: big })
-          / jmh('TogglesBench', 'staticFinal', { weight: 0, size: big }),
-      ).replace(/ миллион(а|ов)?/, ' млн')}**`
-      + '\n\nцикл с весом 0 в `static final` быстрее',
-    `- На каждые 128 байт массива проход с шагом 16 читает один \`long\` вместо двух, а идёт ${sixteen}`,
-    `- Если изредка читать ещё и вторую 64-байтную половину этих 128 байт, проход ускоряется: с ${ru(probe[0], 1)} до`
-      + ` ${ru(probe[1], 1)} мс`
+    // The picture of an act, the ratio and what was changed stand in one column
+    `<span class="part memory"></span>\n\n**${multiplier(q3)}**\n\nизменили порядок ссылок`,
+    `<span class="part cpu"></span>\n\n**${multiplier(nodeBranch[0] / nodeBranch[1])}**\n\nпереход стал предсказуемым`,
+    [
+      '| Цикл, 100 млн чисел | нс на число |',
+      '|---|---|',
+      `| \`s += a[i]\` | ${ru(sumTimes.pair, 3)} |`,
+      `| \`s += a[i] ^ m\` | ${ru(sumTimes.xorOutside, 3)} |`,
+      `| \`s = (s + a[i]) ^ m\` | ${ru(sumTimes.xorInside, 3)} |`,
+      `| две независимые суммы | ${ru(sumTimes.two, 3)} |`,
+    ].join('\n'),
+    [
+      '| Вес, массив на 10 млн | Обычное поле | `static final` |',
+      '|---|---|---|',
+      `| 0 | ${short(weighed('beanField', 0) / 1e6)} мс | ${short(weighed('staticFinal', 0))} нс |`,
+      `| 3 | ${short(weighed('beanField', 3) / 1e6)} мс | ${short(staticWithWeight3Ms)} мс |`,
+    ].join('\n'),
+    `**Вывод.** После сборки все ${gcLayout('serialLarge').objects / 1e6} млн объектов лежат в порядке`
+      + ' отсортированного списка.',
+    // Two slides repeat the line about step 16.
+    // Each copy is looked up together with its next line, so a match on one slide does not hide an error on the other.
+    `${stepSixteenLine}\n- Если раз в 16 тысяч итераций читать ещё число на 64 байта дальше, проход ускоряется:`
+      + ` с ${ru(probe[0], 1)} до ${ru(probe[1], 1)} мс`,
+    `${stepSixteenLine}\n- Если изредка читать ещё и вторую 64-байтную половину этих 128 байт, проход ускоряется:`
+      + ` с ${ru(probe[0], 1)} до ${ru(probe[1], 1)} мс`
       + ` при одном таком чтении на 16 тысяч итераций и до ${ru(probe[2], 1)} мс при чтении раз в 64 итерации`,
     '- Массив заполняли нулями, случайными числами, малыми числами и числами, похожими на адреса:'
       + ` проход с шагом 128 байт занимал ${fillTimes} мс`
@@ -3209,11 +3259,29 @@ function listingLine(row, assembly) {
 }
 
 // Every listing of the slides that has a comment <!-- listing: path --> before it repeats lines of that file.
+// A listing is a fenced block or an HTML block <pre><code class="language-text">,
+// where <mark> highlights parts of lines.
 // The lines of the slide go in the order of the file. A line «…» stands for any number of skipped lines.
 // Lines of the slide without one between them are adjacent in the file. A label line of a listing has no counterpart.
 function listingClaims() {
   const slides = readFileSync('slides/slides.md', 'utf8');
-  const blocks = [...slides.matchAll(/<!-- listing: (\S+) -->\n```(\w+)\n([\s\S]*?)\n```/g)];
+  const fenced = [...slides.matchAll(/<!-- listing: (\S+) -->\n```(\w+)\n([\s\S]*?)\n```/g)];
+  const tagged = /<!-- listing: (\S+) -->\n<pre><code class="language-(\w+)">([\s\S]*?)<\/code><\/pre>/g;
+
+  // Removes the marks of an HTML listing and restores its three escaped characters.
+  // A raw < is refused, because a browser can take a part of the log for a tag.
+  const plain = (path, html) => {
+    const text = html.replace(/<\/?mark>/g, '');
+    const raw = text.split('\n').find(row => row.includes('<'));
+    if (raw !== undefined) {
+      throw new Error(`В slides/slides.md HTML-листинг из ${path} содержит знак <: его нужно записать как &lt;.`
+        + ` Получена строка: ${raw}`);
+    }
+    return text.replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
+  };
+
+  const blocks = [...fenced, ...[...slides.matchAll(tagged)].map(([all, path, language, body]) =>
+    [all, path, language, plain(path, body)])];
   const marks = slides.split('<!-- listing: ').length - 1;
   if (blocks.length === 0) throw new Error('На слайдах нет листингов с пометкой listing');
   if (blocks.length !== marks) throw new Error('После пометки listing должен идти блок кода без пустой строки');

@@ -1,11 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="698" viewBox="0 92 1600 698" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
-<rect x="0" y="92" width="1600" height="698" fill="#fff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="750" viewBox="0 40 1600 750" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="40" width="1600" height="750" fill="#fff"/>
 <rect x="60" y="118" width="34" height="22" rx="0" fill="#64707d"/>
 <text x="108" y="140" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">порядок добавления</text>
 <rect x="520" y="118" width="34" height="22" rx="0" fill="#d64545"/>
 <text x="568" y="140" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">после сортировки</text>
 <rect x="980" y="118" width="34" height="22" rx="0" fill="#1f9458"/>
 <text x="1028" y="140" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">после сборки мусора</text>
+<text x="60" y="92" font-size="36" font-weight="700" fill="#64748b" text-anchor="start">время прохода, мс</text>
 <line x1="56" y1="620" x2="1564" y2="620" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
 <rect x="215" y="574.9386503067485" width="140" height="45.061349693251536" rx="0" fill="#64707d"/>
 <text x="285" y="558.9386503067485" font-size="40" font-weight="700" fill="#64707d" text-anchor="middle">11,3</text>
@@ -15,5 +16,5 @@
 <text x="585" y="221.1779141104294" font-size="40" font-weight="700" fill="#1f9458" text-anchor="middle">96,0</text>
 <text x="435" y="668" font-size="36" font-weight="700" fill="#1f2933" text-anchor="middle">по умолчанию</text>
 <text x="435" y="710" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">объекты уже в старом поколении</text>
-<text x="50" y="774" font-size="32" fill="#64748b">10 млн объектов, время прохода, мс. Node 26, Apple M3</text>
+<text x="50" y="774" font-size="32" fill="#64748b">10 млн объектов. Node 26, Apple M3</text>
 </svg>

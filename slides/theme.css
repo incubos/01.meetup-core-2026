@@ -10,6 +10,7 @@ section {
   --muted: #64748b;
   --accent: #2563d9;
   --panel: #eef1f6;
+  --mark: #ffe9a8;
 
   display: flex;
   flex-direction: column;
@@ -376,6 +377,13 @@ section pre:has(> code.language-armasm)::after {
 
 section pre:has(> code.language-bash)::after {
   content: 'Команда';
+}
+
+section pre mark {
+  padding: 1px 3px;
+  border-radius: 4px;
+  background: var(--mark);
+  color: inherit;
 }
 
 section pre:has(> code.language-text)::after {

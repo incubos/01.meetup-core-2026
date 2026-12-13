@@ -94,7 +94,7 @@ TRACE := build/trace
 
 .DEFAULT_GOAL := help
 .PHONY: help slides pdf build bench measure check-full check-quiet measure-jmh measure-node measure-live measure-extra \
-	check-tools results/machine.txt charts test toggle trust flags demo demo-jit branch locality locality-branch \
+	check-tools results/machine.txt charts test qr toggle trust flags demo demo-jit branch locality locality-branch \
 	gc-serial gc-g1 stride-4000 stride-100m probe steady \
 	native native-baked demo-trace asm howto slides-fit probe-cache probe-overlap probe-gc probe-misses probe-branches \
 	node-constant node-asm node-branch-asm node-shapes node-shapes-real node-branch node-locality node-stride \
@@ -108,6 +108,16 @@ help: ## Показать этот список
 slides: ## Сервер слайдов, адрес в выводе. Страница обновляется при каждом сохранении slides.md или theme.css
 	@echo "Слайды: http://localhost:$(PORT)/slides.md"
 	PORT=$(PORT) marp --no-stdin --server slides
+
+# After the prefix «Код и слайды: » the line must hold only the URL, so no neighbouring text gets into the QR code
+qr: ## Нарисовать QR-код для слайда «Вопросы?», нужен qrencode
+	@command -v qrencode > /dev/null || { echo "Нет qrencode: brew install qrencode" >&2; exit 1; }
+	@lines=$$(grep '^Код и слайды: ' slides/slides.md); \
+	url=$$(printf '%s\n' "$$lines" | sed -n 's/^Код и слайды: \(https:\/\/[^[:space:]<>]*\)$$/\1/p'); \
+	[ "$$(printf '%s\n' "$$lines" | grep -c .)" = 1 ] && [ -n "$$url" ] || \
+		{ printf '%s\n' "В slides/slides.md нужна одна строка «Код и слайды: https://адрес» без другого текста." \
+			"Найдено: $${lines:-ничего}" >&2; exit 1; }; \
+	qrencode -t SVG --svg-path -m 2 -o slides/qr.svg "$$url"
 
 slides-fit: ## Проверка, что все слайды помещаются в рамку, нужны Chrome, marp и timeout
 	tools/slides-fit.sh
@@ -132,6 +142,7 @@ test: ## Тесты проб, скриптов и генератора, нужн
 	tests/xctrace-counts-test.sh
 	tests/slides-fit-test.sh
 	tests/measure-records-test.sh
+	tests/qr-test.sh
 	node tests/generator-test.mjs
 
 # --- Measurements ---

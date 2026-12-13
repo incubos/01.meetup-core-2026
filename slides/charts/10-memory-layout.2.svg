@@ -50,6 +50,10 @@
 <path d="M584 378 L591.0 361.4 L577.0 361.4 z" fill="#1f9458"/>
 <line x1="670" y1="263" x2="670" y2="365.4" stroke="#1f9458" stroke-width="5" stroke-linecap="round"/>
 <path d="M670 378 L677.0 361.4 L663.0 361.4 z" fill="#1f9458"/>
+<rect x="30" y="232" width="76" height="62" rx="0" fill="none" stroke="#1f2933" stroke-width="6"/>
+<rect x="30" y="382" width="76" height="80" rx="10" fill="none" stroke="#1f2933" stroke-width="6"/>
+<line x1="68" y1="263" x2="68" y2="365.4" stroke="#1f2933" stroke-width="9" stroke-linecap="round"/>
+<path d="M68 378 L75.0 361.4 L61.0 361.4 z" fill="#1f2933"/>
 <text x="30" y="506" font-size="32" font-weight="400" fill="#64748b" text-anchor="start">объекты Long в куче, адреса растут вправо</text>
 <text x="369" y="570" font-size="38" font-weight="700" fill="#1f9458" text-anchor="middle">Обход идёт по памяти подряд</text>
 <line x1="800" y1="140" x2="800" y2="580" stroke="#d8dde3" stroke-width="3" stroke-linecap="round"/>
@@ -103,6 +107,10 @@
 <path d="M1270 378 L1287.7 374.6 L1279.9 363.0 z" fill="#d64545"/>
 <line x1="1528" y1="263" x2="1110.1722078849712" y2="374.74464207727516" stroke="#d64545" stroke-width="5" stroke-linecap="round"/>
 <path d="M1098 378 L1115.8 380.5 L1112.2 366.9 z" fill="#d64545"/>
+<rect x="1232" y="232" width="76" height="62" rx="0" fill="none" stroke="#1f2933" stroke-width="6"/>
+<rect x="888" y="382" width="76" height="80" rx="10" fill="none" stroke="#1f2933" stroke-width="6"/>
+<line x1="1270" y1="263" x2="937.9499311953124" y2="374.0051102108694" stroke="#1f2933" stroke-width="9" stroke-linecap="round"/>
+<path d="M926 378 L943.9 379.4 L939.5 366.1 z" fill="#1f2933"/>
 <text x="888" y="506" font-size="32" font-weight="400" fill="#64748b" text-anchor="start">объекты Long в куче, адреса растут вправо</text>
 <text x="1227" y="570" font-size="38" font-weight="700" fill="#d64545" text-anchor="middle">Обход идёт по памяти вразброс</text>
 

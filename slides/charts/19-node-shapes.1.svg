@@ -2,9 +2,9 @@
 <rect x="0" y="154" width="1600" height="612" fill="#fff"/>
 <line x1="36" y1="640" x2="864" y2="640" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
 <rect x="91.25" y="534.7509578544061" width="102.5" height="105.24904214559388" rx="0" fill="#2563d9"/>
-<text x="142.5" y="516.7509578544061" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">0,67</text>
+<text x="142.5" y="516.7509578544061" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">0,67 нс</text>
 <text x="142.5" y="686" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">1 форма</text>
 <text x="940" y="250" font-size="38" font-weight="400" fill="#1f2933" text-anchor="start">Объекты в массиве:</text>
 <text x="940" y="320" font-size="44" font-weight="700" fill="#2563d9" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">{ x, y }</text>
-<text x="50" y="750" font-size="32" fill="#64748b">Суммирование полей arr[i].x у 1000 объектов, нс на объект. Node 26, Apple M3</text>
+<text x="50" y="750" font-size="32" fill="#64748b">Сумма полей arr[i].x у 1000 объектов, время на объект. Node 26, Apple M3</text>
 </svg>
