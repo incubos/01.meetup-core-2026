@@ -16,6 +16,8 @@
 # because the recording of a chain once did not end and grew to 10 GB.
 # A recording can fail to end, so a watchdog stops it when its trace is larger than 4 GB
 # or when it runs longer than LIMIT seconds, 600 by default.
+# When the stopped recorder and its probe have ended, the script records the run once more
+# into the trace <run>.retry.trace. It fails when the watchdog stops this recording too.
 set -o pipefail
 
 usage() {
@@ -125,6 +127,48 @@ xcrun xctrace record --template 'CPU Counters' --show-recording-options \
     '."CPU Counters".selectedCountingMode = {"analysisMode": "bottleneck", "countingMode": $counting}
      | ."CPU Counters".selectedCountingModeDisplayName = $title' > "$work/options.json" || exit 1
 
+# Records one run of the probe into the trace $work/<name>.trace and then stops the probe if it still runs.
+# The arguments are the name of the recording, the first argument of the probe, its number of passes and the JVM flags.
+# After a watchdog stop record returns 1 once the recorder and the probe have ended, so that the caller can retry.
+# If xctrace fails, record exits the script.
+record() {
+  local name=$1 argument=$2 runs=$3
+  shift 3
+  local trace="$work/$name.trace"
+  xcrun xctrace record --template 'CPU Counters' --recording-options "$work/options.json" --output "$trace" \
+    --no-prompt --launch -- "$(command -v "$java")" "-Xms$heap" "-Xmx$heap" "$@" -cp "$jar" \
+    "$probe" "$argument" "$runs" "$work/$name.iterations" \
+    > "$work/$name.log" 2>&1 &
+  local recorder=$! started=$SECONDS size reason stopped=0
+
+  while kill -0 "$recorder" 2> /dev/null; do
+    size=$(du -sk "$trace" 2> /dev/null | cut -f1)
+    reason=""
+    [ $((SECONDS - started)) -gt "$limit" ] && reason="запись идёт дольше $limit с"
+    [ "${size:-0}" -gt 4000000 ] && reason="трасса больше 4 ГБ"
+    if [ -n "$reason" ]; then
+      echo "$name: $reason, посылаю SIGKILL. Трасса ${size:-0} КБ, $((SECONDS - started)) с: $trace" >&2
+      # The command kill fails for a recorder that ended on its own during the check
+      if kill -9 "$recorder" 2> /dev/null; then
+        # Without disown Bash could report the termination of the recorder on the standard error
+        disown "$recorder"
+        stopped=1
+      fi
+      break
+    fi
+    sleep 2
+  done
+
+  if [ "$stopped" -eq 0 ] && ! wait "$recorder"; then
+    echo "xctrace не записал $name, см. $work/$name.log" >&2
+    exit 1
+  fi
+  # A probe that outlived its recording would load the machine during the next one.
+  # stop_probes also checks that a recorder stopped by the watchdog has ended, within the same ten-second deadline.
+  stop_probes
+  return "$stopped"
+}
+
 # Records one run of the probe and prints its row. The arguments are the variant and the number of passes.
 count() {
   local variant=$1 runs=$2
@@ -136,37 +180,22 @@ count() {
     [ "${variant%-*}" = branch ] && flags=(-XX:ConditionalMoveLimit=0)
   fi
 
-  local trace="$work/$run.trace"
-  xcrun xctrace record --template 'CPU Counters' --recording-options "$work/options.json" --output "$trace" \
-    --no-prompt --launch -- "$(command -v "$java")" "-Xms$heap" "-Xmx$heap" "${flags[@]}" -cp "$jar" \
-    "$probe" "$argument" "$runs" "$work/$run.iterations" \
-    > "$work/$run.log" 2>&1 &
-  local recorder=$! started=$SECONDS size reason
-  while kill -0 "$recorder" 2> /dev/null; do
-    size=$(du -sk "$trace" 2> /dev/null | cut -f1)
-    reason=""
-    [ $((SECONDS - started)) -gt "$limit" ] && reason="запись идёт дольше $limit с"
-    [ "${size:-0}" -gt 4000000 ] && reason="трасса больше 4 ГБ"
-    if [ -n "$reason" ]; then
-      echo "$run: $reason, посылаю SIGKILL. Трасса ${size:-0} КБ, $((SECONDS - started)) с: $trace" >&2
-      kill -9 "$recorder"
-      exit 1
-    fi
-    sleep 2
-  done
-  wait "$recorder" || { echo "xctrace не записал $run, см. $work/$run.log" >&2; exit 1; }
-  # A probe that outlived its recording would load the machine during the next one
-  stop_probes
+  local name=$run
+  if ! record "$name" "$argument" "$runs" "${flags[@]}"; then
+    name=$run.retry
+    echo "$run: повторяю запись, трасса $work/$name.trace" >&2
+    record "$name" "$argument" "$runs" "${flags[@]}" || exit 1
+  fi
 
   local iterations
-  iterations=$(awk '$1 == "iterations" { print $2 }' "$work/$run.iterations")
+  iterations=$(awk '$1 == "iterations" { print $2 }' "$work/$name.iterations")
   if ! [[ $iterations =~ ^[1-9][0-9]*$ ]]; then
     echo "Число итераций запуска $run должно быть целым больше нуля: '$iterations'" >&2
     exit 1
   fi
 
   # Sums of the metrics over all the rows of the process: the name of a metric is the second string of a row
-  xcrun xctrace export --input "$trace" \
+  xcrun xctrace export --input "$work/$name.trace" \
     --xpath '/trace-toc/run[@number="1"]/data/table[@schema="MetricTable"]' 2> /dev/null \
     | sed 's/<row>/\n<row>/g' \
     | awk -v variant="$variant" -v run="$run" -v iterations="$iterations" -v metric="$metric" -v column="$column" '
