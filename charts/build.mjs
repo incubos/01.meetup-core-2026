@@ -4225,6 +4225,63 @@ function frameStates(name) {
   });
 }
 
+// Counts shape comparisons and checks for blr in the loop over objects.
+// The command make node-asm records the code TurboFan generates for passes in node/shapes.js.
+function shapeClaims() {
+  // The loop loads each object reference with ldr and takes the byte offset from a register
+  const objectLoad = row => row.op === 'ldr' && /^x\d+, \[x\d+, x\d+\]$/.test(row.args);
+  // In each listing the loop over objects is shorter than the outer loop that repeats the traversal
+  const loop = shapes => {
+    const rows = instructions(`v8-shapes-${shapes}`);
+    return rows.filter(row => /^(b\.\w+|cbz|cbnz|tbz|tbnz)$/.test(row.op) && row.target !== null && row.target < row.at)
+      .map(row => rows.filter(inside => inside.at >= row.target && inside.at <= row.at))
+      .sort((a, b) => a.length - b.length)[0] ?? [];
+  };
+  // The generator stops at the first field load because the loop can reuse the shape register for the index.
+  // It looks for ldur at offset -1 from the object reference and counts comparisons with cmp or ccmp.
+  const parsed = shapes => {
+    const body = loop(shapes);
+    const reads = body.filter(objectLoad).map(read => {
+      const object = read.args.split(',')[0];
+      const field = body.find(row => row.at > read.at && row.op === 'ldur'
+        && new RegExp(`\\[${object}, #\\d+\\]$`).test(row.args));
+      const own = body.filter(row => row.at > read.at && row.at < (field?.at ?? Infinity));
+      const load = own.find(row => row.op === 'ldur' && row.args.endsWith(`[${object}, #-1]`));
+      const shape = load?.args.split(',')[0];
+      const compared = own
+        .filter(row => row.at > load?.at && /^c?cmp$/.test(row.op) && row.args.startsWith(`${shape},`));
+      return {
+        at: read.at,
+        loaded: load !== undefined,
+        compared: compared.length,
+        // With four shapes, b.eq can skip the last two comparisons
+        skips: own.some(row => row.op === 'b.eq' && row.at > compared[1]?.at && row.at < compared[2]?.at
+          && row.target > compared.at(-1)?.at),
+      };
+    });
+    return { reads, called: body.some(row => row.op === 'blr') };
+  };
+
+  const shown = ({ reads, called }) => [
+    `чтений объектов: ${reads.length}`,
+    ...reads.map(read => `чтение +0x${read.at.toString(16)}: форма ${read.loaded ? 'загружена' : 'не загружена'},`
+      + ` сравнений: ${read.compared}${read.compared === 4
+        ? `, b.eq после второго сравнения пропускает последние два: ${read.skips ? 'да' : 'нет'}` : ''}`),
+    `вызов blr в цикле: ${called ? 'есть' : 'нет'}`,
+  ];
+
+  const [one, four, five] = [1, 4, 5].map(parsed);
+  expect('v8', one.reads.length === 4 && one.reads.every(read => read.compared === 1) && !one.called,
+    'при одной форме в теле цикла четыре инструкции ldr читают ссылки на объекты, а вызовов blr нет. После каждого'
+      + ' чтения одна инструкция сравнивает форму объекта', ...shown(one));
+  expect('v8', four.reads.length === 1 && four.reads[0].compared === 4 && four.reads[0].skips && !four.called,
+    'при четырёх формах цикл читает один объект за итерацию без вызовов blr. Форму объекта сравнивают четыре'
+      + ' инструкции, но переход b.eq после второй может пропустить последние две', ...shown(four));
+  expect('v8', five.reads.length === 1 && !five.reads[0].loaded && five.called,
+    'при пяти формах цикл читает один объект за итерацию и вызывает функцию через blr, не загружая форму объекта',
+    ...shown(five));
+}
+
 // The main loop handles two elements per iteration, so it has more mul instructions than the tail loop.
 // The outer loop has the same count but its backward jump comes later, so scoringLoop keeps the inner loop.
 function scoringLoop(rows) {
@@ -4708,6 +4765,7 @@ if (!wanted.length) {
   try {
     asmClaims();
     v8Claims();
+    shapeClaims();
     v8BranchClaims();
     deoptClaims();
     listingClaims();

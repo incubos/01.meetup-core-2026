@@ -24,6 +24,7 @@ const overlap = 'results/extra/overlap-probe.txt';
 const storeListing = 'results/extra/asm-v8-zero-and-store.s';
 const emptyListing = 'results/extra/asm-v8-empty-loop.s';
 const constListing = 'results/extra/asm-v8-from-const.s';
+const shapeListing = shapes => `results/extra/asm-v8-shapes-${shapes}.s`;
 const trace = 'results/extra/demo-trace.txt';
 const frameStates = 'results/extra/v8-frame-states.txt';
 const qr = 'slides/qr.svg';
@@ -565,6 +566,50 @@ const longerIndependent = named('step 2: independent = chained + 50 ns',
   text => withPasses(text, 2, passesOf(text, 2)[1] + 50, passesOf(text, 2)[1]));
 const noWorkWithStore = 'в листинге zeroAndStore найден цикл, и в циклах нет ни умножений, ни загрузок, кроме ldurb';
 const sameAsLiteral = 'в основных циклах fromConst и literalZero совпадают все инструкции и их операнды';
+const oneShape = 'при одной форме в теле цикла четыре инструкции ldr читают ссылки на объекты, а вызовов blr нет. После'
+  + ' каждого чтения одна инструкция сравнивает форму объекта';
+const fourShapes = 'при четырёх формах цикл читает один объект за итерацию без вызовов blr. Форму объекта сравнивают'
+  + ' четыре инструкции, но переход b.eq после второй может пропустить последние две';
+const fiveShapes = 'при пяти формах цикл читает один объект за итерацию и вызывает функцию через blr, не загружая форму'
+  + ' объекта';
+// In the inner loop, cmp follows the ldur that loads the shape. Before the loop another load separates them.
+const SHAPE_CHECK = `ldur (x\\d+), \\[x\\d+, #-1\\]${NEXT}cmp \\2, x\\d+${NEXT}`;
+// In the loop for one shape, each of the four indexed loads has a separate shape check
+const lastUncompared = named('one shape: tst replaces last shape comparison', text => {
+  const checks = [...text.matchAll(new RegExp(`ldur (x\\d+), \\[x\\d+, #-1\\]${NEXT}(?=cmp \\1, x\\d+)`, 'g'))];
+  if (checks.length !== 4) return text;
+  const at = checks.at(-1).index + checks.at(-1)[0].length;
+  return `${text.slice(0, at)}tst${text.slice(at + 3)}`;
+});
+const extraFirst = [new RegExp(`(${SHAPE_CHECK})b\\.ne [^\\n]+`), '$1cmp $2, $2'];
+// The fifth read includes a shape check so the test isolates the number of objects read
+const fifthRead = rewritten('one shape: fifth object load with its shape check',
+  new RegExp(`([^]*ldur x\\d+, \\[x\\d+, #-1\\]${NEXT}cmp x\\d+, (x\\d+)${NEXT}b\\.ne [^\\n]+${NEXT})`
+    + `ldur [^\\n]+(${NEXT})asr [^\\n]+(${NEXT})[^\\n]+`),
+  '$1ldr x16, [x6, x16]$3ldur x17, [x16, #-1]$4cmp x17, $2');
+// With four shapes, b.eq follows ccmp and can skip the last two cmp instructions
+const TWO_OF_FOUR = `(${SHAPE_CHECK}ccmp \\2, x\\d+, #nZcv, ne${NEXT})`;
+const THIRD = `ldr [^\\n]+${NEXT}cmp \\2, x\\d+`;
+const TO_FOURTH = `cset [^\\n]+${NEXT}ldr [^\\n]+`;
+const thirdToTst = [new RegExp(`${TWO_OF_FOUR}(b\\.eq [^\\n]+${NEXT}ldr [^\\n]+${NEXT})cmp`), '$1$3tst'];
+const fourthToTst = [new RegExp(`${TWO_OF_FOUR}(b\\.eq [^\\n]+${NEXT}${THIRD}${NEXT}${TO_FOURTH}${NEXT})cmp`),
+  '$1$3tst'];
+const jumpBeforeSecond = rewritten('four shapes: b.eq before second comparison',
+  new RegExp(`(${SHAPE_CHECK})(ccmp \\2, x\\d+, #nZcv, ne)(${NEXT})(b\\.eq [^\\n]+)`), '$1$5$4$3');
+const jumpAfterThird = rewritten('four shapes: b.eq after third comparison',
+  new RegExp(`${TWO_OF_FOUR}(b\\.eq [^\\n]+)(${NEXT}${THIRD}${NEXT})cset [^\\n]+`), '$1nop$4$3');
+const jumpToField = rewritten('four shapes: b.eq leads to first field load',
+  new RegExp(`${TWO_OF_FOUR}b\\.eq #\\+0x[0-9a-f]+(${NEXT}${THIRD}${NEXT}${TO_FOURTH}${NEXT}cmp \\2, x\\d+[^]*?`
+    + '\\n\\+(0x[0-9a-f]+): ldur x\\d+, \\[x\\d+, #\\d+\\])'), '$1b.eq #+$4$3');
+const jumpToFourth = rewritten('four shapes: b.eq skips third comparison only',
+  new RegExp(`${TWO_OF_FOUR}b\\.eq #\\+0x[0-9a-f]+(${NEXT}${THIRD}${NEXT}${TO_FOURTH}\\n\\+(0x[0-9a-f]+): cmp)`),
+  '$1b.eq #+$4$3');
+// With five shapes, b.eq skips the mov that copies the object reference
+const FIVE_READ = `(ldr (x\\d+), \\[x\\d+, x\\d+\\]${NEXT}cmp \\2, x\\d+${NEXT}b\\.eq [^\\n]+${NEXT})mov (x\\d+), \\2`;
+// The extra ldr replaces the cmp that follows the indexed load in the inner loop
+const oneMoreRead = [new RegExp(`(ldr (x\\d+), \\[x\\d+, x\\d+\\]${NEXT})cmp \\2, x\\d+`), '$1ldr $2, [x6, $2]'];
+// Replacing the first indexed ldr with str preserves the operands so the test checks the opcode
+const firstLoadToStore = [/ldr (x\d+, \[x\d+, x\d+\])/, 'str $1'];
 const otherMultiplicand = named('next register as middle operand of every mul',
   text => text.replace(/(mul w\d+, w)(\d+)(?=, w\d+)/g, (match, before, register) => before + (Number(register) + 1)));
 // The main loop of fromConst reads a byte and jumps back if the byte is zero: the change renames the register of both
@@ -1174,6 +1219,67 @@ const cases = [
     changes: [otherTarget('fromConst: other target of b after loop',
       /(cbz w\d+, #\+0x[0-9a-f]+\n\+0x[0-9a-f]+: b #\+0x)([0-9a-f]+)/)],
     expected: null },
+  // The generator checks each read separately because two comparisons at one read can mask a missing one at another.
+  // A cmp on the object reference cannot replace a cmp on its shape.
+  // The other cases remove a shape load, change the number of object loads or add a blr to the loop.
+  // The generator must ignore an ldur with a different base register and a blr outside the inner loop.
+  // It must also ignore a cmp of the shape register before the shape load.
+  { file: shapeListing(1),
+    changes: [[new RegExp(`(ldur (x\\d+), \\[x\\d+, #-1\\]${NEXT})cmp (\\2, x\\d+)`), '$1tst $3']],
+    expected: oneShape },
+  { file: shapeListing(1), changes: [lastUncompared], expected: oneShape },
+  { file: shapeListing(1), changes: [extraFirst], expected: oneShape },
+  { file: shapeListing(1), changes: [lastUncompared, extraFirst], expected: oneShape },
+  { file: shapeListing(1),
+    changes: [[new RegExp(`(ldur (x\\d+), \\[(x\\d+), #-1\\]${NEXT}cmp )\\2(, x\\d+)`), '$1$3$4']],
+    expected: oneShape },
+  { file: shapeListing(1),
+    changes: [[new RegExp(`ldur (x\\d+), \\[x\\d+, #-1\\](${NEXT}cmp \\1, x\\d+)`), 'nop$2']],
+    expected: oneShape },
+  { file: shapeListing(1), changes: [firstLoadToStore], expected: oneShape },
+  { file: shapeListing(1), changes: [fifthRead], expected: oneShape },
+  { file: shapeListing(1),
+    changes: [[new RegExp(`(${SHAPE_CHECK}b\\.ne [^\\n]+${NEXT}ldur [^\\n]+${NEXT})asr [^\\n]+`), '$1blr x16']],
+    expected: oneShape },
+  { file: shapeListing(1), changes: [firstOfLoop('one shape', 'blr x16')], expected: oneShape },
+  { file: shapeListing(1),
+    changes: [[new RegExp('(ldr (x\\d+), \\[x\\d+, x\\d+\\][^]*?)tst \\2, #0x1'), '$1ldur x16, [x26, #23]']],
+    expected: null },
+  { file: shapeListing(1),
+    changes: [[new RegExp('(ldr (x\\d+), \\[x\\d+, x\\d+\\][^]*?)tst \\2, #0x1'
+      + `(${NEXT}b\\.eq [^\\n]+${NEXT}ldur (x\\d+), )`), '$1cmp $4, $4$3']],
+    expected: null },
+  { file: shapeListing(1), changes: [besideLoop('one shape', 'before', 'blr x16')], expected: null },
+  { file: shapeListing(1), changes: [besideLoop('one shape', 'after', 'blr x16')], expected: null },
+  // For four shapes, these cases leave two, three or five shape comparisons in the inner loop.
+  // Other cases add a blr or change the number of object loads.
+  // The branch after the second comparison must be b.eq and its target must follow the fourth comparison.
+  { file: shapeListing(4), changes: [fourthToTst], expected: fourShapes },
+  { file: shapeListing(4), changes: [fourthToTst, thirdToTst], expected: fourShapes },
+  { file: shapeListing(4),
+    changes: [[new RegExp(`${TWO_OF_FOUR}(b\\.eq [^\\n]+${NEXT}${THIRD}${NEXT})cset [^\\n]+`), '$1$3cmp $2, $2']],
+    expected: fourShapes },
+  { file: shapeListing(4),
+    changes: [[new RegExp(`${TWO_OF_FOUR}(b\\.eq [^\\n]+${NEXT})ldr [^\\n]+`), '$1$3blr x16']],
+    expected: fourShapes },
+  { file: shapeListing(4), changes: [firstLoadToStore], expected: fourShapes },
+  { file: shapeListing(4), changes: [oneMoreRead], expected: fourShapes },
+  { file: shapeListing(4), changes: [[new RegExp(`${TWO_OF_FOUR}b\\.eq`), '$1b.ne']], expected: fourShapes },
+  { file: shapeListing(4), changes: [jumpBeforeSecond], expected: fourShapes },
+  { file: shapeListing(4), changes: [jumpAfterThird], expected: fourShapes },
+  { file: shapeListing(4), changes: [jumpToFourth], expected: fourShapes },
+  { file: shapeListing(4), changes: [jumpToField], expected: null },
+  // With five shapes, the loop must load one object and call through blr without loading that object's shape.
+  // The generator must ignore two other ldur instructions: one uses offset -1 with another base register,
+  // and the other uses the object reference with another negative offset.
+  { file: shapeListing(5),
+    changes: [[new RegExp('(ldr x\\d+, \\[x\\d+, x\\d+\\][^]*?)blr x\\d+'), '$1nop']],
+    expected: fiveShapes },
+  { file: shapeListing(5), changes: [[new RegExp(FIVE_READ), '$1ldur $3, [$2, #-1]']], expected: fiveShapes },
+  { file: shapeListing(5), changes: [firstLoadToStore], expected: fiveShapes },
+  { file: shapeListing(5), changes: [oneMoreRead], expected: fiveShapes },
+  { file: shapeListing(5), changes: [[new RegExp(FIVE_READ), '$1ldur $3, [x26, #-1]']], expected: null },
+  { file: shapeListing(5), changes: [[new RegExp(FIVE_READ), '$1ldur $3, [$2, #-9]']], expected: null },
   { file: 'results/node/constant.txt', changes: [steady(after(/(литерал 0 и запись в массив +)[\d.]+/, '9.00'))],
     expected: 'цикл с литералом 0 и записью в другой массив быстрее цикла без записи' },
   // For literalZero a case changes the operand of BitwiseAndSmi
