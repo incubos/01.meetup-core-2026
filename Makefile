@@ -79,6 +79,12 @@ define sum_listing
 	$(call listing,$(VECTOR_API),meetup.cpu.VectorSumBench::$(1),meetup.cpu.AsmVectorSum $(1),VectorSumBench::$(1),$(2))
 endef
 
+SCORING := meetup.jit.Scoring::score*
+static_name = score-static$(if $(filter 0,$(1)),,-weight$(1))
+define static_listing
+	$(call listing,-Dfeature.weight=$(1),$(SCORING),meetup.jit.AsmScoring,Scoring::scoreStatic,$(call static_name,$(1)))
+endef
+
 # The run of make steady, which measure-extra records
 STEADY := "$(JAVA)" -Dfeature.weight=0 -cp $(JAR) meetup.jit.ToggleSteadyMain
 
@@ -98,7 +104,7 @@ TRACE := build/trace
 	gc-serial gc-g1 stride-4000 stride-100m probe steady \
 	native native-baked demo-trace asm howto slides-fit probe-cache probe-overlap probe-gc probe-misses probe-branches \
 	node-constant node-asm node-branch-asm node-shapes node-shapes-real node-toplevel node-branch node-locality \
-	node-stride node-deopt measure-vectorized measure-vector-sums clean
+	node-stride node-deopt measure-vectorized measure-vector-sums measure-weights clean
 
 help: ## Показать этот список
 	@awk -F ':.*## ' '/^[a-z0-9-]+:.*## / { printf "  make %-18s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
@@ -318,7 +324,14 @@ measure-vector-sums: $(JAR) results/machine.txt ## Обычные и векто�
 	sed -E 's#("jvm" : )"[^"]*"#\1"java"#' $(NEW)/VectorSums.json > $(NEW)/VectorSums.json.tmp; \
 	mv $(NEW)/VectorSums.json.tmp results/extra/VectorSums.json
 
-measure-extra: measure-vectorized measure-vector-sums
+measure-weights: $(JAR) results/machine.txt ## Время обхода с весами 3 и 11: поле объекта или поле static final
+	@mkdir -p $(NEW) results/extra
+	@set -e; "$(JAVA)" -jar $(JAR) -foe true 'TogglesBench.(beanField|staticFinal)' -p weight=3,11 -p size=10000000 \
+		-rf json -rff $(NEW)/ToggleWeights.json; \
+	sed -E 's#("jvm" : )"[^"]*"#\1"java"#' $(NEW)/ToggleWeights.json > $(NEW)/ToggleWeights.json.tmp; \
+	mv $(NEW)/ToggleWeights.json.tmp results/extra/ToggleWeights.json
+
+measure-extra: measure-vectorized measure-vector-sums measure-weights
 
 charts: ## Перерисовать графики в slides/charts/ по результатам из results/
 	node charts/build.mjs
@@ -404,8 +417,10 @@ asm: $(JAR) ## Все части: машинный код циклов и лов
 	@test "$$(uname -m)" = arm64 || \
 		{ echo "Листинги записаны для ARM64, на $$(uname -m) они были бы другими" >&2; exit 1; }
 	@mkdir -p build/asm results/extra
-	$(call listing,-Dfeature.weight=0,meetup.jit.Scoring::score*,meetup.jit.AsmScoring,Scoring::scoreStatic,score-static)
-	$(call listing,-Dfeature.weight=0,meetup.jit.Scoring::score*,meetup.jit.AsmScoring,Scoring::score,score)
+	$(call static_listing,0)
+	$(call static_listing,3)
+	$(call static_listing,11)
+	$(call listing,-Dfeature.weight=0,$(SCORING),meetup.jit.AsmScoring,Scoring::score,score)
 	$(call listing,-Xbatch,meetup.jit.AsmGuard::score,meetup.jit.AsmGuard,AsmGuard::score,guard,FIRST=1)
 	$(call listing,-Dfeature.weight=0 $(NOINLINE),$(TRUST),meetup.jit.AsmTrust,TrustBench::staticFinalDouble,trust-double)
 	@set -e -o pipefail; \

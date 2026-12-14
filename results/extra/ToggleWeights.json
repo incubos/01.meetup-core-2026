@@ -1,0 +1,260 @@
+[
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "meetup.jit.TogglesBench.beanField",
+        "mode" : "avgt",
+        "threads" : 1,
+        "forks" : 2,
+        "jvm" : "java",
+        "jvmArgs" : [
+            "-Xms1g",
+            "-Xmx1g"
+        ],
+        "jdkVersion" : "25.0.5.1",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "25.0.5.1+2-LTS",
+        "warmupIterations" : 5,
+        "warmupTime" : "1 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 5,
+        "measurementTime" : "1 s",
+        "measurementBatchSize" : 1,
+        "params" : {
+            "size" : "10000000",
+            "weight" : "3"
+        },
+        "primaryMetric" : {
+            "score" : 4928777.795743969,
+            "scoreError" : 14366.415210209492,
+            "scoreConfidence" : [
+                4914411.3805337595,
+                4943144.210954179
+            ],
+            "scorePercentiles" : {
+                "0.0" : 4921426.014634146,
+                "50.0" : 4925969.755487805,
+                "90.0" : 4951384.39489037,
+                "95.0" : 4953440.064039409,
+                "99.0" : 4953440.064039409,
+                "99.9" : 4953440.064039409,
+                "99.99" : 4953440.064039409,
+                "99.999" : 4953440.064039409,
+                "99.9999" : 4953440.064039409,
+                "100.0" : 4953440.064039409
+            },
+            "scoreUnit" : "ns/op",
+            "rawData" : [
+                [
+                    4923063.819512195,
+                    4922059.551219512,
+                    4921426.014634146,
+                    4923512.6,
+                    4932883.37254902
+                ],
+                [
+                    4953440.064039409,
+                    4925047.7609756095,
+                    4926891.75,
+                    4927632.764705882,
+                    4931820.259803922
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "meetup.jit.TogglesBench.beanField",
+        "mode" : "avgt",
+        "threads" : 1,
+        "forks" : 2,
+        "jvm" : "java",
+        "jvmArgs" : [
+            "-Xms1g",
+            "-Xmx1g"
+        ],
+        "jdkVersion" : "25.0.5.1",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "25.0.5.1+2-LTS",
+        "warmupIterations" : 5,
+        "warmupTime" : "1 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 5,
+        "measurementTime" : "1 s",
+        "measurementBatchSize" : 1,
+        "params" : {
+            "size" : "10000000",
+            "weight" : "11"
+        },
+        "primaryMetric" : {
+            "score" : 4920917.28181253,
+            "scoreError" : 5428.223623674411,
+            "scoreConfidence" : [
+                4915489.058188856,
+                4926345.505436204
+            ],
+            "scorePercentiles" : {
+                "0.0" : 4913687.6,
+                "50.0" : 4920716.768292682,
+                "90.0" : 4926058.941463415,
+                "95.0" : 4926097.9658536585,
+                "99.0" : 4926097.9658536585,
+                "99.9" : 4926097.9658536585,
+                "99.99" : 4926097.9658536585,
+                "99.999" : 4926097.9658536585,
+                "99.9999" : 4926097.9658536585,
+                "100.0" : 4926097.9658536585
+            },
+            "scoreUnit" : "ns/op",
+            "rawData" : [
+                [
+                    4921150.0,
+                    4920283.536585365,
+                    4926097.9658536585,
+                    4919411.180487805,
+                    4921440.03902439
+                ],
+                [
+                    4919085.990196078,
+                    4919217.725490196,
+                    4923091.058536585,
+                    4913687.6,
+                    4925707.721951219
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "meetup.jit.TogglesBench.staticFinal",
+        "mode" : "avgt",
+        "threads" : 1,
+        "forks" : 2,
+        "jvm" : "java",
+        "jvmArgs" : [
+            "-Xms1g",
+            "-Xmx1g"
+        ],
+        "jdkVersion" : "25.0.5.1",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "25.0.5.1+2-LTS",
+        "warmupIterations" : 5,
+        "warmupTime" : "1 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 5,
+        "measurementTime" : "1 s",
+        "measurementBatchSize" : 1,
+        "params" : {
+            "size" : "10000000",
+            "weight" : "3"
+        },
+        "primaryMetric" : {
+            "score" : 5662703.666784105,
+            "scoreError" : 7033.150740716087,
+            "scoreConfidence" : [
+                5655670.516043389,
+                5669736.817524821
+            ],
+            "scorePercentiles" : {
+                "0.0" : 5657190.7808988765,
+                "50.0" : 5661286.2808988765,
+                "90.0" : 5671006.085955056,
+                "95.0" : 5671321.629213483,
+                "99.0" : 5671321.629213483,
+                "99.9" : 5671321.629213483,
+                "99.99" : 5671321.629213483,
+                "99.999" : 5671321.629213483,
+                "99.9999" : 5671321.629213483,
+                "100.0" : 5671321.629213483
+            },
+            "scoreUnit" : "ns/op",
+            "rawData" : [
+                [
+                    5671321.629213483,
+                    5664098.314606742,
+                    5660943.820224719,
+                    5658449.438202247,
+                    5657190.7808988765
+                ],
+                [
+                    5668166.196629213,
+                    5658640.213483146,
+                    5661628.741573034,
+                    5660236.657303371,
+                    5666360.875706214
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "meetup.jit.TogglesBench.staticFinal",
+        "mode" : "avgt",
+        "threads" : 1,
+        "forks" : 2,
+        "jvm" : "java",
+        "jvmArgs" : [
+            "-Xms1g",
+            "-Xmx1g"
+        ],
+        "jdkVersion" : "25.0.5.1",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "25.0.5.1+2-LTS",
+        "warmupIterations" : 5,
+        "warmupTime" : "1 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 5,
+        "measurementTime" : "1 s",
+        "measurementBatchSize" : 1,
+        "params" : {
+            "size" : "10000000",
+            "weight" : "11"
+        },
+        "primaryMetric" : {
+            "score" : 4928875.674371114,
+            "scoreError" : 9421.697537506228,
+            "scoreConfidence" : [
+                4919453.976833608,
+                4938297.37190862
+            ],
+            "scorePercentiles" : {
+                "0.0" : 4920056.912195122,
+                "50.0" : 4927491.115196078,
+                "90.0" : 4936762.8078431375,
+                "95.0" : 4936845.181372549,
+                "99.0" : 4936845.181372549,
+                "99.9" : 4936845.181372549,
+                "99.99" : 4936845.181372549,
+                "99.999" : 4936845.181372549,
+                "99.9999" : 4936845.181372549,
+                "100.0" : 4936845.181372549
+            },
+            "scoreUnit" : "ns/op",
+            "rawData" : [
+                [
+                    4927960.583333333,
+                    4920056.912195122,
+                    4936845.181372549,
+                    4921905.287804878,
+                    4925321.951219512
+                ],
+                [
+                    4936021.446078432,
+                    4924133.131707317,
+                    4927021.647058823,
+                    4935128.264705882,
+                    4934362.338235294
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    }
+]
+
+
