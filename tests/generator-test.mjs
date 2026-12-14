@@ -433,6 +433,9 @@ const withThree = 'в основном цикле scoreStatic с весом 3 н
 const shiftedInOuterLoop = rewritten('weight 3: extra shifted add in outer loop',
   new RegExp(`ldr wzr, \\[(x\\d+)\\]([^\\n]*${NEXT}cmp[^\\n]+${NEXT}b\\.lt)`), 'add $1, $1, $1, lsl #1$2');
 
+const UNKNOWN_SLIDE = 'Такого слайда нет';
+const quoteUnknownSlide = named('quote unknown slide title', text => `${text}\nСлайд «${UNKNOWN_SLIDE}».\n`);
+
 const slower = time => time * 1.4;
 // Moves the last event of the interpreter in the timeline of make demo-trace to a time after the last binding
 const lastEventAfter = seconds => named(`last event ${seconds} s after binding`, text => {
@@ -691,6 +694,8 @@ const cases = [
     changes: [['ldr w29, [x1, #0x10]', 'ldr w29, [x1, #16]']], expected: null },
   { file: 'README.md', changes: [['разные формы объектов»', 'равные формы объектов»']],
     expected: 'Документы называют слайды, которых нет' },
+  ...['AUTHORING.md'].map(file =>
+    ({ file, changes: [quoteUnknownSlide], expected: UNKNOWN_SLIDE })),
   { file: slides, changes: [otherNumber(/(\| cmov \(по умолчанию\) \| случайные \| меньше 0,001 \| )(\d,\d)/)],
     expected: 'на слайде «Цикл с переходом и цикл с cmov в тактах» не хватает чисел' },
   { file: slides, changes: [['- **B** Примерно в 4 раза\n- **C** Примерно в 2 раза',

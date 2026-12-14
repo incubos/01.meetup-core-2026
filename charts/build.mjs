@@ -3707,7 +3707,7 @@ function titleClaims() {
     .map(line => line.replace(/^##? /, ''));
   const rows = readFileSync('README.md', 'utf8').split('\n').filter(line => line.startsWith('| `make'));
   const inTable = rows.flatMap(row => [...row.split('|')[2].matchAll(/«([^»]+)»/g)].map(match => match[1]));
-  const documents = ['README.md', 'RESEARCH.md', 'GLOSSARY.md', 'OPEN-QUESTIONS.md'];
+  const documents = ['README.md', 'RESEARCH.md', 'GLOSSARY.md', 'OPEN-QUESTIONS.md', 'AUTHORING.md'];
   const inText = documents.flatMap(file => passages(file))
     .flatMap(passage => [...passage.matchAll(/(?<![\p{L}])[Сс]лайд\p{L}* «([^»]+)»(?: и «([^»]+)»)?/gu)])
     .flatMap(match => match.slice(1).filter(Boolean));
