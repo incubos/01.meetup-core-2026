@@ -6,8 +6,8 @@
 <text x="528" y="150" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">отсортированный</text>
 <text x="1560" y="150" font-size="36" font-weight="700" fill="#64748b" text-anchor="end">время прохода</text>
 <line x1="56" y1="478" x2="1564" y2="478" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
-<rect x="155" y="433.8224444073028" width="150" height="44.1775555926972" rx="0" fill="#64707d"/>
-<text x="230" y="417.8224444073028" font-size="40" font-weight="700" fill="#64707d" text-anchor="middle">0,53 мс</text>
+<rect x="155" y="432.0358520855393" width="150" height="45.96414791446069" rx="0" fill="#64707d"/>
+<text x="230" y="416.0358520855393" font-size="40" font-weight="700" fill="#64707d" text-anchor="middle">0,53 мс</text>
 <text x="310" y="526" font-size="36" font-weight="700" fill="#1f2933" text-anchor="middle">Java</text>
 <text x="50" y="590" font-size="32" fill="#64748b">1 млн чисел. Java: JMH, Node 26: лучший из 15. Сравниваем порядки данных</text>
 </svg>

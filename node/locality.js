@@ -4,21 +4,25 @@
 
 // Run from the project root:  node node/locality.js     (needs about 2 GB of free memory)
 const { execFileSync } = require('node:child_process');
+const { report } = require('./timing.js');
 
 function sumObjects(arr) { let s = 0; for (let i = 0; i < arr.length; i++) s += arr[i].v; return s; }
 function sumNumbers(a)   { let s = 0; for (let i = 0; i < a.length; i++) s += a[i]; return s; }
 
 function time(f, a) {
   for (let r = 0; r < 12; r++) f(a);
-  let best = Infinity, sink = 0;
+
+  const times = [];
+  let sink = 0;
   for (let k = 0; k < 7; k++) {
     const t0 = process.hrtime.bigint();
     sink += f(a);
-    best = Math.min(best, Number(process.hrtime.bigint() - t0));
+    times.push(Number(process.hrtime.bigint() - t0) / 1e6);
   }
+
   // Stores the result of the measured calls: a compiler may drop a computation whose result is unused
   globalThis.sink = sink;
-  return (best / 1e6).toFixed(1).padStart(6) + ' мс';
+  return report(times, { digits: 1, unit: 'мс', width: 6 });
 }
 
 if (process.argv[2] === undefined) {

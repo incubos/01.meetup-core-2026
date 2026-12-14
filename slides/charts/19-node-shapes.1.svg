@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="502" viewBox="0 154 1600 502" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
 <rect x="0" y="154" width="1600" height="502" fill="#fff"/>
 <line x1="36" y1="475" x2="864" y2="475" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
-<rect x="91.25" y="412.1320754716981" width="102.5" height="62.8679245283019" rx="0" fill="#2563d9"/>
-<text x="142.5" y="394.1320754716981" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">0,68 нс</text>
+<rect x="91.25" y="424.6044303797468" width="102.5" height="50.39556962025316" rx="0" fill="#2563d9"/>
+<text x="142.5" y="406.6044303797468" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">0,65 нс</text>
 <text x="142.5" y="521" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">1 форма</text>
 <text x="940" y="250" font-size="38" font-weight="400" fill="#1f2933" text-anchor="start">Объекты в массиве:</text>
 <text x="940" y="312" font-size="44" font-weight="700" fill="#2563d9" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">{ x, y }</text>

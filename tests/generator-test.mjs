@@ -46,6 +46,17 @@ const after = (pattern, value) => named(
     (match, before, ...groups) => before + (typeof value === 'function' ? value(...groups) : value)),
 );
 
+// Sets the median of every changed series to its new best time:
+// with the old median the spread check of the generator could refuse the series before the check that the case tests.
+// Returns the original text when a changed line has no median, so the test reports a stale case.
+const steady = change => named(change.name, text => {
+  const before = text.split('\n');
+  const rows = change(text).split('\n');
+  const median = /([\d.]+)( \S+ +медиана )[\d.]+$/;
+  if (rows.some((row, at) => row !== before[at] && !median.test(row))) return text;
+  return rows.map((row, at) => (row === before[at] ? row : row.replace(median, '$1$2$1'))).join('\n');
+});
+
 // The text where the number after the first group of the pattern has another last digit.
 // The pattern must match once outside HTML comments.
 // With notes it must match once in the whole text, because the speaker notes are HTML comments.
@@ -72,20 +83,20 @@ const halfwaySlowdown = named(`time after delete = ${roundedUp - 0.5} × time wi
 });
 
 // Scales the time of another variant, so the case survives a new measurement
-const shapesTime = ({ of, from, times }) => named(`time[${of}] = ${times} × time[${from}]`, text => {
+const shapesTime = ({ of, from, times }) => steady(named(`time[${of}] ≈ ${times} × time[${from}]`, text => {
   const time = Number(text.match(new RegExp(`форм объектов: ${from} +([\\d.]+)`))[1]);
   return text.replace(new RegExp(`(форм объектов: ${of} +)[\\d.]+`), `$1${(time * times).toFixed(2)}`);
-});
+}));
 
 // Sets the three times in the record of node/shapes-real.js: all fields set, y absent from creation, y deleted
-const realTimes = (name, { whole, created, deleted }) => named(name, text => text
+const realTimes = (name, { whole, created, deleted }) => steady(named(name, text => text
   .replace(/(все поля заданы сразу +)[\d.]+/, `$1${whole}`)
   .replace(/(поле не задано сразу +)[\d.]+/, `$1${created}`)
-  .replace(/(поле удалено через delete +)[\d.]+/, `$1${deleted}`));
-const createdWithoutAsAfterDelete = named('time without y from creation = time after delete', text => text.replace(
-  /(поле не задано сразу +)[\d.]+/, `$1${text.match(/поле удалено через delete +([\d.]+)/)[1]}`));
-const storeTimeLowered = named('time of loop with store − 0.01 ms', text => text.replace(
-  /(литерал 0 и запись в массив +)([\d.]+)/, (match, before, time) => before + (Number(time) - 0.01).toFixed(2)));
+  .replace(/(поле удалено через delete +)[\d.]+/, `$1${deleted}`)));
+const createdWithoutAsAfterDelete = steady(named('time without y from creation = time after delete', text => text
+  .replace(/(поле не задано сразу +)[\d.]+/, `$1${text.match(/поле удалено через delete +([\d.]+)/)[1]}`)));
+const storeTimeLowered = steady(named('time of loop with store − 0.01 ms', text => text.replace(
+  /(литерал 0 и запись в массив +)([\d.]+)/, (match, before, time) => before + (Number(time) - 0.01).toFixed(2))));
 
 // The highlighted time in nanoseconds: a call with the static final weight 0
 const staticZero = slideText.match(/<mark>(\d+,\d+) нс<\/mark>/)?.[1];
@@ -174,17 +185,66 @@ const halfwayGain = named(`extra read: pass ${shorterBy - 0.5} % shorter`, text 
 
 // Sets times in the record of node/shapes.js.
 // Each row is [section, shapes, time], where the section 'raised' holds the runs with the raised limit of V8.
-const shapesTimes = (name, rows) => named(name, text => {
+const shapesTimes = (name, rows) => steady(named(name, text => {
   const parts = text.split('\nС флагом');
   for (const [section, shapes, time] of rows) {
     const at = section === 'raised' ? 1 : 0;
     parts[at] = parts[at].replace(new RegExp(`(форм объектов: ${shapes} +)[\\d.]+`), (match, before) => before + time);
   }
   return parts.join('\nС флагом');
-});
+}));
 // The cases about the raised limit set these times of the default limit.
 // With them the generator passes its checks of the default limit and reaches the checks of the raised one.
 const plainShapes = [['default', 1, '0.50'], ['default', 4, '1.00'], ['default', 5, '2.00'], ['default', 8, '2.00']];
+
+// The states that the generator expects of the load site with the raised limit of V8
+const raisedFive = 'при 5 формах объектов: 1PPPP';
+const raisedSix = 'при 6 формах объектов: 1PPPPN';
+// Changes the state lines of the run with the raised limit and the given number of shapes
+const raisedStates = (shapes, name, change) => named(`raised limit, ${shapes} shapes: ${name}`, text => text.replace(
+  new RegExp(`(\\nформ объектов: ${shapes}, --[^\\n]+\\n)((?: {2}arr\\[i\\]\\.x: \\S -> \\S\\n)+)`),
+  (match, heading, rows) => heading + change(rows.trimEnd().split('\n')).map(row => `${row}\n`).join('')));
+const lastEntering = state => rows => [...rows.slice(0, -1), entering(rows.at(-1), state)];
+const withoutLast = rows => rows.slice(0, -1);
+const lastTwice = rows => [...rows, rows.at(-1)];
+// The load site gets megamorphic one shape earlier and stays megamorphic
+const megamorphicEarlier = rows => [...rows.slice(0, -2), entering(rows.at(-2), 'N'), '  arr[i].x: N -> N'];
+// A state line with another state after the arrow
+const entering = (row, state) => row.replace(/\S$/, state);
+
+// Sets the median of a series by its best time: the last argument is atBound or aboveBound.
+// The pattern captures the text before the best time, the best time and the text between it and the median.
+const medianBy = (name, pattern, median) => named(name, text => text.replace(
+  pattern, (match, before, best, between) => before + best + between + median(best)));
+const literalZero = /(литерал 0 в коде +)([\d.]+)( мс +медиана )[\d.]+/;
+// Five shapes in the section of node/shapes.js with the raised limit
+const raisedFiveShapes = /(С флагом[\s\S]*?форм объектов: 5 +)([\d.]+)( нс +медиана )[\d.]+/;
+const strideMedianAbove = stride => named(`100M numbers, stride ${stride}: median 0.0001 ms above 15 % bound`, text => {
+  const best = text.match(new RegExp(`^100 млн чисел, мс:.* шаг ${stride}: ([\\d.]+)`, 'm'))?.[1];
+  return best === undefined ? text
+    : text.replace(strideMedian(stride), (match, before) => before + aboveBound(best));
+});
+// Sets the best time of stride 32 on the large array of node/stride.js to a multiple of the best time of stride 16.
+// The ratio of the medians is 15 % larger than the ratio of these best times.
+// With the factor 1.1 it lies above the bound 1.15 of the generator and the ratio of the best times lies below it,
+// so the case tells the best times from the medians.
+const nodeFarStride = factor => named(`node/stride: time[32] ≈ ${factor} × time[16]`, text => {
+  const near = text.match(/^100 млн чисел, мс:.* шаг 16: ([\d.]+)/m)?.[1];
+  const best = /^(100 млн чисел, мс:.* шаг 32: )[\d.]+/m;
+  const [nearMedian, farMedian] = [16, 32].map(strideMedian);
+  if (near === undefined || ![best, nearMedian, farMedian].every(pattern => pattern.test(text))) return text;
+  const far = (Number(near) * factor).toFixed(2);
+  return text.replace(best, `$1${far}`).replace(nearMedian, `$1${near}`)
+    .replace(farMedian, `$1${atBound(far)}`);
+});
+// Finds the median of a stride on the large array in the record of node/stride.js and captures the text before it
+const strideMedian = stride => new RegExp(`^(медианы, 100 млн чисел, мс:.* шаг ${stride}: )[\\d.]+`, 'm');
+// A median at the bound of the generator, 15 % above the best time of a series
+const atBound = best => (boundTenThousandths(best) / 1e4).toFixed(4);
+// A median one ten-thousandth of the unit above the bound
+const aboveBound = best => ((boundTenThousandths(best) + 1) / 1e4).toFixed(4);
+// The bound in ten-thousandths of the unit: a whole number for a best time with two decimals
+const boundTenThousandths = best => Math.round(Number(best) * 1e4) * 115 / 100;
 
 // One more space after the label keeps the record changed when it already holds these counts
 const youngAtThreshold = named('semi-space: both counts = 9900', text => text.replace(
@@ -197,10 +257,10 @@ const scale = (metric, score) => {
 };
 
 // Changes the recorded duration of the pass after the sort in the section of node/locality.js with the default settings
-const nodeSortedAt = multiple => named(`node/locality: time after the sort ≈ ${multiple} × time before it`, text => {
+const nodeSortedAt = multiple => steady(named(`node/locality: sorted time ≈ ${multiple} × original time`, text => {
   const created = Number(text.match(/объекты в порядке создания +([\d.]+)/)[1]);
   return text.replace(/(объекты после сортировки +)[\d.]+/, `$1${(created * multiple).toFixed(1)}`);
-});
+}));
 
 // The record of sumIfLarge where the time on the sorted data is the given share of the time on the random data
 const sortedAt = share => named(`sumIfLarge: sorted time = ${share} × random time`, text => {
@@ -307,10 +367,6 @@ const otherLoadBeforeComparison = named('emptyLoop: load of another register bef
     const other = register === '9' ? 'x10' : 'x9';
     return `${before}ldur ${other}, [${other}, #-100]${after}`;
   }));
-// Sets the time of the stride 32 of node/stride.js on the large array to a multiple of the time of the stride 16
-const nodeFarStride = factor => named(`node/stride: time[32] = ${factor} × time[16]`, text => text.replace(
-  /^(100 млн чисел, мс:.* шаг 16: )([\d.]+)(.* шаг 32: )[\d.]+/m,
-  (match, before, near, between) => before + near + between + (Number(near) * factor).toFixed(2)));
 // Makes the stride 2 on the large array the given number of times as fast as the stride 1
 const secondStrideGain = gain => retimed('stride2', { size: '100000000' },
   named(`time of stride1 / ${gain}`, () => score('StrideBench', 'stride1', { size: '100000000' }) / gain));
@@ -458,7 +514,7 @@ const millions = Math.round(score('TogglesBench', 'beanField', weightless)
 // A case may start from a fixed copy of the file and pass arguments to the generator.
 // The generator must report the expected text. It must pass when the expected text is null.
 const cases = [
-  { file: 'results/node/constant.txt', changes: [after(/(литерал 0 в коде +)[\d.]+/, '99.00')],
+  { file: 'results/node/constant.txt', changes: [steady(after(/(литерал 0 в коде +)[\d.]+/, '99.00'))],
     expected: 'с нулём в коде проход быстрее, чем с параметром' },
   { file: 'results/live/toggle.txt', changes: [after(/(t= +3[.,]5 с +weight=0 +)[\d,.\u00a0\u202f]+/, '60,000.0'),
     after(/(t= +9[.,]5 с +weight=0 +)[\d,.\u00a0\u202f]+/, '9.7')],
@@ -634,6 +690,48 @@ const cases = [
     expected: 'молодое поколение проверено той же версией Node.js', args: ['21'] },
   { file: 'results/extra/howto-node-ic.txt', changes: [['  arr[i].x: P -> N', '  arr[i].x: P -> P']],
     expected: 'на пятой форме становится мегаморфным', args: ['19'] },
+  // The control with the raised limit of V8
+  { file: 'results/extra/howto-node-ic.txt', changes: [raisedStates(5, 'last state megamorphic', lastEntering('N'))],
+    expected: raisedFive, args: ['19'] },
+  { file: 'results/extra/howto-node-ic.txt', changes: [raisedStates(5, 'no last state', withoutLast)],
+    expected: raisedFive, args: ['19'] },
+  { file: 'results/extra/howto-node-ic.txt', changes: [raisedStates(5, 'last state twice', lastTwice)],
+    expected: raisedFive, args: ['19'] },
+  { file: 'results/extra/howto-node-ic.txt', changes: [raisedStates(6, 'last state polymorphic', lastEntering('P'))],
+    expected: raisedSix, args: ['19'] },
+  { file: 'results/extra/howto-node-ic.txt', changes: [raisedStates(6, 'megamorphic earlier', megamorphicEarlier)],
+    expected: raisedSix, args: ['19'] },
+  { file: 'results/extra/howto-node-ic.txt', changes: [raisedStates(6, 'no last state', withoutLast)],
+    expected: raisedSix, args: ['19'] },
+  { file: 'results/extra/howto-node-ic.txt', changes: [raisedStates(6, 'last state twice', lastTwice)],
+    expected: raisedSix, args: ['19'] },
+  // The heading of a run names the flag with its value: the record of a run with another limit is another section
+  { file: 'results/extra/howto-node-ic.txt', changes: [[/(\nформ объектов: 5, --[^=\n]+=)(\d+)(\n)/, nextNumber]],
+    expected: 'Нет раздела «форм объектов: 5, --', args: ['19'] },
+  // A line of a record of Node.js holds the median of the series after the best time
+  { file: 'results/node/constant.txt', changes: [[/(литерал 0 в коде +[\d.]+ мс) +медиана [\d.]+/, '$1']],
+    expected: 'строк «литерал 0 в коде» с лучшим временем и медианой' },
+  { file: 'results/extra/v8-branch-log.txt', changes: [[/(отсортированный, с if +[\d.]+ мс) +медиана [\d.]+/, '$1']],
+    expected: 'сортировка ускорила больше чем вдвое только цикл с переходом' },
+  // The median of a series may exceed the best time by 15 % and not by more.
+  // With the median at the bound the generator passes and takes the best time for the slides.
+  // Above the bound its message names the command for the script and the series with its section.
+  { file: 'results/node/constant.txt',
+    changes: [medianBy('literal zero: median at 15 % bound', literalZero, atBound)], expected: null },
+  { file: 'results/node/constant.txt',
+    changes: [medianBy('literal zero: median 0.0001 ms above 15 % bound', literalZero, aboveBound)],
+    expected: 'make measure-node NODE_SCRIPTS=constant' },
+  { file: 'results/node/shapes.txt',
+    changes: [medianBy('raised limit, 5 shapes: median 0.0001 ns above 15 % bound', raisedFiveShapes, aboveBound)],
+    expected: 'в серии «форм объектов: 5» раздела «С флагом' },
+  // The record of node/stride.js holds the medians on a line of their own
+  { file: 'results/node/stride.txt', changes: [strideMedianAbove(16)],
+    expected: 'make measure-node NODE_SCRIPTS=stride' },
+  { file: 'results/node/stride.txt', changes: [strideMedianAbove(32)], expected: '«100 млн чисел, шаг 32»' },
+  { file: 'results/node/stride.txt', changes: [[/^медианы, 100 млн чисел/m, 'медианы,  100 млн чисел']],
+    expected: 'Нет строки «медианы, 100 млн чисел»' },
+  { file: 'results/node/stride.txt', changes: [[/^(медианы, 100 млн чисел, мс:.*?)шаг 16: [\d.]+ +/m, '$1']],
+    expected: 'В строке «медианы, 100 млн чисел» значений «шаг 16»: 0' },
   { file: 'results/node/shapes.txt', changes: [shapesTime({ of: 4, from: 1, times: 0.9 })],
     expected: 'с 4 формами обход дольше, чем с одной', args: ['19'] },
   { file: 'results/node/shapes.txt', changes: [shapesTime({ of: 4, from: 5, times: 0.7 })],
@@ -807,7 +905,7 @@ const cases = [
   { file: emptyListing, changes: [atLoopStart('add x9, x9, #0x8 (8)')], expected: null },
   { file: emptyListing, changes: [limitRegisterReloaded], expected: null },
   { file: emptyListing, changes: [otherLoadBeforeComparison], expected: null },
-  { file: 'results/node/constant.txt', changes: [after(/(литерал 0 и запись в массив +)[\d.]+/, '9.00')],
+  { file: 'results/node/constant.txt', changes: [steady(after(/(литерал 0 и запись в массив +)[\d.]+/, '9.00'))],
     expected: 'цикл с литералом 0 и записью в другой массив быстрее цикла без записи' },
   // For literalZero a case changes the operand of BitwiseAndSmi
   // or replaces the result of mix in the frame state with a product.
@@ -946,7 +1044,7 @@ const cases = [
   { file: slides,
     changes: [onSlide('Node.js: поле нужно не всем объектам', /(обход в [\d,]*)(\d)( раз)/, nextDigit)],
     expected: 'на слайде «Node.js: поле нужно не всем объектам» не хватает чисел' },
-  { file: 'results/node/shapes-real.txt', changes: [halfwaySlowdown], expected: `«${roundedUp} раз» (нужно` },
+  { file: 'results/node/shapes-real.txt', changes: [steady(halfwaySlowdown)], expected: `«${roundedUp} раз» (нужно` },
   { file: 'results/node/shapes-real.txt', changes: [[/^(Суммируем x у )(\d+)( объектов)/, '$12000$3']],
     expected: 'замер идёт по 1000 объектов' },
   { file: slides,

@@ -1,17 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="502" viewBox="0 154 1600 502" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
 <rect x="0" y="154" width="1600" height="502" fill="#fff"/>
 <line x1="36" y1="475" x2="864" y2="475" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
-<rect x="91.25" y="412.1320754716981" width="102.5" height="62.8679245283019" rx="0" fill="#2563d9"/>
-<text x="142.5" y="394.1320754716981" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">0,68 нс</text>
+<rect x="91.25" y="424.6044303797468" width="102.5" height="50.39556962025316" rx="0" fill="#2563d9"/>
+<text x="142.5" y="406.6044303797468" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">0,65 нс</text>
 <text x="142.5" y="521" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">1 форма</text>
-<rect x="296.25" y="368.6792452830189" width="102.5" height="106.32075471698114" rx="0" fill="#64707d"/>
-<text x="347.5" y="350.6792452830189" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">1,15 нс</text>
+<rect x="296.25" y="374.9841772151899" width="102.5" height="100.01582278481013" rx="0" fill="#64707d"/>
+<text x="347.5" y="356.9841772151899" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">1,29 нс</text>
 <text x="347.5" y="521" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">4 формы</text>
-<rect x="501.25" y="230" width="102.5" height="245" rx="0" fill="#d64545"/>
-<text x="552.5" y="212" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">2,65 нс</text>
+<rect x="501.25" y="232.3259493670886" width="102.5" height="242.6740506329114" rx="0" fill="#d64545"/>
+<text x="552.5" y="214.3259493670886" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">3,13 нс</text>
 <text x="552.5" y="521" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">5 форм</text>
-<rect x="706.25" y="234.62264150943395" width="102.5" height="240.37735849056605" rx="0" fill="#d64545"/>
-<text x="757.5" y="216.62264150943395" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">2,60 нс</text>
+<rect x="706.25" y="231.5506329113924" width="102.5" height="243.4493670886076" rx="0" fill="#d64545"/>
+<text x="757.5" y="213.5506329113924" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">3,14 нс</text>
 <text x="757.5" y="521" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">8 форм</text>
 <text x="940" y="250" font-size="38" font-weight="400" fill="#1f2933" text-anchor="start">Объекты в массиве:</text>
 <text x="940" y="312" font-size="44" font-weight="700" fill="#2563d9" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">{ x, y }</text>

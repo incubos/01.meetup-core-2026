@@ -2,15 +2,15 @@
 <rect x="0" y="163" width="1600" height="419" fill="#fff"/>
 <text x="587" y="221" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">маска — параметр m</text>
 <rect x="611" y="180" width="769" height="58" rx="0" fill="#64707d"/>
-<text x="1400" y="225" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">0,61 мс</text>
+<text x="1400" y="225" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">0,57 мс</text>
 <text x="587" y="309" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">маска — const MASK</text>
-<rect x="611" y="268" width="642.9344262295082" height="58" rx="0" fill="#2563d9"/>
-<text x="1273.934426229508" y="313" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">0,51 мс</text>
+<rect x="611" y="268" width="647.5789473684212" height="58" rx="0" fill="#2563d9"/>
+<text x="1278.5789473684213" y="313" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">0,48 мс</text>
 <text x="587" y="397" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">0 прямо в коде</text>
-<rect x="611" y="356" width="642.9344262295082" height="58" rx="0" fill="#d64545"/>
-<text x="1273.934426229508" y="401" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">0,51 мс</text>
+<rect x="611" y="356" width="661.0701754385966" height="58" rx="0" fill="#d64545"/>
+<text x="1292.0701754385966" y="401" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">0,49 мс</text>
 <text x="587" y="485" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">пустой цикл: s ^= 0</text>
-<rect x="611" y="444" width="378.1967213114754" height="58" rx="0" fill="#b8c2cc"/>
-<text x="1009.1967213114754" y="489" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">0,30 мс</text>
+<rect x="611" y="444" width="377.75438596491233" height="58" rx="0" fill="#b8c2cc"/>
+<text x="1008.7543859649123" y="489" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">0,28 мс</text>
 <text x="50" y="566" font-size="32" fill="#64748b">Маска 0: фича выключена. Проход по 1 млн элементов. Node 26, Apple M3</text>
 </svg>

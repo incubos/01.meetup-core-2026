@@ -8,12 +8,12 @@
 <text x="1028" y="140" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">после сборки мусора</text>
 <text x="60" y="92" font-size="36" font-weight="700" fill="#64748b" text-anchor="start">время прохода</text>
 <line x1="56" y1="428" x2="1564" y2="428" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
-<rect x="215" y="405.1226993865031" width="140" height="22.877300613496935" rx="0" fill="#64707d"/>
-<text x="285" y="389.1226993865031" font-size="40" font-weight="700" fill="#64707d" text-anchor="middle">11,3 мс</text>
-<rect x="365" y="233.6441717791411" width="140" height="194.3558282208589" rx="0" fill="#d64545"/>
-<text x="435" y="217.6441717791411" font-size="40" font-weight="700" fill="#d64545" text-anchor="middle">96,0 мс</text>
-<rect x="515" y="233.6441717791411" width="140" height="194.3558282208589" rx="0" fill="#1f9458"/>
-<text x="585" y="217.6441717791411" font-size="40" font-weight="700" fill="#1f9458" text-anchor="middle">96,0 мс</text>
+<rect x="215" y="404.42381432896065" width="140" height="23.576185671039358" rx="0" fill="#64707d"/>
+<text x="285" y="388.42381432896065" font-size="40" font-weight="700" fill="#64707d" text-anchor="middle">11,8 мс</text>
+<rect x="365" y="235.79414732593338" width="140" height="192.20585267406662" rx="0" fill="#d64545"/>
+<text x="435" y="219.79414732593338" font-size="40" font-weight="700" fill="#d64545" text-anchor="middle">96,2 мс</text>
+<rect x="515" y="230" width="140" height="198" rx="0" fill="#1f9458"/>
+<text x="585" y="214" font-size="40" font-weight="700" fill="#1f9458" text-anchor="middle">99,1 мс</text>
 <text x="435" y="476" font-size="36" font-weight="700" fill="#1f2933" text-anchor="middle">по умолчанию</text>
 <text x="50" y="540" font-size="32" fill="#64748b">10 млн объектов. Node 26, Apple M3</text>
 </svg>

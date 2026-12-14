@@ -2,6 +2,7 @@
 // Compiler, Node.js: V8 keeps the loop even when the mask is the literal 0
 
 // Run from the project root:  MASK=0 node node/constant.js
+const { report } = require('./timing.js');
 
 const MASK = Number(process.env.MASK ?? 0) | 0;   // A numeric feature from the environment: 0 means off
 const config = { mask: MASK };                    // A settings object: nobody changes the field
@@ -36,15 +37,18 @@ const small = big.slice(0, 2000);
 function measure(name, f, arg) {
   // Many short calls warm the function up before the timed runs
   for (let r = 0; r < 20000; r++) f(small, arg);
-  let best = Infinity, sink = 0;
+
+  const times = [];
+  let sink = 0;
   for (let k = 0; k < 9; k++) {
     const t0 = process.hrtime.bigint();
     for (let r = 0; r < 20; r++) sink ^= f(big, arg);
-    best = Math.min(best, Number(process.hrtime.bigint() - t0) / 20);
+    times.push(Number(process.hrtime.bigint() - t0) / 20 / 1e6);
   }
+
   // Stores the result of the measured calls: a compiler may drop a computation whose result is unused
   globalThis.sink = sink;
-  console.log(name.padEnd(28), (best / 1e6).toFixed(2), 'мс');
+  console.log(name.padEnd(28), report(times, { digits: 2, unit: 'мс' }));
 }
 
 console.log(`MASK=${MASK}, массив на ${N} элементов, время одного прохода`);

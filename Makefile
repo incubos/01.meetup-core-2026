@@ -148,6 +148,7 @@ test: ## Тесты проб, скриптов и генератора, нужн
 	tests/measure-records-test.sh
 	tests/demo-trace-summary-test.sh
 	tests/qr-test.sh
+	node tests/timing-test.mjs
 	node tests/generator-test.mjs
 
 # --- Measurements ---
@@ -436,11 +437,15 @@ asm: $(JAR) ## Все части: машинный код циклов и лов
 	test "$$rows" -eq 15 || { echo "В build/asm/asm-sums-log.txt строк с замерами: $$rows. Нужно 15" >&2; exit 1; }
 	mv build/asm/asm-*.s build/asm/asm-guard-log.txt build/asm/asm-sums-log.txt results/extra/
 
+# The control runs of node/shapes.js give V8 this flag: a load site then keeps up to five shapes instead of four
+SHAPE_LIMIT := --max-valid-polymorphic-map-count=5
+
 # make howto checks that every one of these records is written before it moves any of them
 HOWTO_RECORDS := java-gc jol node-gc node-trace-opt node-deopt node-same-map node-dictionary node-ic node-young
 
 # In the recipe matching() wraps grep and also succeeds when no line matches,
 # so an empty selection does not stop the recipe before its checks of the records.
+# For every shape of a run V8 logs one LoadIC event of the load site, and the recipe checks the number of these lines.
 howto: $(JAR) ## Память и компилятор: примеры вывода флагов диагностики JVM и Node в results/extra/howto-*
 	@mkdir -p build/howto results/extra
 	@set -e -o pipefail; \
@@ -454,14 +459,17 @@ howto: $(JAR) ## Память и компилятор: примеры вывод
 	node --allow-natives-syntax node/howto-dictionary.js > build/howto/howto-node-dictionary.txt; \
 	node node/howto-young.js > build/howto/howto-node-young.txt; \
 	node --version | sed 's/^/Node /' > build/howto/howto-node-ic.txt; \
-	for kinds in 4 8; do \
-		node --log-ic --no-logfile-per-isolate --logfile=build/howto/ic-$$kinds.log node/shapes.js $$kinds > /dev/null; \
-		echo "форм объектов: $$kinds" >> build/howto/howto-node-ic.txt; \
-		awk -v script="$$(pwd -P)/node/shapes.js" -f tools/v8-load-ic.awk build/howto/ic-$$kinds.log \
-			>> build/howto/howto-node-ic.txt; \
+	shapes=0; \
+	for run in 4: 8: 5:$(SHAPE_LIMIT) 6:$(SHAPE_LIMIT); do \
+		kinds=$${run%%:*}; flag=$${run#*:}; log=build/howto/ic-$$kinds$${flag:+-raised}.log; \
+		node $$flag --log-ic --no-logfile-per-isolate --logfile=$$log node/shapes.js $$kinds > /dev/null; \
+		echo "форм объектов: $$kinds$${flag:+, $$flag}" >> build/howto/howto-node-ic.txt; \
+		awk -v script="$$(pwd -P)/node/shapes.js" -f tools/v8-load-ic.awk $$log >> build/howto/howto-node-ic.txt; \
+		shapes=$$((shapes + kinds)); \
 	done; \
 	sites=$$(grep -c '^  arr\[i\]\.x: ' build/howto/howto-node-ic.txt || true); \
-	test "$$sites" -eq 12 || { echo "В build/howto/howto-node-ic.txt строк arr[i].x: $$sites. Нужно 12" >&2; exit 1; }; \
+	test "$$sites" -eq "$$shapes" || { echo "В build/howto/howto-node-ic.txt строк arr[i].x: $$sites." \
+		"Нужно $$shapes" >&2; exit 1; }; \
 	matching '^\[.*\]\[info\]\[gc\]' build/howto/java-gc.txt | sed -n 1,8p > build/howto/howto-java-gc.txt; \
 	matching -v WARNING build/howto/jol.txt > build/howto/howto-jol.txt; \
 	matching Scavenge build/howto/node-gc.txt | sed -n 1,3p | sed -E 's/, pooled.*//' > build/howto/howto-node-gc.txt; \
@@ -533,22 +541,26 @@ node-asm: ## Компилятор, Node: машинный код циклов V8
 		build/v8/asm-v8-zero-and-store.s build/v8/v8-frame-states.txt build/v8/v8-trace-opt.txt \
 		build/v8/v8-node-version.txt results/extra/
 
+# The seed that node/branch.js gives to its child processes
+BRANCH_SEED := --random-seed=42
+
 # The listings, the log of the optimizations and the times come from one version of Node, and the log names it.
 # For the log the recipe runs node/branch.js once for every order of the data, so every order gets its own process.
+# The recipe starts every process of node/branch.js directly, so it gives each of them the seed.
 node-branch-asm: ## Процессор, Node: машинный код циклов с if и с маской, журнал V8 и время прохода в results/extra/
 	@test "$$(node -p process.arch)" = arm64 || \
 		{ echo "Листинги записаны для ARM64, Node здесь $$(node -p process.arch)" >&2; exit 1; }
 	@mkdir -p build/v8 results/extra
 	@set -e -o pipefail; \
 	for loop in withBranch:with-branch withoutBranch:without-branch; do \
-		node --no-use-osr --print-opt-code --print-opt-code-filter=$${loop%%:*} node/branch.js случайный \
-			> build/v8/$${loop#*:}.txt; \
+		node $(BRANCH_SEED) --no-use-osr --print-opt-code --print-opt-code-filter=$${loop%%:*} \
+			node/branch.js случайный > build/v8/$${loop#*:}.txt; \
 		tools/v8-listing.sh $${loop%%:*} < build/v8/$${loop#*:}.txt > build/v8/asm-v8-$${loop#*:}.s; \
 	done; \
 	node --version | sed 's/^/Node /' > build/v8/v8-branch-log.txt; \
 	for order in случайный отсортированный; do \
-		node --trace-opt --trace-deopt node/branch.js $$order \
-			| grep -E 'withBranch|withoutBranch| мс$$' | sed -E 's/0x[0-9a-f]+/ADDR/g; s/ - took [^]]*//' \
+		node $(BRANCH_SEED) --trace-opt --trace-deopt node/branch.js $$order \
+			| grep -E 'withBranch|withoutBranch| мс +медиана ' | sed -E 's/0x[0-9a-f]+/ADDR/g; s/ - took [^]]*//' \
 			>> build/v8/v8-branch-log.txt; \
 	done; \
 	mv build/v8/asm-v8-with-branch.s build/v8/asm-v8-without-branch.s build/v8/v8-branch-log.txt results/extra/

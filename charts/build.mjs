@@ -143,6 +143,11 @@ const CHAINS_LEVEL = 0.02;
 // The weighted sum of the times of the GC probe differs from the measured time of the pass after the collection by
 // less than this share of the time of a pass after the sort
 const ESTIMATE_SHARE = 0.03;
+// The timed runs of one variant of a Node script make a series.
+// Of the series in results/node/ the generator checks those whose best time it uses.
+// It refuses a series whose median exceeds the best time by more than this percentage,
+// because such a best time says little about a usual run.
+const SERIES_SPREAD_PERCENT = 15;
 // The loops of Node.js without a condition differ between the orders of the data by less than this share
 const NODE_SPREAD = 0.25;
 // The time in the slow window differs from the line through two other records by less than this share
@@ -188,7 +193,8 @@ function lines(path) {
 
 const NS_PER_WORD = { 'нс': 1, 'мкс': 1e3, 'мс': 1e6 };
 
-// Time in nanoseconds from the output line of a Node script that starts with a label.
+// The best time in nanoseconds from the output line of a Node script that starts with a label.
+// The median of the series follows the best time on the line.
 // With a section given, only the lines from the one that starts with the section name to the next empty line count.
 // The label must be found exactly once.
 function node(script, label, section) {
@@ -196,42 +202,73 @@ function node(script, label, section) {
   let rows = all;
   if (section !== undefined) {
     const start = all.findIndex(line => line.startsWith(section));
-    if (start < 0) throw new Error(`${script}: нет раздела «${section}»`);
+    if (start < 0) throw new Error(`В записи results/node/${script}.txt нет раздела «${section}»`);
     const end = all.findIndex((line, index) => index > start && !line.trim());
     rows = all.slice(start, end < 0 ? all.length : end);
   }
+
   const found = rows.flatMap(row => {
     const text = row.trim();
-    const match = text.startsWith(label) ? text.slice(label.length).match(/^\s+([\d.]+)\s+(нс|мкс|мс)$/) : null;
-    return match ? [Number(match[1]) * NS_PER_WORD[match[2]]] : [];
+    const match = text.startsWith(label)
+      ? text.slice(label.length).match(/^\s+([\d.]+)\s+(нс|мкс|мс)\s+медиана ([\d.]+)$/)
+      : null;
+    return match ? [{ best: Number(match[1]), unit: match[2], median: Number(match[3]) }] : [];
   });
+  const series = `«${label}»${section === undefined ? '' : ` раздела «${section}»`}`;
   if (found.length !== 1) {
-    const where = section === undefined ? '' : ` в разделе «${section}»`;
-    throw new Error(`${script}: строк «${label}»${where}: ${found.length}, нужна одна`);
+    throw new Error(`В записи results/node/${script}.txt строк ${series} с лучшим временем и медианой:`
+      + ` ${found.length}, нужна одна`);
   }
-  return found[0];
+
+  const [{ best, unit, median }] = found;
+  expectSteadySeries(script, series, best, median, unit);
+  return best * NS_PER_WORD[unit];
 }
 
 // Pass time for the given steps from the stride.js output, in nanoseconds, in the order of the steps.
-// The line is picked by its beginning. Every step must be found exactly once.
+// stride.js prints the best times on the line that starts with the prefix
+// and the medians on the line that starts with «медианы, » and the prefix.
+// Each of the two lines must hold every step exactly once.
 function nodeStrides(prefix, steps) {
-  const line = lines('node/stride.txt').find(candidate => candidate.startsWith(prefix));
-  if (!line) throw new Error(`Нет строки «${prefix}» в stride.txt`);
-  const unit = line.match(/, (мкс|мс):/);
-  if (!unit) throw new Error(`В строке «${prefix}» файла stride.txt нет единицы мкс или мс`);
-  const found = [...line.matchAll(/шаг (\d+): ([\d.]+)/g)].map(
-    step => [Number(step[1]), Number(step[2]) * NS_PER_WORD[unit[1]]],
-  );
-  return steps.map(step => {
-    const values = found.filter(([candidate]) => candidate === step).map(([, ns]) => ns);
+  const rows = lines('node/stride.txt');
+  const lineOf = start => {
+    const line = rows.find(candidate => candidate.startsWith(start));
+    if (!line) throw new Error(`Нет строки «${start}» в stride.txt`);
+    return line;
+  };
+  const timeOf = (start, step) => {
+    const line = lineOf(start);
+    const values = [...line.matchAll(/шаг (\d+): ([\d.]+)/g)]
+      .filter(found => Number(found[1]) === step).map(found => Number(found[2]));
     if (values.length !== 1) {
-      throw new Error(`В строке «${prefix}» значений «шаг ${step}»: ${values.length}, нужно одно`);
+      throw new Error(`В строке «${start}» значений «шаг ${step}»: ${values.length}, нужно одно`);
     }
     if (!Number.isFinite(values[0])) {
-      throw new Error(`В строке «${prefix}» значение «шаг ${step}» не число: ${line}`);
+      throw new Error(`В строке «${start}» значение «шаг ${step}» не число: ${line}`);
     }
     return values[0];
+  };
+
+  const unit = lineOf(prefix).match(/, (мкс|мс):/)?.[1];
+  if (!unit) throw new Error(`В строке «${prefix}» файла stride.txt нет единицы мкс или мс`);
+
+  return steps.map(step => {
+    const best = timeOf(prefix, step);
+    expectSteadySeries('stride', `«${prefix}, шаг ${step}»`, best, timeOf(`медианы, ${prefix}`, step), unit);
+    return best * NS_PER_WORD[unit];
   });
+}
+
+// Throws when the median of a series lies above the bound that SERIES_SPREAD_PERCENT sets for its best time.
+// A record holds a time with at most four decimals, so the function compares whole ten-thousandths of the unit
+// and stays exact at the bound.
+function expectSteadySeries(script, series, best, median, unit) {
+  const [low, middle] = [best, median].map(time => Math.round(time * 1e4));
+  if (middle * 100 > low * (100 + SERIES_SPREAD_PERCENT)) {
+    throw new Error(`Замер node/${script}.js нужно повторить (make measure-node NODE_SCRIPTS=${script}):`
+      + ` в серии ${series} медиана ${median} ${unit} превышает лучшее время ${best} ${unit} более чем на ${
+        SERIES_SPREAD_PERCENT} %`);
+  }
 }
 
 // A recorded run of ToggleSteadyMain, in a Native Image or on HotSpot:
@@ -2192,11 +2229,15 @@ charts['18-node-constant'] = () => {
   );
 };
 
-// The states of the place that reads arr[i].x, one per shape that it met, as V8 logged them
-function cacheStates(kinds) {
+// The states of the load site of arr[i].x as V8 logged them: the symbol after the arrow of every line of a section.
+// The number of shapes and the flag of V8, when it is given, name the section of the record.
+function cacheStates(kinds, flag) {
   const rows = lines('extra/howto-node-ic.txt');
-  const start = rows.indexOf(`форм объектов: ${kinds}`);
-  if (start < 0) throw new Error(`Нет состояний для ${kinds} форм в extra/howto-node-ic.txt. Перемерьте: make howto`);
+  const heading = `форм объектов: ${kinds}${flag ? `, ${flag}` : ''}`;
+  const start = rows.indexOf(heading);
+  if (start < 0) {
+    throw new Error(`Нет раздела «${heading}» в results/extra/howto-node-ic.txt. Перемерьте: make howto`);
+  }
   const states = [];
   for (const row of rows.slice(start + 1)) {
     const match = row.match(/^ {2}arr\[i\]\.x: (\S) -> (\S)$/);
@@ -2206,8 +2247,10 @@ function cacheStates(kinds) {
   return states.join('');
 }
 
-// The heading that node/shapes.js prints before its runs with the limit raised to five shapes
-const RAISED_LIMIT = 'С флагом --max-valid-polymorphic-map-count=5';
+// The flag of V8 that raises the limit of shapes per load site from four to five
+const LIMIT_FLAG = '--max-valid-polymorphic-map-count=5';
+// The heading that node/shapes.js prints before its runs with this flag
+const RAISED_LIMIT = `С флагом ${LIMIT_FLAG}`;
 // A time in whole hundredths of a nanosecond.
 // The scripts print times with two decimals, and whole numbers keep the comparisons exact at their thresholds.
 const hundredths = ns => Math.round(ns * 100);
@@ -2316,6 +2359,13 @@ function raisedLimitClaims() {
   expect('19', raisedSix * 2 > raisedFive * 3,
     'с порогом V8 в 5 форм при переходе от 5 форм к 6 время на объект превышает 150 % исходного',
     `${ru(raised[1], 2)} нс при шести формах`, `${ru(raised[0], 2)} нс при пяти`);
+
+  // With the raised limit the load site stays polymorphic at the fifth shape and gets megamorphic at the sixth
+  for (const [shapes, states] of [[5, '1PPPP'], [6, '1PPPPN']]) {
+    const logged = cacheStates(shapes, LIMIT_FLAG);
+    expect('19', logged === states,
+      `с порогом V8 в 5 форм состояния места чтения при ${shapes} формах объектов: ${states}`, logged);
+  }
   return raised;
 }
 
@@ -3883,7 +3933,7 @@ function v8BranchClaims() {
     expect('v8', optimized.length === 2, `TurboFan оптимизировал ${name} в обоих порядках данных`, optimized.length);
   }
   expect('v8', !log.some(row => /deoptimiz/.test(row)), 'в журнале циклов с if и с маской нет деоптимизации');
-  const ms = label => Number(log.map(row => row.match(/^(.+?) {2,}([\d.]+) мс$/))
+  const ms = label => Number(log.map(row => row.match(/^(.+?) {2,}([\d.]+) мс +медиана [\d.]+$/))
     .find(match => match?.[1] === label)?.[2]);
   const times = ['случайный, с if', 'отсортированный, с if', 'случайный, без if', 'отсортированный, без if'].map(ms);
   const sameWithoutIf = Math.max(times[2], times[3]) < Math.min(times[2], times[3]) * (1 + NODE_SPREAD);

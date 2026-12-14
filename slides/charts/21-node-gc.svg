@@ -8,19 +8,19 @@
 <text x="1028" y="140" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">после сборки мусора</text>
 <text x="60" y="92" font-size="36" font-weight="700" fill="#64748b" text-anchor="start">время прохода</text>
 <line x1="56" y1="428" x2="1564" y2="428" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
-<rect x="215" y="405.1226993865031" width="140" height="22.877300613496935" rx="0" fill="#64707d"/>
-<text x="285" y="389.1226993865031" font-size="40" font-weight="700" fill="#64707d" text-anchor="middle">11,3 мс</text>
-<rect x="365" y="233.6441717791411" width="140" height="194.3558282208589" rx="0" fill="#d64545"/>
-<text x="435" y="217.6441717791411" font-size="40" font-weight="700" fill="#d64545" text-anchor="middle">96,0 мс</text>
-<rect x="515" y="233.6441717791411" width="140" height="194.3558282208589" rx="0" fill="#1f9458"/>
-<text x="585" y="217.6441717791411" font-size="40" font-weight="700" fill="#1f9458" text-anchor="middle">96,0 мс</text>
+<rect x="215" y="404.42381432896065" width="140" height="23.576185671039358" rx="0" fill="#64707d"/>
+<text x="285" y="388.42381432896065" font-size="40" font-weight="700" fill="#64707d" text-anchor="middle">11,8 мс</text>
+<rect x="365" y="235.79414732593338" width="140" height="192.20585267406662" rx="0" fill="#d64545"/>
+<text x="435" y="219.79414732593338" font-size="40" font-weight="700" fill="#d64545" text-anchor="middle">96,2 мс</text>
+<rect x="515" y="230" width="140" height="198" rx="0" fill="#1f9458"/>
+<text x="585" y="214" font-size="40" font-weight="700" fill="#1f9458" text-anchor="middle">99,1 мс</text>
 <text x="435" y="476" font-size="36" font-weight="700" fill="#1f2933" text-anchor="middle">по умолчанию</text>
-<rect x="965" y="402.28834355828224" width="140" height="25.711656441717793" rx="0" fill="#64707d"/>
-<text x="1035" y="386.28834355828224" font-size="40" font-weight="700" fill="#64707d" text-anchor="middle">12,7 мс</text>
-<rect x="1115" y="230.00000000000003" width="140" height="197.99999999999997" rx="0" fill="#d64545"/>
-<text x="1185" y="214.00000000000003" font-size="40" font-weight="700" fill="#d64545" text-anchor="middle">97,8 мс</text>
-<rect x="1265" y="405.32515337423314" width="140" height="22.67484662576687" rx="0" fill="#1f9458"/>
-<text x="1335" y="389.32515337423314" font-size="40" font-weight="700" fill="#1f9458" text-anchor="middle">11,2 мс</text>
+<rect x="965" y="403.82441977800204" width="140" height="24.17558022199798" rx="0" fill="#64707d"/>
+<text x="1035" y="387.82441977800204" font-size="40" font-weight="700" fill="#64707d" text-anchor="middle">12,1 мс</text>
+<rect x="1115" y="237.1927346115035" width="140" height="190.8072653884965" rx="0" fill="#d64545"/>
+<text x="1185" y="221.1927346115035" font-size="40" font-weight="700" fill="#d64545" text-anchor="middle">95,5 мс</text>
+<rect x="1265" y="405.422805247225" width="140" height="22.577194752774975" rx="0" fill="#1f9458"/>
+<text x="1335" y="389.422805247225" font-size="40" font-weight="700" fill="#1f9458" text-anchor="middle">11,3 мс</text>
 <text x="1185" y="476" font-size="36" font-weight="700" fill="#1f2933" text-anchor="middle">большое молодое поколение</text>
 <text x="50" y="540" font-size="32" fill="#64748b">10 млн объектов. Node 26, Apple M3</text>
 </svg>

@@ -2,6 +2,8 @@
 // Memory, Node.js: every Nth element. An int takes 4 bytes, so 16 numbers fit into 64 bytes.
 
 // Run from the project root:  node node/stride.js       (needs 1 GB of free memory)
+const { median } = require('./timing.js');
+
 const STRIDES = [1, 2, 4, 8, 16, 32, 64, 128];
 
 // A separate function per step: the step is written in the code as a number, like in the Java version
@@ -15,20 +17,26 @@ function run(n, label, unit, div) {
   for (let i = 0; i < n; i++) a[i] = Math.imul(i, 2654435761);
   const reps = Math.max(5, Math.min(20000, (2e8 / n) | 0));
   const row = [];
+  const medians = [];
   for (const st of STRIDES) {
     const f = fns[st];
     for (let r = 0; r < Math.min(reps, 300); r++) f(a);       // Warmup
-    let best = Infinity, sink = 0;
+
+    const times = [];
+    let sink = 0;
     for (let k = 0; k < 5; k++) {
       const t0 = process.hrtime.bigint();
       for (let r = 0; r < reps; r++) sink ^= f(a);
-      best = Math.min(best, Number(process.hrtime.bigint() - t0) / reps);
+      times.push(Number(process.hrtime.bigint() - t0) / reps / div);
     }
+
     // Stores the result of the measured calls: a compiler may drop a computation whose result is unused
     globalThis.sink = sink;
-    row.push(`шаг ${st}: ${(best / div).toFixed(2)}`);
+    row.push(`шаг ${st}: ${Math.min(...times).toFixed(2)}`);
+    medians.push(`шаг ${st}: ${median(times).toFixed(2)}`);
   }
   console.log(`${label}, ${unit}:  ` + row.join('   '));
+  console.log(`медианы, ${label}, ${unit}:  ` + medians.join('   '));
 }
 
 if (process.argv[2] === undefined) {

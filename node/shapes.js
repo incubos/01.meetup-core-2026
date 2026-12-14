@@ -4,8 +4,14 @@
 
 // Run from the project root:  node node/shapes.js
 const { execFileSync } = require('node:child_process');
+const { report } = require('./timing.js');
 
 function sumX(arr) { let s = 0; for (let i = 0; i < arr.length; i++) s += arr[i].x; return s; }
+
+const PASSES = 20000;
+// A batch of passes, which the script times as one run.
+// The script also calls passes before the series, so V8 can optimize the loop of the batch ahead of the timed runs.
+function passes(arr) { let s = 0; for (let r = 0; r < PASSES; r++) s += sumX(arr); return s; }
 
 // The same fields in another order or with another neighbor are different shapes for V8
 const makers = [
@@ -31,14 +37,16 @@ if (process.argv[2] === undefined) {
   const arr = new Array(n);
   for (let i = 0; i < n; i++) arr[i] = makers[i % kinds](i & 1023);
   let sink = 0;
-  for (let r = 0; r < 20000; r++) sink += sumX(arr);          // Warmup
-  let best = Infinity;
+  for (let k = 0; k < 10; k++) sink += passes(arr);           // Warmup
+
+  const times = [];
   for (let k = 0; k < 9; k++) {
     const t0 = process.hrtime.bigint();
-    for (let r = 0; r < 20000; r++) sink += sumX(arr);
-    best = Math.min(best, Number(process.hrtime.bigint() - t0) / 20000 / n);
+    sink += passes(arr);
+    times.push(Number(process.hrtime.bigint() - t0) / PASSES / n);
   }
+
   // Stores the result of the measured calls: a compiler may drop a computation whose result is unused
   globalThis.sink = sink;
-  console.log(`форм объектов: ${kinds}`.padEnd(20), best.toFixed(2), 'нс');
+  console.log(`форм объектов: ${kinds}`.padEnd(20), report(times, { digits: 2, unit: 'нс' }));
 }

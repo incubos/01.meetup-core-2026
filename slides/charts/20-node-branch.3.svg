@@ -6,15 +6,15 @@
 <text x="528" y="150" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">отсортированный</text>
 <text x="1560" y="150" font-size="36" font-weight="700" fill="#64748b" text-anchor="end">время прохода</text>
 <line x1="56" y1="478" x2="1564" y2="478" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
-<rect x="155" y="433.8224444073028" width="150" height="44.1775555926972" rx="0" fill="#64707d"/>
-<text x="230" y="417.8224444073028" font-size="40" font-weight="700" fill="#64707d" text-anchor="middle">0,53 мс</text>
-<rect x="315" y="434.31980567118745" width="150" height="43.68019432881253" rx="0" fill="#2563d9"/>
-<text x="390" y="418.31980567118745" font-size="40" font-weight="700" fill="#2563d9" text-anchor="middle">0,52 мс</text>
+<rect x="155" y="432.0358520855393" width="150" height="45.96414791446069" rx="0" fill="#64707d"/>
+<text x="230" y="416.0358520855393" font-size="40" font-weight="700" fill="#64707d" text-anchor="middle">0,53 мс</text>
+<rect x="315" y="432.5533272240664" width="150" height="45.44667277593363" rx="0" fill="#2563d9"/>
+<text x="390" y="416.5533272240664" font-size="40" font-weight="700" fill="#2563d9" text-anchor="middle">0,52 мс</text>
 <text x="310" y="526" font-size="36" font-weight="700" fill="#1f2933" text-anchor="middle">Java</text>
-<rect x="655" y="240.00000000000003" width="150" height="237.99999999999997" rx="0" fill="#64707d"/>
-<text x="730" y="224.00000000000003" font-size="40" font-weight="700" fill="#64707d" text-anchor="middle">2,83 мс</text>
-<rect x="815" y="424.1766784452297" width="150" height="53.82332155477032" rx="0" fill="#2563d9"/>
-<text x="890" y="408.1766784452297" font-size="40" font-weight="700" fill="#2563d9" text-anchor="middle">0,64 мс</text>
+<rect x="655" y="240" width="150" height="238" rx="0" fill="#64707d"/>
+<text x="730" y="224" font-size="40" font-weight="700" fill="#64707d" text-anchor="middle">2,72 мс</text>
+<rect x="815" y="425.5" width="150" height="52.49999999999999" rx="0" fill="#2563d9"/>
+<text x="890" y="409.5" font-size="40" font-weight="700" fill="#2563d9" text-anchor="middle">0,60 мс</text>
 <text x="810" y="526" font-size="36" font-weight="700" fill="#1f2933" text-anchor="middle">Node.js, if</text>
 <text x="50" y="590" font-size="32" fill="#64748b">1 млн чисел. Java: JMH, Node 26: лучший из 15. Сравниваем порядки данных</text>
 </svg>
