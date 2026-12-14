@@ -150,6 +150,7 @@ test: ## Тесты проб, скриптов и генератора, нужн
 	tests/qr-test.sh
 	node tests/timing-test.mjs
 	node tests/generator-test.mjs
+	tests/generator-select-test.sh
 
 # --- Measurements ---
 

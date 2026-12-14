@@ -5,7 +5,9 @@
 // Every case changes one input file of a copy of the repository.
 // A case with a chart that must stay also writes a marker into the chart, so a chart drawn anew is seen.
 // The changes find their places by the structure of the files, so they survive a new measurement.
-// Usage: node tests/generator-test.mjs. The exit code is 1 when a case fails.
+// Usage: node tests/generator-test.mjs [text]...
+// Each argument selects the cases whose report lines contain it. Without arguments the test runs all the cases.
+// The exit code is 1 when a case fails or when an argument selects no case.
 import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -1270,6 +1272,20 @@ const cases = [
     expected: 'V8 один раз выбросил код TurboFan функции getX' },
 ];
 
+const written = change => (typeof change === 'function' ? change.name : `${change[0]} → ${change[1]}`);
+// The report line of a case. The description of its changes tells apart the cases that expect the same message.
+const described = ({ file, changes, expected }) => `${file}: ${expected ?? 'the generator passes'}`
+  + ` [${changes?.map(written).join(', ').replace(/\s+/g, ' ') ?? 'removed'}]`;
+
+const texts = process.argv.slice(2);
+const holds = (each, text) => described(each).includes(text);
+const unused = texts.filter(text => !cases.some(each => holds(each, text)));
+if (unused.length > 0) {
+  console.error(`Нет случаев с текстом: ${unused.map(text => `«${text}»`).join(', ')}`);
+  process.exit(1);
+}
+const selected = cases.filter(each => texts.length === 0 || texts.some(text => holds(each, text)));
+
 const copy = mkdtempSync(join(tmpdir(), 'generator-test.'));
 
 const run = args => {
@@ -1279,8 +1295,6 @@ const run = args => {
   return { status: result.status, errors };
 };
 
-const written = change => (typeof change === 'function' ? change.name : `${change[0]} → ${change[1]}`);
-
 let failed = 0;
 try {
   const skipped = new Set(['.git', '.gradle', 'build', 'bin']);
@@ -1288,7 +1302,7 @@ try {
   const clean = run([]);
   if (clean.status !== 0) throw new Error(`The copy fails before any change: ${clean.errors.slice(0, 500)}`);
 
-  for (const { file, fixture, changes, expected, once, args = [], intact } of cases) {
+  for (const { file, fixture, changes, expected, once, args = [], intact } of selected) {
     const path = join(copy, file);
     // A case may create a file, which its cleanup removes
     const original = existsSync(path) ? readFileSync(path, 'utf8') : null;
@@ -1334,14 +1348,11 @@ try {
     ];
     const reported = problems.length === 0;
     failed += reported ? 0 : 1;
-    // The text that a case writes tells apart the cases with one expected message
-    const wrote = changes?.map(written).join(', ').replace(/\s+/g, ' ');
-    console.log(`${reported ? 'OK   ' : 'FAIL '} ${file}: ${expected ?? 'the generator passes'}`
-      + ` [${wrote ?? 'removed'}]`);
+    console.log(`${reported ? 'OK   ' : 'FAIL '} ${described({ file, changes, expected })}`);
     if (!reported) console.log(`  ${problems.join('. ')}\n${output.errors.slice(0, 600)}`);
   }
 } finally {
   rmSync(copy, { recursive: true, force: true });
 }
-console.log(`Случаев ${cases.length}, не прошло ${failed}`);
-process.exitCode = failed ? 1 : 0;
+console.log(`Случаев ${selected.length} из ${cases.length}, не прошло ${failed}`);
+process.exitCode = failed || selected.length === 0 ? 1 : 0;
