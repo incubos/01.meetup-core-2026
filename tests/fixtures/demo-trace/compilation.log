@@ -1,0 +1,55 @@
+<nmethod compile_id='251' compile_kind='osr' compiler='c2' level='4' size='4096' address='0x0000000100002000' method='meetup.jit.Scoring scoreDynamic ([J)J' stamp='0.196'/>
+<nmethod compile_id='252' compiler='c2' level='4' size='4096' address='0x0000000100003000' method='meetup.jit.Scoring scoreDynamic ([J)J' stamp='0.197'/>
+<nmethod compile_id='280' compiler='c2' level='4' size='4096' address='0x0000000100004000' method='meetup.jit.Scoring scoreDynamic ([J)J' stamp='3.193'/>
+<nmethod compile_id='293' compiler='c2' level='4' size='4096' address='0x0000000100005000' method='meetup.jit.Scoring scoreDynamic ([J)J' stamp='6.195'/>
+<nmethod compile_id='294' compile_kind='osr' compiler='c1' level='3' size='4096' address='0x0000000100010000' method='meetup.jit.ToggleLiveDemo main ([Ljava/lang/String;)V' stamp='6.252'/>
+<nmethod compile_id='306' compile_kind='osr' compiler='c1' level='3' size='4096' address='0x0000000100020000' method='meetup.jit.ToggleLiveDemo main ([Ljava/lang/String;)V' stamp='8.000'/>
+<nmethod compile_id='307' compile_kind='osr' compiler='c2' level='4' size='4096' address='0x0000000100030000' method='meetup.jit.ToggleLiveDemo main ([Ljava/lang/String;)V' stamp='8.925'/>
+<nmethod compile_id='402' compiler='c2' level='4' size='4096' address='0x0000000100060000' method='meetup.jit.ToggleLiveDemo main ([Ljava/lang/String;)V' stamp='7.000'/>
+<nmethod compile_id='313' compile_kind='osr' compiler='c2' level='4' size='4096' address='0x0000000100070000' method='meetup.jit.ToggleLiveDemo main ([Ljava/lang/String;)V' stamp='8.950'/>
+<nmethod compile_id='400' compiler='c2' level='4' size='4096' address='0x0000000100040000' method='meetup.jit.Scoring mix (J)J' stamp='5.000'/>
+<nmethod compile_id='401' compile_kind='osr' compiler='c2' level='4' size='4096' address='0x0000000100050000' method='meetup.jit.Scoring mix (J)J' stamp='5.100'/>
+<nmethod compile_id='310' compiler='c2' level='4' size='4096' address='0x0000000100007000' method='meetup.jit.Scoring scoreDynamic ([J)J' stamp='9.300'/>
+<nmethod compile_id='305' compiler='c2' level='4' size='4096' address='0x0000000100009000' method='meetup.jit.Scoring scoreDynamic ([J)J' stamp='9.188'/>
+<nmethod compile_id='308' compile_kind='osr' compiler='c2' level='4' size='4096' address='0x0000000100008000' method='meetup.jit.Scoring scoreDynamic ([J)J' stamp='9.192'/>
+<nmethod compile_id='309' compiler='c2' level='4' size='4096' address='0x0000000100006000' method='meetup.jit.Scoring scoreDynamic ([J)J' stamp='9.192'/>
+<nmethod compile_id='311' compiler='c2' level='4' size='4096' address='0x000000010000a000' method='meetup.jit.Scoring scoreDynamic ([J)J' stamp='9.350'/>
+<task compile_id='251' method='meetup.jit.Scoring scoreDynamic ([J)J' bytes='49' stamp='0.100'>
+<dependency type='call_site_target_value' x0='1425' x='1437'/>
+</task>
+<task compile_id='311' method='meetup.jit.Scoring scoreDynamic ([J)J' bytes='49' stamp='0.100'>
+<dependency type='call_site_target_value' x0='1425' x='1437'/>
+</task>
+<task compile_id='305' method='meetup.jit.Scoring scoreDynamic ([J)J' bytes='49' stamp='0.100'>
+<dependency type='call_site_target_value' x0='1425' x='1437'/>
+</task>
+<task compile_id='252' method='meetup.jit.Scoring scoreDynamic ([J)J' bytes='49' stamp='0.100'>
+<dependency type='call_site_target_value' x0='1425' x='1437'/>
+</task>
+<task compile_id='280' method='meetup.jit.Scoring scoreDynamic ([J)J' bytes='49' stamp='0.100'>
+<dependency type='call_site_target_value' x0='1425' x='1437'/>
+</task>
+<task compile_id='293' method='meetup.jit.Scoring scoreDynamic ([J)J' bytes='49' stamp='0.100'>
+<dependency type='call_site_target_value' x0='1425' x='1437'/>
+</task>
+<task compile_id='308' method='meetup.jit.Scoring scoreDynamic ([J)J' bytes='49' stamp='0.100'>
+<dependency type='call_site_target_value' x0='1425' x='1437'/>
+</task>
+<task compile_id='309' method='meetup.jit.Scoring scoreDynamic ([J)J' bytes='49' stamp='0.100'>
+<dependency type='call_site_target_value' x0='1425' x='1437'/>
+</task>
+<task compile_id='310' method='meetup.jit.Scoring scoreDynamic ([J)J' bytes='49' stamp='0.100'>
+<dependency type='call_site_target_value' x0='1425' x='1437'/>
+</task>
+<make_not_entrant thread='3843' reason='marked for deoptimization' compile_id='252' compiler='c2' level='4' stamp='3.192'/>
+<make_not_entrant thread='3843' reason='marked for deoptimization' compile_id='280' compiler='c2' level='4' stamp='9.189'/>
+<make_not_entrant thread='3843' reason='marked for deoptimization' compile_id='310' compiler='c2' level='4' stamp='12.192'/>
+<make_not_entrant thread='3843' reason='marked for deoptimization' compile_id='307' compile_kind='osr' compiler='c2' level='4' stamp='9.195'/>
+<make_not_entrant thread='3843' reason='marked for deoptimization' compile_id='293' compiler='c2' level='4' stamp='9.193'/>
+<make_not_entrant thread='3843' reason='marked for deoptimization' compile_id='400' compiler='c2' level='4' stamp='9.192'/>
+<make_not_entrant thread='3843' reason='marked for deoptimization' compile_id='402' compiler='c2' level='4' stamp='9.192'/>
+<make_not_entrant thread='3843' reason='marked for deoptimization' compile_id='313' compile_kind='osr' compiler='c2' level='4' stamp='9.191'/>
+<make_not_entrant thread='3843' reason='marked for deoptimization' compile_id='401' compile_kind='osr' compiler='c2' level='4' stamp='9.192'/>
+<make_not_entrant thread='3843' reason='marked for deoptimization' compile_id='306' compile_kind='osr' compiler='c1' level='3' stamp='9.192'/>
+<make_not_entrant thread='3843' reason='uncommon trap' compile_id='252' compiler='c2' level='4' stamp='9.193'/>
+<make_not_entrant thread='3843' reason='OSR invalidation of lower level' compile_id='294' compile_kind='osr' compiler='c1' level='3' stamp='8.925'/>

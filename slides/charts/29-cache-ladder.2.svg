@@ -1,56 +1,56 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="714" viewBox="0 128 1600 714" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
-<rect x="0" y="128" width="1600" height="714" fill="#fff"/>
-<line x1="56" y1="640" x2="1564" y2="640" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
-<text x="810" y="762" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">размер массива a</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="539" viewBox="0 76 1600 539" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="76" width="1600" height="539" fill="#fff"/>
+<line x1="56" y1="457" x2="1564" y2="457" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
+<text x="60" y="128" font-size="36" font-weight="700" fill="#64748b" text-anchor="start">время одного чтения, нс</text>
 <text x="236.47058823529412" y="180" font-size="36" font-weight="700" fill="#1f9458" text-anchor="middle">помещается в L1</text>
-<rect x="73.23529411764707" y="632.6903553299493" width="61.764705882352935" height="7.309644670050761" rx="0" fill="#1f9458"/>
-<text x="104.11764705882354" y="618.6903553299493" font-size="32" font-weight="700" fill="#1f2933" text-anchor="middle">1,9</text>
-<text x="104.11764705882354" y="682" font-size="32" font-weight="400" fill="#1f2933" text-anchor="middle">16</text>
-<text x="104.11764705882354" y="718" font-size="26" font-weight="400" fill="#64748b" text-anchor="middle">КБ</text>
-<rect x="161.47058823529412" y="632.8045685279188" width="61.764705882352935" height="7.195431472081218" rx="0" fill="#1f9458"/>
-<text x="192.35294117647058" y="618.8045685279188" font-size="32" font-weight="700" fill="#1f2933" text-anchor="middle">1,9</text>
-<text x="192.35294117647058" y="682" font-size="32" font-weight="400" fill="#1f2933" text-anchor="middle">32</text>
-<text x="192.35294117647058" y="718" font-size="26" font-weight="400" fill="#64748b" text-anchor="middle">КБ</text>
-<rect x="249.70588235294122" y="632.9187817258884" width="61.764705882352935" height="7.081218274111676" rx="0" fill="#1f9458"/>
-<text x="280.5882352941177" y="618.9187817258884" font-size="32" font-weight="700" fill="#1f2933" text-anchor="middle">1,9</text>
-<text x="280.5882352941177" y="682" font-size="32" font-weight="400" fill="#1f2933" text-anchor="middle">64</text>
-<text x="280.5882352941177" y="718" font-size="26" font-weight="400" fill="#64748b" text-anchor="middle">КБ</text>
-<rect x="337.94117647058823" y="632.6142131979695" width="61.764705882352935" height="7.385786802030458" rx="0" fill="#1f9458"/>
-<text x="368.8235294117647" y="618.6142131979695" font-size="32" font-weight="700" fill="#1f2933" text-anchor="middle">1,9</text>
-<text x="368.8235294117647" y="682" font-size="32" font-weight="400" fill="#1f2933" text-anchor="middle">128</text>
-<text x="368.8235294117647" y="718" font-size="26" font-weight="400" fill="#64748b" text-anchor="middle">КБ</text>
+<rect x="73.23529411764707" y="453.12026552128077" width="61.764705882352935" height="3.8797344787192505" rx="0" fill="#1f9458"/>
+<text x="104.11764705882354" y="439.12026552128077" font-size="32" font-weight="700" fill="#1f2933" text-anchor="middle">1,9</text>
+<text x="104.11764705882354" y="499" font-size="32" font-weight="400" fill="#1f2933" text-anchor="middle">16</text>
+<text x="104.11764705882354" y="535" font-size="26" font-weight="400" fill="#64748b" text-anchor="middle">КБ</text>
+<rect x="161.47058823529412" y="453.1808863725107" width="61.764705882352935" height="3.8191136274892616" rx="0" fill="#1f9458"/>
+<text x="192.35294117647058" y="439.1808863725107" font-size="32" font-weight="700" fill="#1f2933" text-anchor="middle">1,9</text>
+<text x="192.35294117647058" y="499" font-size="32" font-weight="400" fill="#1f2933" text-anchor="middle">32</text>
+<text x="192.35294117647058" y="535" font-size="26" font-weight="400" fill="#64748b" text-anchor="middle">КБ</text>
+<rect x="249.70588235294122" y="453.2415072237407" width="61.764705882352935" height="3.758492776259274" rx="0" fill="#1f9458"/>
+<text x="280.5882352941177" y="439.2415072237407" font-size="32" font-weight="700" fill="#1f2933" text-anchor="middle">1,9</text>
+<text x="280.5882352941177" y="499" font-size="32" font-weight="400" fill="#1f2933" text-anchor="middle">64</text>
+<text x="280.5882352941177" y="535" font-size="26" font-weight="400" fill="#64748b" text-anchor="middle">КБ</text>
+<rect x="337.94117647058823" y="453.0798516204608" width="61.764705882352935" height="3.9201483795392424" rx="0" fill="#1f9458"/>
+<text x="368.8235294117647" y="439.0798516204608" font-size="32" font-weight="700" fill="#1f2933" text-anchor="middle">1,9</text>
+<text x="368.8235294117647" y="499" font-size="32" font-weight="400" fill="#1f2933" text-anchor="middle">128</text>
+<text x="368.8235294117647" y="535" font-size="26" font-weight="400" fill="#64748b" text-anchor="middle">КБ</text>
 <text x="765.8823529411765" y="180" font-size="36" font-weight="700" fill="#2563d9" text-anchor="middle">помещается в L2</text>
-<rect x="426.1764705882353" y="620.6598984771574" width="61.764705882352935" height="19.34010152284264" rx="0" fill="#2563d9"/>
-<text x="457.05882352941177" y="606.6598984771574" font-size="32" font-weight="700" fill="#1f2933" text-anchor="middle">5,1</text>
-<text x="457.05882352941177" y="682" font-size="32" font-weight="400" fill="#1f2933" text-anchor="middle">256</text>
-<text x="457.05882352941177" y="718" font-size="26" font-weight="400" fill="#64748b" text-anchor="middle">КБ</text>
-<rect x="514.4117647058823" y="617.1192893401015" width="61.764705882352935" height="22.88071065989848" rx="0" fill="#2563d9"/>
-<text x="545.2941176470588" y="603.1192893401015" font-size="32" font-weight="700" fill="#1f2933" text-anchor="middle">6,0</text>
-<text x="545.2941176470588" y="682" font-size="32" font-weight="400" fill="#1f2933" text-anchor="middle">512</text>
-<text x="545.2941176470588" y="718" font-size="26" font-weight="400" fill="#64748b" text-anchor="middle">КБ</text>
-<rect x="602.6470588235294" y="615.3680203045685" width="61.764705882352935" height="24.63197969543147" rx="0" fill="#2563d9"/>
-<text x="633.5294117647059" y="601.3680203045685" font-size="32" font-weight="700" fill="#1f2933" text-anchor="middle">6,5</text>
-<text x="633.5294117647059" y="682" font-size="32" font-weight="400" fill="#1f2933" text-anchor="middle">1</text>
-<text x="633.5294117647059" y="718" font-size="26" font-weight="400" fill="#64748b" text-anchor="middle">МБ</text>
-<rect x="690.8823529411765" y="614.4162436548223" width="61.764705882352935" height="25.58375634517766" rx="0" fill="#2563d9"/>
-<text x="721.7647058823529" y="600.4162436548223" font-size="32" font-weight="700" fill="#1f2933" text-anchor="middle">6,7</text>
-<text x="721.7647058823529" y="682" font-size="32" font-weight="400" fill="#1f2933" text-anchor="middle">2</text>
-<text x="721.7647058823529" y="718" font-size="26" font-weight="400" fill="#64748b" text-anchor="middle">МБ</text>
-<rect x="779.1176470588235" y="611.7893401015228" width="61.764705882352935" height="28.210659898477157" rx="0" fill="#2563d9"/>
-<text x="810" y="597.7893401015228" font-size="32" font-weight="700" fill="#1f2933" text-anchor="middle">7,4</text>
-<text x="810" y="682" font-size="32" font-weight="400" fill="#1f2933" text-anchor="middle">4</text>
-<text x="810" y="718" font-size="26" font-weight="400" fill="#64748b" text-anchor="middle">МБ</text>
-<rect x="867.3529411764706" y="609.5431472081218" width="61.764705882352935" height="30.456852791878173" rx="0" fill="#2563d9"/>
-<text x="898.2352941176471" y="595.5431472081218" font-size="32" font-weight="700" fill="#1f2933" text-anchor="middle">8,0</text>
-<text x="898.2352941176471" y="682" font-size="32" font-weight="400" fill="#1f2933" text-anchor="middle">8</text>
-<text x="898.2352941176471" y="718" font-size="26" font-weight="400" fill="#64748b" text-anchor="middle">МБ</text>
-<rect x="955.5882352941177" y="608.8578680203045" width="61.764705882352935" height="31.14213197969543" rx="0" fill="#2563d9"/>
-<text x="986.4705882352941" y="594.8578680203045" font-size="32" font-weight="700" fill="#1f2933" text-anchor="middle">8,2</text>
-<text x="986.4705882352941" y="682" font-size="32" font-weight="400" fill="#1f2933" text-anchor="middle">12</text>
-<text x="986.4705882352941" y="718" font-size="26" font-weight="400" fill="#64748b" text-anchor="middle">МБ</text>
-<rect x="1043.8235294117646" y="602.0812182741116" width="61.764705882352935" height="37.91878172588833" rx="0" fill="#2563d9"/>
-<text x="1074.7058823529412" y="588.0812182741116" font-size="32" font-weight="700" fill="#1f2933" text-anchor="middle">10</text>
-<text x="1074.7058823529412" y="682" font-size="32" font-weight="400" fill="#1f2933" text-anchor="middle">16</text>
-<text x="1074.7058823529412" y="718" font-size="26" font-weight="400" fill="#64748b" text-anchor="middle">МБ</text>
-<text x="50" y="826" font-size="32" fill="#64748b">Время одного чтения i = a[i], нс. Кэши: L1 128 КБ, L2 16 МБ (sysctl). Apple M3</text>
+<rect x="426.1764705882353" y="446.734869191722" width="61.764705882352935" height="10.265130808278016" rx="0" fill="#2563d9"/>
+<text x="457.05882352941177" y="432.734869191722" font-size="32" font-weight="700" fill="#1f2933" text-anchor="middle">5,1</text>
+<text x="457.05882352941177" y="499" font-size="32" font-weight="400" fill="#1f2933" text-anchor="middle">256</text>
+<text x="457.05882352941177" y="535" font-size="26" font-weight="400" fill="#64748b" text-anchor="middle">КБ</text>
+<rect x="514.4117647058823" y="444.8556228035923" width="61.764705882352935" height="12.144377196407653" rx="0" fill="#2563d9"/>
+<text x="545.2941176470588" y="430.8556228035923" font-size="32" font-weight="700" fill="#1f2933" text-anchor="middle">6,0</text>
+<text x="545.2941176470588" y="499" font-size="32" font-weight="400" fill="#1f2933" text-anchor="middle">512</text>
+<text x="545.2941176470588" y="535" font-size="26" font-weight="400" fill="#64748b" text-anchor="middle">КБ</text>
+<rect x="602.6470588235294" y="443.9261030847325" width="61.764705882352935" height="13.073896915267474" rx="0" fill="#2563d9"/>
+<text x="633.5294117647059" y="429.9261030847325" font-size="32" font-weight="700" fill="#1f2933" text-anchor="middle">6,5</text>
+<text x="633.5294117647059" y="499" font-size="32" font-weight="400" fill="#1f2933" text-anchor="middle">1</text>
+<text x="633.5294117647059" y="535" font-size="26" font-weight="400" fill="#64748b" text-anchor="middle">МБ</text>
+<rect x="690.8823529411765" y="443.42092932448264" width="61.764705882352935" height="13.579070675517375" rx="0" fill="#2563d9"/>
+<text x="721.7647058823529" y="429.42092932448264" font-size="32" font-weight="700" fill="#1f2933" text-anchor="middle">6,7</text>
+<text x="721.7647058823529" y="499" font-size="32" font-weight="400" fill="#1f2933" text-anchor="middle">2</text>
+<text x="721.7647058823529" y="535" font-size="26" font-weight="400" fill="#64748b" text-anchor="middle">МБ</text>
+<rect x="779.1176470588235" y="442.0266497461929" width="61.764705882352935" height="14.973350253807109" rx="0" fill="#2563d9"/>
+<text x="810" y="428.0266497461929" font-size="32" font-weight="700" fill="#1f2933" text-anchor="middle">7,4</text>
+<text x="810" y="499" font-size="32" font-weight="400" fill="#1f2933" text-anchor="middle">4</text>
+<text x="810" y="535" font-size="26" font-weight="400" fill="#64748b" text-anchor="middle">МБ</text>
+<rect x="867.3529411764706" y="440.8344396720031" width="61.764705882352935" height="16.165560327996875" rx="0" fill="#2563d9"/>
+<text x="898.2352941176471" y="426.8344396720031" font-size="32" font-weight="700" fill="#1f2933" text-anchor="middle">8,0</text>
+<text x="898.2352941176471" y="499" font-size="32" font-weight="400" fill="#1f2933" text-anchor="middle">8</text>
+<text x="898.2352941176471" y="535" font-size="26" font-weight="400" fill="#64748b" text-anchor="middle">МБ</text>
+<rect x="955.5882352941177" y="440.4707145646232" width="61.764705882352935" height="16.529285435376806" rx="0" fill="#2563d9"/>
+<text x="986.4705882352941" y="426.4707145646232" font-size="32" font-weight="700" fill="#1f2933" text-anchor="middle">8,2</text>
+<text x="986.4705882352941" y="499" font-size="32" font-weight="400" fill="#1f2933" text-anchor="middle">12</text>
+<text x="986.4705882352941" y="535" font-size="26" font-weight="400" fill="#64748b" text-anchor="middle">МБ</text>
+<rect x="1043.8235294117646" y="436.8738773916439" width="61.764705882352935" height="20.126122608356113" rx="0" fill="#2563d9"/>
+<text x="1074.7058823529412" y="422.8738773916439" font-size="32" font-weight="700" fill="#1f2933" text-anchor="middle">10</text>
+<text x="1074.7058823529412" y="499" font-size="32" font-weight="400" fill="#1f2933" text-anchor="middle">16</text>
+<text x="1074.7058823529412" y="535" font-size="26" font-weight="400" fill="#64748b" text-anchor="middle">МБ</text>
+<text x="50" y="599" font-size="32" fill="#64748b">Чтение i = a[i] при разном размере a. Кэши: L1 128 КБ, L2 16 МБ (sysctl). Apple M3</text>
 </svg>

@@ -9,6 +9,9 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 const RESULTS = 'results';
 const OUT = 'slides/charts';
 const W = 1600;
+// The golden section of the width: horizontal bars with short labels start here,
+// so the labels take 0.382 of the chart and the bars with their numbers take the rest
+const GOLDEN_X = Math.round(W * 0.382);
 const FONT = "-apple-system, 'Helvetica Neue', Arial, sans-serif";
 const MONO = "Menlo, 'DejaVu Sans Mono', monospace";
 const C = {
@@ -425,15 +428,15 @@ function legend(x, y, items, { step: pitch }) {
 function forecastLegend(x, y) {
   return [
     line(x, y - 10, x + 60, y - 10, C.red, { width: 7 }),
-    text(x + 80, y, 'прогноз: время шага 1, делённое на шаг', { size: 32 }),
+    text(x + 80, y, 'ожидание: вдвое меньше чисел — вдвое быстрее', { size: 32 }),
   ];
 }
 
 // Vertical bars with a number above each one. A bar label is a string or a list of lines.
 // The mark field draws the red forecast bar.
-function vbars({ bars, digits, unit, x0 = 80, x1 = 1560, base = 700, share = 0.6, valueAtBar = false }) {
-  const top = 230;
-  const max = Math.max(...bars.flatMap(bar => [bar.value, bar.mark ?? 0]));
+function vbars({ bars, digits, unit, x0 = 80, x1 = 1560, top = 230, base, share = 0.6, valueAtBar = false, scale }) {
+  // With a shared scale equal values get equal heights in two groups of bars
+  const max = scale ?? Math.max(...bars.flatMap(bar => [bar.value, bar.mark ?? 0]));
   const slot = (x1 - x0) / bars.length;
   const width = slot * share;
   const height = value => (base - top) * value / max;
@@ -458,11 +461,11 @@ function vbars({ bars, digits, unit, x0 = 80, x1 = 1560, base = 700, share = 0.6
   ];
 }
 
-// The shared unit of a chart whose bars stand too close for a unit at every value
+// A label that says what the values of a chart measure
 const unitLabel = (x, y, unit, anchor = 'start') => text(x, y, unit, { size: 36, weight: 700, anchor, fill: C.muted });
 
 // Groups of vertical bars with a label under every group
-function groupedBars({ groups, digits, base = 640, top = 210, width = 150 }) {
+function groupedBars({ groups, digits, unit, base, top, width = 150 }) {
   const [x0, x1] = [60, 1560];
   const max = Math.max(...groups.flatMap(group => group.bars.map(bar => bar.value)));
   const slot = (x1 - x0) / groups.length;
@@ -481,11 +484,10 @@ function groupedBars({ groups, digits, base = 640, top = 210, width = 150 }) {
           return step(
             group.step === undefined ? bar.step : undefined,
             rect(x, barTop, width, height(bar.value), bar.color),
-            text(x + width / 2, barTop - 16, ru(bar.value, digits), look),
+            text(x + width / 2, barTop - 16, measured(bar.value, digits, unit), look),
           );
         }),
         text(center, base + 48, group.label, { size: 36, weight: 700, anchor: 'middle' }),
-        group.note ? text(center, base + 90, group.note, { size: 30, anchor: 'middle', fill: C.muted }) : [],
         group.gain
           ? text(center, top - 90, group.gain.text, { size: 40, weight: 700, anchor: 'middle', fill: group.gain.fill })
           : [],
@@ -494,19 +496,20 @@ function groupedBars({ groups, digits, base = 640, top = 210, width = 150 }) {
   ];
 }
 
-// Horizontal bars: a label on the left in one or several lines, a number to the right of the bar
-function hbars({ rows, digits, unit, x0 = 600, step: pitch = 150, thick = 84 }) {
-  const [x1, y0] = [1380, 180];
+// Horizontal bars: a label on the left, a number to the right of the bar.
+// A row may have a note after its number: every note starts at the x coordinate that the chart passes as notes.
+function hbars({ rows, digits, unit, x0, x1 = 1380, step: pitch, thick, notes }) {
+  const y0 = 180;
   const max = Math.max(...rows.map(row => row.value));
   return rows.map((row, i) => {
     const y = y0 + i * pitch;
     const width = (x1 - x0) * row.value / max;
-    const labelTop = y + thick / 2 + 12 - (row.label.length - 1) * 22;
     return step(
       row.step,
-      row.label.map((part, n) => text(x0 - 24, labelTop + n * 44, part, { size: 36, anchor: 'end' })),
+      text(x0 - 24, y + thick / 2 + 12, row.label, { size: 36, anchor: 'end' }),
       rect(x0, y, width, thick, row.color),
       text(x0 + width + 20, y + thick / 2 + 16, measured(row.value, digits, unit), { size: 46, weight: 700 }),
+      row.note ? text(notes, y + thick / 2 + 12, row.note, { size: 32, fill: C.muted }) : [],
     );
   });
 }
@@ -515,7 +518,7 @@ const measured = (value, digits, unit) => (unit ? `${ru(value, digits)} ${unit}`
 
 // A table of three columns: what, explanation, time.
 // Green rows mark calls that do not walk the array, and red rows mark calls that walk it.
-function table({ head, rows, x2 = 690, pitch = 128 }) {
+function table({ head, rows, x2 = 690, pitch = 128, gap = 16 }) {
   const y0 = 200;
   return [
     text(60, y0 - 30, head[0], { size: 30, fill: C.muted }),
@@ -524,17 +527,17 @@ function table({ head, rows, x2 = 690, pitch = 128 }) {
     line(50, y0 - 10, 1550, y0 - 10, C.grid, { width: 3 }),
     rows.map((row, i) => {
       const y = y0 + i * pitch + 6;
-      const middle = y + (pitch - 16) / 2 + 12;
+      const middle = y + (pitch - gap) / 2 + 12;
       return [
         // The question stays in the pictures of the later steps, so the row of the answer is opaque and covers it
         row.ask ? [
-          rect(50, y, 1500, pitch - 16, C.panel, { radius: 14 }),
+          rect(50, y, 1500, pitch - gap, C.panel, { radius: 14 }),
           text(76, middle, row.what, { size: 34, weight: 700, mono: true }),
           text(1524, middle + 4, '?', { size: 46, weight: 700, anchor: 'end', fill: C.muted }),
         ] : [],
         step(
           row.step,
-          rect(50, y, 1500, pitch - 16, row.gone ? C.greenBg : C.redBg, { radius: 14 }),
+          rect(50, y, 1500, pitch - gap, row.gone ? C.greenBg : C.redBg, { radius: 14 }),
           text(76, middle, row.what, { size: 34, weight: 700, mono: true }),
           text(x2, middle, row.why, { size: 34 }),
           text(1524, middle + 4, time(row.ns), {
@@ -577,11 +580,11 @@ const LONG_VALUES = [1057, 1012, 1093, 1034, 1071, 1008, 1066, 1025];
 const SORTED_TARGETS = LONG_VALUES.map((_, i) => i).toSorted((a, b) => LONG_VALUES[a] - LONG_VALUES[b]);
 
 // Heading, a row of references above a row of Long objects, arrows between them and a message under the panel.
-// Reference i points to the object targets[i].
-function memoryPanel({ x, top, heading, values, targets, color, message }) {
+// Without captions the panel does not name the two rows. Reference i points to the object targets[i].
+function memoryPanel({ x, top, heading, values, targets, color, message, captions = true }) {
   const pitch = 86;
-  const refTop = top + 92;
-  const objectTop = refTop + 150;
+  const refTop = top + (captions ? 92 : 50);
+  const objectTop = refTop + 100;
   const center = index => x + index * pitch + 38;
   const middle = x + (values.length * pitch - 10) / 2;
   const reference = (index, fill, frame) => rect(x + index * pitch, refTop, 76, 62, fill, frame);
@@ -591,7 +594,7 @@ function memoryPanel({ x, top, heading, values, targets, color, message }) {
 
   return [
     text(middle, top + 22, heading, { size: 42, weight: 700, anchor: 'middle' }),
-    text(x, top + 70, 'массив ссылок в ArrayList', { size: 32, fill: C.muted }),
+    captions ? text(x, top + 70, 'массив ссылок в ArrayList', { size: 32, fill: C.muted }) : [],
     values.map((_, index) => [
       reference(index, '#fff', { stroke: C.ink }),
       `<circle cx="${center(index)}" cy="${refTop + 31}" r="7" fill="${C.ink}"/>`,
@@ -608,8 +611,8 @@ function memoryPanel({ x, top, heading, values, targets, color, message }) {
       object(target, 'none', { stroke: C.ink, thick: 6 }),
       link(index, target, C.ink, 9),
     ] : [])),
-    text(x, objectTop + 124, 'объекты Long в куче, адреса растут вправо', { size: 32, fill: C.muted }),
-    text(middle, objectTop + 188, message, { size: 38, weight: 700, anchor: 'middle', fill: color }),
+    captions ? text(x, objectTop + 124, 'объекты Long в куче, адреса растут вправо', { size: 32, fill: C.muted }) : [],
+    text(middle, objectTop + (captions ? 176 : 132), message, { size: 38, weight: 700, anchor: 'middle', fill: color }),
   ];
 }
 
@@ -625,13 +628,14 @@ function youngGcDiagram(top) {
       targets: SORTED_TARGETS,
       color: C.red,
       message: 'Ссылки ведут вразнобой',
+      captions: false,
     }),
     // The label of the collection and the new layout appear together in the second picture
     step(
       1,
-      rect(738, top + 150, 124, 76, C.ink, { radius: 12 }),
-      text(800, top + 202, 'GC', { size: 42, weight: 700, anchor: 'middle', fill: '#fff' }),
-      arrow(868, top + 188, 900, top + 188, C.ink, 6),
+      rect(738, top + 90, 124, 76, C.ink, { radius: 12 }),
+      text(800, top + 142, 'GC', { size: 42, weight: 700, anchor: 'middle', fill: '#fff' }),
+      arrow(868, top + 128, 900, top + 128, C.ink, 6),
       memoryPanel({
         x: 888,
         top,
@@ -640,6 +644,7 @@ function youngGcDiagram(top) {
         targets: sorted.map((_, index) => index),
         color: C.green,
         message: 'Объекты лежат в порядке списка',
+        captions: false,
       }),
     ),
   ];
@@ -657,9 +662,9 @@ const charts = {};
 // The diagram of the three floors. It is a chart so its labels can be edited as text.
 charts['01-three-floors'] = () => {
   const floors = [
-    ['Компилятор', 'что компилятор оставит от кода?', 'акт 3', C.blueBg, C.blue],
-    ['Процессор', 'угадает ли процессор, куда пойдёт if?', 'акт 2', '#fdeec4', '#c78a00'],
-    ['Память', 'сколько ждать, пока придут данные?', 'акт 1', C.greenBg, C.green],
+    ['Компилятор', ['что останется от исходного кода?'], 'акт 3', C.blueBg, C.blue],
+    ['Процессор', ['что можно выполнять одновременно', 'и что приходится угадывать?'], 'акт 2', '#fdeec4', '#c78a00'],
+    ['Память', ['где лежат данные и сколько их ждать?'], 'акт 1', C.greenBg, C.green],
   ].map(([title, question, part, fill, accent]) => ({ title, question, part, fill, accent }));
   const floorTop = index => 250 + index * 160;
   return frame(
@@ -674,7 +679,9 @@ charts['01-three-floors'] = () => {
       rect(130, floorTop(index), 1420, 132, floor.fill, { radius: 14 }),
       rect(130, floorTop(index), 12, 132, floor.accent),
       text(176, floorTop(index) + 82, floor.title, { size: 52, weight: 700 }),
-      text(540, floorTop(index) + 80, floor.question, { size: 42 }),
+      // Centers the lines of the question vertically within the floor
+      floor.question.map((row, at, rows) =>
+        text(540, floorTop(index) + 80 + (at - (rows.length - 1) / 2) * 50, row, { size: rows.length > 1 ? 38 : 42 })),
       text(1520, floorTop(index) + 80, floor.part, { size: 36, weight: 700, anchor: 'end', fill: floor.accent }),
       `<path d="M70 ${floorTop(index) + 40} l-14 24 h28 z" fill="${C.bar}"/>`,
     )),
@@ -777,7 +784,7 @@ charts['10-memory-layout'] = () => {
     }),
     step(
       1,
-      line(800, 140, 800, 580, C.grid, { width: 3 }),
+      line(800, 140, 800, 516, C.grid, { width: 3 }),
       memoryPanel({
         x: 888,
         top: 140,
@@ -790,10 +797,10 @@ charts['10-memory-layout'] = () => {
     ),
     step(
       2,
-      rect(30, 630, 1540, 120, C.panel, { radius: 14 }),
+      rect(30, 544, 1540, 80, C.panel, { radius: 14 }),
       text(
         800,
-        706,
+        598,
         'При чтении в кэш попадает целая линия, а не только запрошенное число',
         { size: 40, weight: 700, anchor: 'middle' },
       ),
@@ -812,7 +819,7 @@ charts['02-toggle-time-vs-size'] = () => {
   const growingClaim = 'с весом в поле на каждом следующем размере массива время вызова выросло более чем в 10 раз';
   expect('02', growing, growingClaim, ...field);
   const xs = [300, 720, 1140];
-  const y = ns => 640 - 66 * Math.log10(ns);
+  const y = ns => 520 - 50 * Math.log10(ns);
   const path = values => values.map((ns, i) => `${i ? 'L' : 'M'}${xs[i]} ${y(ns).toFixed(1)}`).join(' ');
   const series = (values, color, width) => [
     `<path d="${path(values)}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linejoin="round"/>`,
@@ -822,14 +829,14 @@ charts['02-toggle-time-vs-size'] = () => {
   const bottom = y(constant[2]);
   return frame(
     `Время одного вызова, обе оси логарифмические. JMH, ${jdk('TogglesBench')}, ${machine()}`,
-    line(190, 150, 190, 690, C.grid),
-    line(190, 690, 1280, 690, C.grid),
+    line(190, 150, 190, 560, C.grid),
+    line(190, 560, 1280, 560, C.grid),
     [['1 нс', 1], ['1 мкс', 1e3], ['1 мс', 1e6]].map(([label, ns]) => [
       line(190, y(ns), 1280, y(ns), C.grid),
       text(172, y(ns) + 12, label, { size: 34, fill: C.muted, anchor: 'end' }),
     ]),
     ['1 тыс.', '100 тыс.', '10 млн элементов'].map(
-      (label, i) => text(xs[i], 742, label, { size: 34, fill: C.muted, anchor: 'middle' }),
+      (label, i) => text(xs[i], 612, label, { size: 34, fill: C.muted, anchor: 'middle' }),
     ),
     series(field, C.dark, 6),
     text(xs[1] - 190, y(field[1]) - 44, 'вес в поле объекта', { size: 38, weight: 700, anchor: 'middle' }),
@@ -873,6 +880,7 @@ charts['04-what-c2-trusts'] = () => {
     `Вес 0, цикл на 1 млн элементов. Зелёный: обхода нет. JMH, ${jdk('TrustBench')}, ${machine()}`,
     table({
       head: ['Где лежит вес', 'Что видно по времени', 'Вызов'],
+      pitch: 80,
       rows: [
         row('staticFinalLong', 'static final long', 'обхода нет', true),
         row('recordInStaticFinal', 'record в static final', 'обхода нет', true),
@@ -893,7 +901,8 @@ charts['30-double-weight'] = () => {
       head: ['Где лежит вес', 'Что видно по времени', 'Вызов'],
       rows: [
         row('staticFinalLong', 'static final long', 'обхода нет', true),
-        row('staticFinalDouble', 'static final double', 'обход идёт', false),
+        // The slide asks the room about the double weight, and a click shows the answer
+        row('staticFinalDouble', 'static final double', 'обход идёт', false, 1, true),
       ],
     }),
   );
@@ -910,13 +919,14 @@ charts['23-java-flags'] = () => {
     table({
       head: ['Где лежит флаг', 'Что происходит', 'Вызов'],
       x2: 720,
-      pitch: 100,
+      pitch: 62,
+      gap: 10,
       rows: [
         row('staticFinalFlag', 'static final boolean', 'обхода нет', true),
         row('plainField', 'boolean-поле', 'флаг прочитан один раз: обхода нет', true, 1),
-        row('numericField', 'long-поле с весом 0', 'контроль с весом: обход идёт', false, 2),
-        row('volatileField', 'volatile boolean', 'чтение на каждом шаге', false, 3),
-        row('mapLookup', 'флаг из ConcurrentHashMap', 'поиск по ключу на каждом шаге', false, 4),
+        row('volatileField', 'volatile boolean', 'чтение на каждом шаге', false, 2),
+        row('mapLookup', 'флаг из ConcurrentHashMap', 'поиск по ключу на каждом шаге', false, 3),
+        row('numericField', 'long-поле с весом 0', 'контроль с весом: обход идёт', false, 4),
       ],
     }),
   );
@@ -954,14 +964,14 @@ charts['26-jit-log'] = () => {
       + ' на полсекунды',
     ...pairs.flatMap((pair, i) => [sinceReset[i], sinceSwitch[i]]));
   const xs = [60, 330, 600, 800];
-  const [y0, pitch, block] = [200, 76, 220];
+  const [y0, pitch, block] = [200, 64, 190];
   const line1 = (row, y, fill, color, event, note) => [
     rect(50, y, 1500, pitch - 10, fill, { radius: 12 }),
-    text(xs[0] + 16, y + 46, row.ms, { size: 34, weight: 700 }),
-    text(xs[1], y + 46, row.id, { size: 34 }),
-    text(xs[2], y + 46, `${row.level} — C2`, { size: 34 }),
-    event ? text(xs[3], y + 46, event, { size: 30, weight: 700, fill: color, mono: true }) : [],
-    text(1524, y + 46, note, { size: 30, anchor: 'end' }),
+    text(xs[0] + 16, y + 39, row.ms, { size: 34, weight: 700 }),
+    text(xs[1], y + 39, row.id, { size: 34 }),
+    text(xs[2], y + 39, `${row.level} — C2`, { size: 34 }),
+    event ? text(xs[3], y + 39, event, { size: 30, weight: 700, fill: color, mono: true }) : [],
+    text(1524, y + 39, note, { size: 30, anchor: 'end' }),
   ];
   return frame(
     `Журнал -XX:+PrintCompilation в демо, строки метода с циклом. ${machine()}`,
@@ -989,9 +999,8 @@ charts['27-g1-young'] = () => {
   const [x0, width] = [60, 1040];
   return frame(
     `Список на 10 млн. Адреса объектов читает JOL. make probe-gc, ${machine()}`,
-    text(60, 150, 'Опыт: заполнили список → отсортировали → вызвали молодую сборку мусора → обошли', { size: 34 }),
     runs.map(([title, run, shown], i) => {
-      const y = 250 + i * 320;
+      const y = 170 + i * 256;
       const share = run.collected.moved / run.objects;
       const percent = Math.round(100 * share);
       const before = run.afterFill - run.beforeFill;
@@ -1001,22 +1010,22 @@ charts['27-g1-young'] = () => {
       return step(
         shown,
         text(x0, y, title, { size: 40, weight: 700 }),
-        text(x0, y + 44, earlier, { size: 30, fill: C.muted }),
+        text(x0, y + 42, earlier, { size: 30, fill: C.muted }),
         text(
           x0,
-          y + 84,
+          y + 80,
           `обход в порядке добавления ${short(run.fill.pass)} мс, после сортировки ${short(run.sort.pass)} мс`,
           { size: 30, fill: C.muted },
         ),
-        text(x0, y + 124, 'сборка мусора, вызванная после сортировки:', { size: 30, fill: C.muted }),
-        rect(x0, y + 144, width * share, 84, C.green),
-        text(x0 + 20, y + 198, `перенесла ${percent} %`, { size: 34, weight: 700, fill: '#fff' }),
+        text(x0, y + 118, 'сборка мусора, вызванная после сортировки:', { size: 30, fill: C.muted }),
+        rect(x0, y + 136, width * share, 64, C.green),
+        text(x0 + 20, y + 180, `перенесла ${percent} %`, { size: 34, weight: 700, fill: '#fff' }),
         share < 1 ? [
-          rect(x0 + width * share, y + 144, width * (1 - share), 84, C.bar),
-          text(x0 + width * share + 20, y + 198, `на месте ${100 - percent} %`, { size: 34, weight: 700 }),
+          rect(x0 + width * share, y + 136, width * (1 - share), 64, C.bar),
+          text(x0 + width * share + 20, y + 180, `на месте ${100 - percent} %`, { size: 34, weight: 700 }),
         ] : [],
-        text(x0 + width + 40, y + 182, 'обход', { size: 30, fill: C.muted }),
-        text(x0 + width + 40, y + 226, `${short(run.collected.pass)} мс`, { size: 46, weight: 700 }),
+        text(x0 + width + 40, y + 156, 'обход', { size: 30, fill: C.muted }),
+        text(x0 + width + 40, y + 200, `${short(run.collected.pass)} мс`, { size: 46, weight: 700 }),
       );
     }),
   );
@@ -1239,6 +1248,15 @@ function demoTrace() {
       'события между уведомлениями')[1]),
     cacheLines: Number(one(/^строк журнала inline cache о scoreDynamic после привязки: (\d+)$/,
       'строки inline cache')[1]),
+    // The log lines at the end of the summary: the time of every event and, where a line has it, its compilation
+    logged: {
+      dropped: find(/^<make_not_entrant .* compile_id='(\d+)'.* stamp='([\d.]+)'\/>$/)
+        .map(match => ({ id: match[1], at: Number(match[2]) })),
+      bound: find(/^\[([\d.]+)s\] DC@0x[0-9a-f]+: set to interpreter: /).map(match => Number(match[1])),
+      fresh: find(/^<nmethod compile_id='(\d+)' .* stamp='([\d.]+)'\/>$/)
+        .map(match => ({ id: match[1], at: Number(match[2]) })),
+      last: find(/^([\d.]+): \[loop level=0 \[meetup\.jit\.Scoring\.scoreDynamic\(/).map(match => Number(match[1])),
+    },
   };
 }
 
@@ -1255,8 +1273,9 @@ function slowWindowTrace() {
   const holder = last.text.replace(/^scoreDynamic: вызов из (.+), привязан к интерпретатору$/, '$1');
   const notices = at('main: уведомление счётчика цикла из кода C1')
     .map(row => ({ at: row.at, edges: Number(row.text.match(/обратных переходов (\d+)$/)[1]) }));
-  // The first regular C2 version of scoreDynamic that HotSpot installed after the call was set to the interpreter
-  const fresh = at('scoreDynamic: установлена обычная версия от C2').find(row => row.at >= bound - 0.002)?.at;
+  // The first regular C2 version of scoreDynamic that HotSpot installed not earlier than 2 ms before the binding
+  const freshRow = at('scoreDynamic: установлена обычная версия от C2').find(row => row.at >= bound - 0.002);
+  const fresh = freshRow?.at;
   const resets = trace.timeline.flatMap(row => {
     const pattern = new RegExp('^(main|scoreDynamic): (OSR-версия|обычная версия) от C2, компиляция (\\d+),'
       + ' сброшена: marked for deoptimization$');
@@ -1276,6 +1295,8 @@ function slowWindowTrace() {
     firstEvent: at('scoreDynamic: первое событие интерпретатора')[0]?.at,
     lastEvent: at('scoreDynamic: последнее событие интерпретатора')[0]?.at,
     fresh,
+    freshId: freshRow?.text.match(/компиляция (\d+)$/)?.[1],
+    resets,
     // The version that the fresh one replaced was made not entrant at the switch
     dropped: resets.find(reset => reset.method === 'scoreDynamic')?.at,
     mainInstalls: at('main: установлена OSR-версия от C2').map(row => row.at),
@@ -1302,6 +1323,10 @@ function slowWindowClaims() {
   const slow = trace.windows.find(row => row.end === 9.5 && row.weight === 0);
   expect('demo', slow !== undefined && slow.ns > 10000, 'в прогоне с журналами вызов в окне 9,5 с дороже 10 мкс',
     slow?.ns ?? 0);
+  // The timeline gives both times in whole milliseconds, so their difference is compared in milliseconds
+  const lastedMs = Math.round((window.lastEvent - bound) * 1000);
+  expect('demo', lastedMs > 800 && lastedMs < 1000,
+    'события интерпретатора для scoreDynamic идут после привязки дольше 0,8 с и меньше 1 с', `${lastedMs} мс`);
   expect('demo', trace.entered.length === 1 && version.at < 1 && version.dropped === 0 && version.targets === 0,
     'у scoreDynamic одна OSR-версия от C2: установлена в первую секунду, не сброшена, от цели call site не зависит',
     trace.entered.length, version.at, version.dropped, version.targets);
@@ -1360,6 +1385,28 @@ function slowWindowClaims() {
   expect('demo', gap >= 0 && gap < 0.01,
     'новая обычная версия scoreDynamic от C2 установлена меньше чем через 10 мс после сброса прежней',
     window.dropped ?? 0, window.fresh ?? 0);
+
+  // The slide puts captions from the timeline of the summary over the log lines of the same summary.
+  // Each row compares the numbers or the times of the events of one kind in the log lines and in the timeline.
+  const { logged } = trace;
+  const resets = ['scoreDynamic', 'main'].flatMap(method => window.resets.filter(reset => reset.method === method));
+  // The timeline rounds the time of the last event to milliseconds, and the log line keeps microseconds.
+  // The two times may differ by less than a millisecond.
+  const micro = time => Math.round(time * 1e6);
+  const lastLogged = logged.last
+    .map(time => (Math.abs(micro(time) - micro(window.lastEvent)) < 1000 ? window.lastEvent : time));
+  const differing = [
+    ['номера сброшенных компиляций', logged.dropped.map(row => row.id), resets.map(row => row.id)],
+    ['времена сбросов', logged.dropped.map(row => row.at), resets.map(row => row.at)],
+    ['время привязки', logged.bound, [bound]],
+    ['номер новой компиляции', logged.fresh.map(row => row.id), [window.freshId]],
+    ['время новой компиляции', logged.fresh.map(row => row.at), [window.fresh]],
+    ['время последнего события', lastLogged, [window.lastEvent]],
+  ].filter(([, shown, wanted]) => shown.join() !== wanted.join());
+  expect('demo', differing.length === 0,
+    'строки журналов HotSpot в конце сводки называют те же компиляции и отметки, что её хронология',
+    ...differing.map(([what, shown, wanted]) =>
+      `${what}: в строках журналов ${shown.join(', ') || 'нет'}, в хронологии ${wanted.join(', ') || 'нет'}`));
 }
 
 // N is the value of Tier0BackedgeNotifyFreqLog.
@@ -1423,15 +1470,13 @@ charts['05-live-toggle'] = () => {
   const onlyNanoTime = noLoop > nanoTime * 0.7 && noLoop < nanoTime * 1.3;
   expect('05', onlyNanoTime, 'с весом 0 время вызова отличается от времени одного nanoTime меньше чем на 30 %',
     noLoop, nanoTime);
-  // The chart does not say why the call is slow. RESEARCH.md explains it.
-  const lagging = slowWindows(windows);
   const seconds = Math.ceil(windows.at(-1).end);
   const left = 210;
   const right = 1550;
-  const bottom = 560;
+  const bottom = 420;
   const top = 150;
   const x = t => left + (right - left) * t / seconds;
-  const y = ns => bottom - Math.log10(Math.max(ns, 1)) * 64;
+  const y = ns => bottom - Math.log10(Math.max(ns, 1)) * 40;
   // Periods of a constant weight: from the start to the first switch, then from switch to switch
   const periods = [{ at: 0, weight: windows[0].weight }, ...switches]
     .map((change, i, all) => ({ from: change.at, to: all[i + 1]?.at ?? seconds, weight: change.weight }))
@@ -1444,8 +1489,7 @@ charts['05-live-toggle'] = () => {
     [['1 нс', 1], ['100 нс', 100], ['1 мкс', 1e3], ['100 мкс', 1e5]].map(
       ([label, ns]) => text(left - 14, y(ns) + 10, label, { size: 30, fill: C.muted, anchor: 'end' }),
     ),
-    Array.from({ length: seconds + 1 }, (_, t) => text(x(t), bottom + 42, t, axis)),
-    text((left + right) / 2, bottom + 86, 'секунды от старта', axis),
+    Array.from({ length: seconds + 1 }, (_, t) => text(x(t), bottom + 42, t === seconds ? `${t} с` : t, axis)),
     // One period of a constant weight a click: its background, its windows and the switch that starts it
     periods.map((period, index) => step(
       index || undefined,
@@ -1467,9 +1511,6 @@ charts['05-live-toggle'] = () => {
       period === firstFast
         ? text(middle, y(noLoop) - 24, `≈ ${short(noLoop)} нс`, { ...axis, size: 40, fill: C.blue, weight: 700 })
         : [],
-      // The star points to the footnote of the slide about the slow window
-      lagging.filter(window => window.end > period.from && window.end <= period.to).map(window =>
-        text(x(window.end) + 14, y(window.ns) + 44, '*', { size: 56, fill: C.red, weight: 700 })),
     )),
   );
 };
@@ -1505,9 +1546,8 @@ charts['07-branch-vs-cmov-times'] = () => {
   expect('07', branchy[0] > branchy[1] * 2, 'с if сортировка ускоряет проход больше чем вдвое', ...branchy);
   const mixedClaim = 'с тяжёлым телом if сортировка ускоряет проход больше чем вдвое и без запрета cmov';
   expect('07', mixed[0] > mixed[1] * 2, mixedClaim, ...mixed);
-  const group = (label, values, note, content, fill, step) => ({
+  const group = (label, values, content, fill, step) => ({
     label,
-    note,
     step,
     gain: { text: content, fill },
     bars: orderPair(values),
@@ -1515,15 +1555,16 @@ charts['07-branch-vs-cmov-times'] = () => {
   return frame(
     `Проход по 1 млн long. JMH, ${jdk('BranchBench')}, ${machine()}`,
     legend(60, 140, ORDER_LEGEND, { step: 420 }),
-    unitLabel(1560, 140, 'время прохода, мс', 'end'),
+    unitLabel(1560, 140, 'время прохода', 'end'),
     groupedBars({
       digits: 2,
+      unit: 'мс',
       top: 280,
-      base: 660,
+      base: 455,
       groups: [
-        group('обычный цикл', plain, 'в листинге: cmov', 'сортировка не ускорила', C.red),
-        group('запретили cmov', branchy, 'в листинге: переход', times(branchy[0] / branchy[1]), C.blue, 1),
-        group('усложнили тело if', mixed, 'в листинге: переход', times(mixed[0] / mixed[1]), C.blue, 2),
+        group('обычный цикл', plain, 'сортировка не ускорила', C.red),
+        group('запретили cmov', branchy, times(branchy[0] / branchy[1]), C.blue, 1),
+        group('усложнили тело if', mixed, times(mixed[0] / mixed[1]), C.blue, 2),
       ],
     }),
   );
@@ -1597,7 +1638,7 @@ charts['29-cache-ladder'] = () => {
     'в массивах не больше L1 чтение быстрее, чем в любом массиве больше L1', ...inL1, ...inL2);
   expect('29', Math.max(...inL2) < Math.min(...beyond),
     'в массивах не больше L2 чтение быстрее, чем в любом массиве больше L2', ...inL2, ...beyond);
-  const [x0, x1, top, base] = [60, 1560, 250, 640];
+  const [x0, x1, top, base] = [60, 1560, 250, 457];
   const slot = (x1 - x0) / bars.length;
   const max = Math.max(...bars.map(bar => bar.ns));
   const colors = [C.green, C.blue, C.red];
@@ -1606,9 +1647,9 @@ charts['29-cache-ladder'] = () => {
   const kilobytes = cacheSize('perflevel0.l1d') / 1024;
   const megabytes = cacheSize('perflevel0.l2') / 1024 ** 2;
   return frame(
-    `Время одного чтения i = a[i], нс. Кэши: L1 ${kilobytes} КБ, L2 ${megabytes} МБ (sysctl). ${machine()}`,
+    `Чтение i = a[i] при разном размере a. Кэши: L1 ${kilobytes} КБ, L2 ${megabytes} МБ (sysctl). ${machine()}`,
     line(x0 - 4, base, x1 + 4, base, C.grid),
-    text((x0 + x1) / 2, base + 122, 'размер массива a', { size: 30, anchor: 'middle', fill: C.muted }),
+    unitLabel(x0, 128, 'время одного чтения, нс'),
     // One click shows the arrays of one level
     levels.map((level, index) => {
       const first = bars.indexOf(level[0]);
@@ -1631,8 +1672,10 @@ charts['29-cache-ladder'] = () => {
   );
 };
 
-// The time of one pass of LocalityBench over 10 million elements, in milliseconds
-const localityMs = (method, order) => jmh('LocalityBench', method, { size: 10000000, order }) / 1e6;
+// The size of the list on the slides
+const LIST_SIZE = 10000000;
+// The time of one pass of LocalityBench over a list of this size, in milliseconds
+const localityMs = (method, order) => jmh('LocalityBench', method, { size: LIST_SIZE, order }) / 1e6;
 
 // Milliseconds per pass from the record of node/locality.js.
 // The charts name 10 million objects, so a record with another number of objects is refused.
@@ -1660,14 +1703,15 @@ charts['09-list-sum-times'] = () => {
     hbars({
       digits: 1,
       unit: 'мс',
-      step: 104,
-      thick: 70,
+      x0: 740,
+      step: 88,
+      thick: 60,
       rows: [
-        { label: ['Java: long[]'], value: array, color: C.bar },
-        { label: ['Java: список', 'в порядке добавления'], value: inOrder, color: C.dark, step: 1 },
-        { label: ['Java: список', 'после сортировки'], value: sorted, color: C.red, step: 2 },
-        { label: ['Node.js: объекты', 'в порядке создания'], value: objects[0], color: C.dark, step: 3 },
-        { label: ['Node.js: объекты', 'после сортировки'], value: objects[1], color: C.red, step: 3 },
+        { label: 'Java: long[]', value: array, color: C.bar },
+        { label: 'Java: список в порядке добавления', value: inOrder, color: C.dark, step: 1 },
+        { label: 'Java: список после сортировки', value: sorted, color: C.red, step: 2 },
+        { label: 'Node.js: объекты в порядке создания', value: objects[0], color: C.dark, step: 3 },
+        { label: 'Node.js: объекты после сортировки', value: objects[1], color: C.red, step: 3 },
       ],
     }),
   );
@@ -1687,15 +1731,19 @@ charts['11-predictor-vs-memory'] = () => {
     hbars({
       digits: 1,
       unit: 'мс',
-      step: 170,
-      thick: 100,
+      x0: 420,
+      x1: 820,
+      notes: 1070,
+      step: 96,
+      thick: 64,
       rows: [
-        { label: ['до сортировки:', 'память подряд,', 'if непредсказуем'], value: inOrder, color: C.dark },
-        { label: ['после сортировки:', 'память вразброс,', 'if предсказуем'], value: sorted, color: C.red, step: 1 },
+        { label: 'до сортировки', value: inOrder, color: C.dark, note: 'память подряд, if непредсказуем' },
+        { label: 'после сортировки', value: sorted, color: C.red, note: 'память вразброс, if предсказуем', step: 1 },
         {
-          label: ['после сортировки', 'и сборки мусора:', 'память подряд,', 'if предсказуем'],
+          label: 'после сборки мусора',
           value: together,
           color: C.green,
+          note: 'память подряд, if предсказуем',
           step: 2,
         },
       ],
@@ -1714,8 +1762,8 @@ charts['12-young-gc'] = () => {
     youngGcDiagram(140),
     step(
       2,
-      rect(30, 630, 1540, 120, C.greenBg, { radius: 14 }),
-      text(800, 708, `Обход списка: ${short(sum[0])} мс → ${short(sum[1])} мс`, {
+      rect(30, 446, 1540, 84, C.greenBg, { radius: 14 }),
+      text(800, 506, `Обход списка: ${short(sum[0])} мс → ${short(sum[1])} мс`, {
         size: 52,
         weight: 700,
         anchor: 'middle',
@@ -1733,6 +1781,13 @@ const CACHE_LONGS = 4000;
 // A cache line of 128 bytes holds 16 longs
 const LINE_BYTES = 128;
 const LINE_LONGS = LINE_BYTES / 8;
+// CacheProbe makes its periodic extra read this many bytes after the main read
+const NEIGHBOUR_BYTES = 64;
+// The title of the rows of CacheProbe with the extra read at this offset
+const PERIOD_TITLE = `step of ${LINE_BYTES} bytes and one read at +${NEIGHBOUR_BYTES} B every \`period\` iterations`;
+// The two strides of node/stride.js that the bonus slide about Node.js compares
+const NODE_NEAR_STRIDE = 16;
+const NODE_FAR_STRIDE = 32;
 
 function javaStrides(size) {
   return STRIDES.map(step => jmh('StrideBench', `stride${step}`, { size }));
@@ -1749,10 +1804,10 @@ charts['13-stride-4000'] = () => {
   expect('13', faster, 'с каждым шагом проход быстрее', ...us);
   return frame(
     `Проход по long[] на 4000 чисел. JMH, ${jdk('StrideBench')}, ${machine()}`,
-    unitLabel(760, 118, 'время прохода, мкс'),
+    unitLabel(760, 118, 'время прохода'),
     forecastLegend(760, 170),
     strideLegend(760, 222),
-    vbars({ digits: 2, bars: strideBars(us) }),
+    vbars({ digits: 2, unit: 'мкс', top: 150, base: 393, bars: strideBars(us) }),
   );
 };
 
@@ -1761,32 +1816,37 @@ charts['14-stride-100m'] = () => {
   const ratio = ms[0] / ms[3];
   expect('14', ratio < 4, 'на большом массиве проход с шагом 1 занимает меньше 400 % времени прохода с шагом 8', ratio);
   expect('14', ms[4] >= ms[3], 'время шага 16 не меньше времени шага 8', ms[4], ms[3]);
+  // The second click adds the bars of the other strides and their key
+  const others = 2;
   return frame(
     `Проход по long[] на 100 млн чисел. JMH, ${jdk('StrideBench')}, ${machine()}`,
-    unitLabel(760, 118, 'время прохода, мс'),
+    unitLabel(760, 118, 'время прохода'),
     forecastLegend(760, 170),
-    strideLegend(760, 222),
-    // The star points to the footnote of the slide: the talk leaves the step 16 to the open questions
-    vbars({ digits: 1, bars: strideBars(ms, 16) }),
+    strideLegend(760, 222, others),
+    // The bar of the stride 8 answers the vote, so it appears at a click of its own
+    vbars({ digits: 1, unit: 'мс', top: 150, base: 527, bars: strideBars(ms, { eighth: 1, others }) }),
   );
 };
 
-function strideLegend(x, y) {
-  return legend(x, y, [[C.blue, 'шаги 1 и 8 из кода'], [C.bar, 'остальные шаги', 1]], { step: 400 });
+// The key of the other strides appears at the click that shows their bars
+function strideLegend(x, y, others = 1) {
+  return legend(x, y, [[C.blue, 'шаги 1 и 8'], [C.bar, 'остальные шаги', others]], { step: 400 });
 }
 
-// Both charts show the strides 1 and 8 first and reveal the other bars on the next click
-function strideBars(times, starred) {
+// On the small array the strides 1 and 8 stand together from the start, and a click adds the other strides.
+// On the large array the stride 8 answers the vote, so eighth names the click that adds its bar.
+function strideBars(times, { eighth, others = 1 } = {}) {
+  const shown = stride => (stride === 1 ? undefined : stride === 8 ? eighth : others);
   return STRIDES.map((stride, i) => ({
-    label: `шаг ${stride}${stride === starred ? '*' : ''}`,
+    label: `шаг ${stride}`,
     value: times[i],
     mark: times[0] / stride,
     color: stride === 1 || stride === 8 ? C.blue : C.bar,
-    step: stride === 1 || stride === 8 ? undefined : 1,
+    step: shown(stride),
   }));
 }
 
-// Which of 64 longs the loop reads at the steps 1, 8, 16 and 32 and which cache lines the memory sends.
+// Which of 64 longs the loop reads at the steps 1, 4, 8 and 32 and which cache lines the memory sends.
 // The size of a line is the one that the OS reports. The picture shows geometry only.
 charts['15-cache-lines'] = () => {
   const lineBytes = Number(cacheLineBytes());
@@ -1796,40 +1856,42 @@ charts['15-cache-lines'] = () => {
   const gap = 18;
   const pitch = (1300 - (numbers / perLine - 1) * gap) / numbers;
   const x = index => 250 + index * pitch + Math.floor(index / perLine) * gap;
-  const top = row => 160 + row * 132;
+  const top = row => 160 + row * 105;
   const touchedLines = stride => new Set(Array.from({ length: numbers }, (_, index) => index)
     .filter(index => index % stride === 0)
     .map(index => Math.floor(index / perLine)));
-  const steps = [1, 8, 16, 32];
-  const withStep8 = touchedLines(8).size;
+  const steps = [1, 4, 8, 32];
+  expect('15', [...touchedLines(8)].join() === [...touchedLines(4)].join(),
+    'шаги 4 и 8 читают одни и те же линии кэша', touchedLines(4).size, touchedLines(8).size);
   return frame(
-    `Схема: 64 числа long по 8 байт, линия кэша L2 ${lineBytes} байт (sysctl hw.cachelinesize)`,
-    // The first picture shows the stride 1. The second adds the stride 8, and the last adds 16 and 32 together.
+    `Схема: ${numbers} числа long по 8 байт`,
+    // Every picture adds one stride
     steps.map((stride, row) => {
       const lines = touchedLines(stride);
       const reads = Math.ceil(numbers / stride);
-      const same = stride > 8 && lines.size === withStep8 ? ', тех же, что при шаге 8' : '';
+      const same = stride === 8 ? ', тех же, что при шаге 4' : '';
       const lineWord = plural(lines.size, 'линии', 'линий', 'линий');
       return step(
-        Math.min(row, 2) || undefined,
-        text(50, top(row) + 40, `шаг ${stride}`, { size: 42, weight: 700 }),
+        row || undefined,
+        text(50, top(row) + 37, `шаг ${stride}`, { size: 42, weight: 700 }),
         Array.from({ length: numbers }, (_, index) => {
           const read = index % stride === 0;
           const touched = lines.has(Math.floor(index / perLine));
-          return rect(x(index), top(row), pitch - 1.5, 54, read ? C.blue : touched ? C.blueBg : C.grid);
+          return rect(x(index), top(row), pitch - 1.5, 46, read ? C.blue : touched ? C.blueBg : C.grid);
         }),
         text(
           250,
-          top(row) + 104,
+          top(row) + 86,
           `читаем ${reads} ${plural(reads, 'число', 'числа', 'чисел')} из ${lines.size} ${lineWord}${same}`,
           { size: 34 },
         ),
       );
     }),
-    legend(250, top(4) + 34, [
+    legend(250, top(steps.length) + 28, [
       [C.blue, 'прочитано'],
-      [C.blueBg, 'в тех же линиях', 1],
-      [C.grid, 'линия не нужна', 2],
+      // A colour appears in the key together with the first row that uses it
+      [C.blueBg, 'в тех же линиях', steps.indexOf(4)],
+      [C.grid, 'линия не нужна', steps.indexOf(32)],
     ], { step: 440 }),
   );
 };
@@ -1855,12 +1917,13 @@ charts['25-step-one-sums'] = () => {
     hbars({
       digits: 1,
       unit: 'мс',
-      step: 130,
-      thick: 84,
+      x0: GOLDEN_X,
+      step: 88,
+      thick: 60,
       rows: [
-        { label: ['одна сумма'], value: one, color: C.dark },
-        { label: ['четыре суммы'], value: four, color: C.blue, step: 1 },
-        { label: ['шаг 8, одна сумма'], value: eighth, color: C.bar },
+        { label: 'одна сумма', value: one, color: C.dark },
+        { label: 'четыре суммы', value: four, color: C.blue, step: 1 },
+        { label: 'шаг 8, одна сумма', value: eighth, color: C.bar },
       ],
     }),
   );
@@ -1884,17 +1947,19 @@ charts['31-vector-sums'] = () => {
   expect('31', twoVector / fourVector > 1.7 && twoVector / fourVector < 2.2,
     'четыре векторные суммы проходят 4000 чисел в 1,7–2,2 раза быстрее двух', twoVector, fourVector);
   return frame(
-    `Проход по long[] на 4000 чисел, мкс. JMH, ${jdkIn('extra/VectorSums.json')}, ${machine()}`,
+    `Проход по long[] на ${CACHE_LONGS} чисел. JMH, ${jdkIn('extra/VectorSums.json')}, ${machine()}`,
     hbars({
       digits: 2,
-      step: 110,
-      thick: 72,
+      unit: 'мкс',
+      x0: GOLDEN_X,
+      step: 71,
+      thick: 48,
       rows: [
-        { label: ['одна сумма'], value: one, color: C.dark },
-        { label: ['одна векторная сумма'], value: oneVector, color: C.blue },
-        { label: ['две суммы'], value: two, color: C.dark },
-        { label: ['две векторные суммы'], value: twoVector, color: C.blue },
-        { label: ['четыре векторные суммы'], value: fourVector, color: C.blue },
+        { label: 'одна сумма', value: one, color: C.dark },
+        { label: 'одна векторная сумма', value: oneVector, color: C.blue },
+        { label: 'две суммы', value: two, color: C.dark },
+        { label: 'две векторные суммы', value: twoVector, color: C.blue },
+        { label: 'четыре векторные суммы', value: fourVector, color: C.blue },
       ],
     }),
   );
@@ -1994,18 +2059,18 @@ charts['28-chains-idea'] = () => {
     k < 3 ? arrow(342 + k * 320, y + height / 2, 378 + k * 320, y + height / 2, C.ink, 4) : [],
   ]);
   return frame(
-    'Схема. Замер: 4 цепочки читают вчетверо быстрее одной',
+    'Схема: чтения разных цепочек друг друга не ждут',
     text(60, 170, '1 цепочка: следующее чтение ждёт предыдущего', { size: 38, weight: 700 }),
-    row(200, C.dark, 70),
-    text(1380, 248, '4 чтения', { size: 40, weight: 700 }),
+    row(200, C.dark, 60),
+    text(1380, 244, '4 чтения', { size: 40, weight: 700 }),
     step(
       1,
-      text(60, 360, '4 цепочки: чтения идут одновременно', { size: 38, weight: 700 }),
-      [0, 1, 2, 3].map(chain => row(390 + chain * 76, C.blue, 62)),
-      text(1380, 540, '16 чтений', { size: 40, weight: 700, fill: C.blue }),
+      text(60, 336, '4 цепочки: чтения идут одновременно', { size: 38, weight: 700 }),
+      [0, 1, 2, 3].map(chain => row(364 + chain * 62, C.blue, 50)),
+      text(1380, 496, '16 чтений', { size: 40, weight: 700, fill: C.blue }),
     ),
-    arrow(60, 730, 1340, 730, C.bar, 4),
-    text(700, 772, 'время', { size: 30, fill: C.muted, anchor: 'middle' }),
+    arrow(60, 640, 1340, 640, C.bar, 4),
+    text(700, 682, 'время', { size: 30, fill: C.muted, anchor: 'middle' }),
   );
 };
 
@@ -2033,12 +2098,15 @@ charts['17-parallel-chains'] = () => {
   // Reads per microsecond
   const rate = ns.map(value => 1000 / value);
   return frame(
-    `Чтений в микросекунду. Цепочки зависимых чтений, 100 млн чисел, ${machine()}`,
-    line(760, 160, 820, 160, C.red, { width: 7 }),
-    text(840, 170, 'прогноз: скорость одной цепочки × их число', { size: 32 }),
+    `Цепочки зависимых чтений, 100 млн чисел, ${machine()}`,
+    unitLabel(80, 118, 'чтений в микросекунду'),
+    line(80, 160, 140, 160, C.red, { width: 7 }),
+    text(160, 170, 'прогноз: скорость одной цепочки × их число', { size: 32 }),
     vbars({
       digits: 0,
       valueAtBar: true,
+      top: 170,
+      base: 377,
       bars: CHAIN_COUNTS.map((count, i) => ({
         label: `${count} ${plural(count, 'цепочка', 'цепочки', 'цепочек')}`,
         value: rate[i],
@@ -2047,7 +2115,7 @@ charts['17-parallel-chains'] = () => {
       })),
     }),
     notes(
-      810,
+      487,
       [`1 цепочка: одно чтение за ${short(one)} нс`, { size: 34 }],
       [`32 цепочки: одно чтение каждые ${short(thirtyTwo)} нс`, { size: 34 }],
     ),
@@ -2078,27 +2146,20 @@ charts['16-what-limits-the-step'] = () => {
   const sumLine = sum.large.four * LINE_LONGS;
   expect('16', [memory[2], memory[3]].every(step => Math.abs(sumLine / step - 1) < 0.1), lineClaim,
     sumLine, memory[2], memory[3]);
-  const gbPerSecond = [memory[2], memory[3]].map(ns => LINE_BYTES / ns);
   return frame(
-    `Время прохода в пересчёте на 128 байт массива, нс. JMH, ${jdk('StrideBench')}, ${machine()}`,
+    `Время прохода на линию кэша (128 байт), нс. JMH, ${jdk('StrideBench')}, ${machine()}`,
     legend(60, 150, [[C.blue, '4000 чисел: массив в кэше L1'], [C.dark, '100 млн чисел: массив в памяти']],
       { step: 640 }),
     groupedBars({
       digits: 2,
+      unit: 'нс',
       top: 230,
-      base: 580,
+      base: 380,
       groups: steps.map((step, i) => ({
         label: `шаг ${step}`,
         bars: [{ value: cache[i], color: C.blue }, { value: memory[i], color: C.dark }],
       })),
     }),
-    notes(
-      680,
-      [
-        `Шаги 4 и 8 проходят массив из 100 млн чисел со скоростью ${gbPerSecond.map(short).join(' и ')} ГБ/с`,
-        { size: 34 },
-      ],
-    ),
   );
 };
 
@@ -2118,14 +2179,14 @@ charts['18-node-constant'] = () => {
     hbars({
       digits: 2,
       unit: 'мс',
-      x0: 560,
-      step: 104,
-      thick: 64,
+      x0: GOLDEN_X,
+      step: 88,
+      thick: 58,
       rows: [
-        { label: ['маска — параметр m'], value: param, color: C.dark },
-        { label: ['маска — const MASK'], value: constant, color: C.blue, step: 1 },
-        { label: ['0 прямо в коде'], value: literal, color: C.red, step: 1 },
-        { label: ['пустой цикл: s ^= 0'], value: empty, color: C.bar, step: 2 },
+        { label: 'маска — параметр m', value: param, color: C.dark },
+        { label: 'маска — const MASK', value: constant, color: C.blue, step: 1 },
+        { label: '0 прямо в коде', value: literal, color: C.red, step: 1 },
+        { label: 'пустой цикл: s ^= 0', value: empty, color: C.bar, step: 2 },
       ],
     }),
   );
@@ -2156,6 +2217,8 @@ const shapesNs = (shapes, section = 'Суммируем') => node('shapes', `ф�
 const raisedNs = () => [5, 6].map(shapes => shapesNs(shapes, RAISED_LIMIT));
 // The time per object that node/shapes-real.js printed for a variant, in nanoseconds
 const realShapesNs = variant => node('shapes-real', variant);
+// The number of objects in the array of node/shapes-real.js
+const REAL_SAMPLE = 1000;
 
 charts['19-node-shapes'] = () => {
   const [one, four, five, eight] = [1, 4, 5, 8].map(shapes => {
@@ -2177,6 +2240,12 @@ charts['19-node-shapes'] = () => {
   expectMeasuredNode('19', lines('extra/howto-node-ic.txt')[0],
     'состояния места чтения записаны той же версией Node.js');
 
+  // The bars of the control share the scale and the baseline of the other bars, so their heights can be compared
+  const raised = raisedLimitClaims();
+  const scale = Math.max(one.ns, four.ns, five.ns, eight.ns, ...raised);
+  const base = 475;
+  // The left and the right bound of the area of the control bars
+  const control = [940, 1500];
   return frame(
     `Сумма полей arr[i].x у 1000 объектов, время на объект. ${nodeVersion()}, ${machine()}`,
     vbars({
@@ -2184,8 +2253,9 @@ charts['19-node-shapes'] = () => {
       unit: 'нс',
       x0: 40,
       x1: 860,
-      base: 640,
+      base,
       share: 0.5,
+      scale,
       bars: [
         { label: one.label, value: one.ns, color: C.blue },
         { label: four.label, value: four.ns, color: C.dark, step: 1 },
@@ -2195,28 +2265,46 @@ charts['19-node-shapes'] = () => {
     }),
     // The shapes of the objects appear with their bar
     text(940, 250, 'Объекты в массиве:', { size: 38 }),
-    text(940, 320, '{ x, y }', { size: 44, weight: 700, mono: true, fill: C.blue }),
+    text(940, 312, '{ x, y }', { size: 44, weight: 700, mono: true, fill: C.blue }),
     step(
       1,
-      text(1240, 320, '{ y, x }', { size: 44, weight: 700, mono: true }),
-      text(940, 384, '{ x, z }', { size: 44, weight: 700, mono: true }),
-      text(1240, 384, '{ z, x }', { size: 44, weight: 700, mono: true }),
-      text(940, 610, 'Другой порядок или набор полей —', { size: 32, fill: C.muted }),
-      text(940, 650, 'другая форма', { size: 32, fill: C.muted }),
+      text(1240, 312, '{ y, x }', { size: 44, weight: 700, mono: true }),
+      text(940, 368, '{ x, z }', { size: 44, weight: 700, mono: true }),
+      text(1240, 368, '{ z, x }', { size: 44, weight: 700, mono: true }),
+      text(940, 526, 'Другой порядок или набор полей —', { size: 32, fill: C.muted }),
+      text(940, 564, 'другая форма', { size: 32, fill: C.muted }),
     ),
-    step(2, text(940, 468, '{ a, x }', { size: 44, weight: 700, mono: true, fill: C.red })),
+    step(2, text(940, 424, '{ a, x }', { size: 44, weight: 700, mono: true, fill: C.red })),
     step(
       3,
-      text(1240, 468, '{ x, a }', { size: 44, weight: 700, mono: true, fill: C.red }),
-      text(940, 532, '{ b, x }', { size: 44, weight: 700, mono: true, fill: C.red }),
-      text(1240, 532, '{ x, b }', { size: 44, weight: 700, mono: true, fill: C.red }),
+      text(1240, 424, '{ x, a }', { size: 44, weight: 700, mono: true, fill: C.red }),
+      text(940, 480, '{ b, x }', { size: 44, weight: 700, mono: true, fill: C.red }),
+      text(1240, 480, '{ x, b }', { size: 44, weight: 700, mono: true, fill: C.red }),
+    ),
+    step(
+      4,
+      // The bars of the control take the place of the shapes
+      rect(900, 200, 700, 376, '#fff'),
+      vbars({
+        digits: 2,
+        unit: 'нс',
+        x0: control[0],
+        x1: control[1],
+        base,
+        share: 0.5,
+        scale,
+        bars: [
+          { label: '5 форм', value: raised[0], color: C.dark },
+          { label: '6 форм', value: raised[1], color: C.red },
+        ],
+      }),
+      text((control[0] + control[1]) / 2, base + 90, 'контроль: порог подняли до 5 флагом V8',
+        { size: 32, anchor: 'middle', fill: C.muted }),
     ),
   );
 };
 
-// Checks the control with the V8 limit raised to five shapes.
-// With the raised limit five shapes take about as long as four shapes with the default limit.
-// Six shapes take over 1.5 times as long as five, both with the raised limit.
+// Checks the control with the V8 limit raised to five shapes. Returns its times per object for five and for six shapes.
 function raisedLimitClaims() {
   const raised = raisedNs();
   const four = shapesNs(4);
@@ -2228,6 +2316,7 @@ function raisedLimitClaims() {
   expect('19', raisedSix * 2 > raisedFive * 3,
     'с порогом V8 в 5 форм при переходе от 5 форм к 6 время на объект превышает 150 % исходного',
     `${ru(raised[1], 2)} нс при шести формах`, `${ru(raised[0], 2)} нс при пяти`);
+  return raised;
 }
 
 charts['24-node-shapes-real'] = () => {
@@ -2240,14 +2329,13 @@ charts['24-node-shapes-real'] = () => {
     'время обхода после delete превышает 150 % времени обхода массива, где половину объектов создали без y',
     values[2], values[1]);
 
-  // The array of node/shapes-real.js holds this many objects, and two variants leave every second object without y
-  const sample = 1000;
-  const half = sample / 2;
+  // Two variants leave every second object without y
+  const half = REAL_SAMPLE / 2;
   const header = lines('node/shapes-real.txt')[0];
-  expect('24', header.startsWith(`Суммируем x у ${sample} объектов`), `замер идёт по ${sample} объектов`, header);
+  expect('24', header.startsWith(`Суммируем x у ${REAL_SAMPLE} объектов`), `замер идёт по ${REAL_SAMPLE} объектов`,
+    header);
 
-  const counts = variants.map(label => recordCounts(
-    'extra/howto-node-dictionary.txt', label, `в режиме словаря N из ${sample}, из них без y N, всего без y N`));
+  const counts = variants.map(dictionaryCounts);
   expectMeasuredNode('24', lines('extra/howto-node-dictionary.txt')[0],
     'режим словаря проверен той же версией Node.js, что и замеры');
   expect('24', counts.join('; ') === `0,0,0; 0,0,${half}; ${half},${half},${half}`,
@@ -2258,7 +2346,7 @@ charts['24-node-shapes-real'] = () => {
 
   const width = i => 330 * values[i] / Math.max(...values);
   return frame(
-    `Суммирование полей arr[i].x у ${sample} объектов, нс на объект. ${nodeVersion()}, ${machine()}`,
+    `Суммирование полей arr[i].x у ${REAL_SAMPLE} объектов, нс на объект. ${nodeVersion()}, ${machine()}`,
     // Every row has the code that makes the objects, what the code does and the time per object.
     // The first row is on the first picture, and each of the other two rows appears at its own click.
     [
@@ -2266,15 +2354,23 @@ charts['24-node-shapes-real'] = () => {
       ['o = i % 2 ? { x: i, z: undefined } : { x: i, y: 1, z: undefined }', 'у каждого второго y нет с самого начала',
         C.dark],
       ['o = { x: i, y: 1, z: undefined };  if (i % 2) delete o.y', 'у каждого второго y удалено', C.red],
-    ].map(([code, what, color], i) => step(
-      i || undefined,
-      text(60, 190 + i * 150, code, { size: 26, weight: 700, mono: true }),
-      text(60, 236 + i * 150, what, { size: 32, fill: C.muted }),
-      rect(1110, 160 + i * 150, width(i), 84, color),
-      text(1110 + width(i) + 16, 218 + i * 150, ru(values[i], 2), { size: 42, weight: 700 }),
-    )),
+    ].map(([code, what, color], i) => {
+      const y = 160 + i * 133;
+      return step(
+        i || undefined,
+        text(60, y + 30, code, { size: 26, weight: 700, mono: true }),
+        text(60, y + 76, what, { size: 32, fill: C.muted }),
+        rect(1110, y, width(i), 84, color),
+        text(1110 + width(i) + 16, y + 58, `${ru(values[i], 2)} нс`, { size: 42, weight: 700 }),
+      );
+    }),
   );
 };
+
+// Three counts of a variant from the record of node/howto-dictionary.js: objects in the dictionary mode,
+// dictionary-mode objects without y and all objects without y
+const dictionaryCounts = variant => recordCounts(
+  'extra/howto-node-dictionary.txt', variant, `в режиме словаря N из ${REAL_SAMPLE}, из них без y N, всего без y N`);
 
 charts['20-node-branch'] = () => {
   const java = [false, true].map(sorted => branchBench('sumIfLarge', sorted) / 1e6);
@@ -2288,15 +2384,22 @@ charts['20-node-branch'] = () => {
   expect('20', unaffected, unaffectedClaim, ...branchless);
   expectNoGainFromSorting('20', 'в Java', java);
   const group = (label, values, step) => ({ label, bars: orderPair(values), step });
+  // The Java result on sorted data answers the vote, so a click of its own reveals it
+  const javaBars = orderPair(java).map((bar, i) => ({ ...bar, step: i || undefined }));
   return frame(
     `1 млн чисел. Java: JMH, ${nodeVersion()}: лучший из 15. Сравниваем порядки данных`,
     legend(60, 150, ORDER_LEGEND, { step: 420 }),
-    unitLabel(1560, 150, 'время прохода, мс', 'end'),
+    unitLabel(1560, 150, 'время прохода', 'end'),
     groupedBars({
       digits: 2,
+      unit: 'мс',
       top: 240,
-      base: 620,
-      groups: [group('Java', java), group('Node.js, if', branch, 1), group('Node.js, без if', branchless, 2)],
+      base: 478,
+      groups: [
+        { label: 'Java', bars: javaBars },
+        group('Node.js, if', branch, 2),
+        group('Node.js, без if', branchless, 3),
+      ],
     }),
   );
 };
@@ -2329,9 +2432,8 @@ charts['21-node-gc'] = () => {
   const defaults = 'Настройки по умолчанию';
   const young = 'Молодое поколение увеличено';
   const ms = (label, section) => nodePassMs('21', label, section);
-  const group = (label, note, section, step) => ({
+  const group = (label, section, step) => ({
     label,
-    note,
     step,
     bars: [
       { value: ms('объекты в порядке создания', section), color: C.dark },
@@ -2340,8 +2442,8 @@ charts['21-node-gc'] = () => {
     ],
   });
   const groups = [
-    group('по умолчанию', 'объекты уже в старом поколении', defaults),
-    group('большое молодое поколение', 'почти все объекты ещё в молодом', young, 1),
+    group('по умолчанию', defaults),
+    group('большое молодое поколение', young, 1),
   ];
   const [oldBefore, oldAfter] = [groups[0].bars[1].value, groups[0].bars[2].value];
   const [youngBefore, youngAfter] = [groups[1].bars[1].value, groups[1].bars[2].value];
@@ -2366,27 +2468,33 @@ charts['21-node-gc'] = () => {
   expect(
     '21',
     inYoung[0].join(' и ') === '0 и 0' && inYoung[1].every(count => count * 100 >= YOUNG_SAMPLE * 99),
-    'по умолчанию к сборке объекты уже в старом поколении, а с большим молодым не меньше 99 % в молодом',
-    ...inYoung.map(counts => counts.join(' и ')),
+    'объектов выборки в молодом поколении после сортировки и после сборки: с настройками по умолчанию ни одного,'
+      + ' с большим молодым поколением не меньше 99 %',
+    `по умолчанию ${inYoung[0].join(' и ')} из ${YOUNG_SAMPLE}`,
+    `с большим молодым поколением ${inYoung[1].join(' и ')} из ${YOUNG_SAMPLE}`,
   );
   const colors = [[C.dark, 'порядок добавления'], [C.red, 'после сортировки'], [C.green, 'после сборки мусора']];
   return frame(
     `10 млн объектов. ${nodeVersion()}, ${machine()}`,
     legend(60, 140, colors, { step: 460 }),
-    unitLabel(60, 92, 'время прохода, мс'),
-    groupedBars({ digits: 1, top: 230, base: 620, width: 140, groups }),
+    unitLabel(60, 92, 'время прохода'),
+    groupedBars({ digits: 1, unit: 'мс', top: 230, base: 428, width: 140, groups }),
   );
 };
 
 charts['22-node-stride'] = () => {
   const steps = [1, 2, 4, 8, 16, 32, 64, 128];
   const ms = nodeStrides('100 млн чисел', steps).map(ns => ns / 1e6);
-  expect('22', ms[5] > ms[4] * 1.15, 'время шага 32 превышает время шага 16 более чем в 1,15 раза', ms[5], ms[4]);
+  const [near, far] = [NODE_NEAR_STRIDE, NODE_FAR_STRIDE].map(stride => ms[steps.indexOf(stride)]);
+  expect('22', far > near * 1.15,
+    `время шага ${NODE_FAR_STRIDE} превышает время шага ${NODE_NEAR_STRIDE} более чем в 1,15 раза`, far, near);
   return frame(
     `Int32Array на 100 млн, мс. В int 4 байта: 128 байт — шаг 32. ${nodeVersion()}, ${machine()}`,
     forecastLegend(760, 170),
     vbars({
       digits: 1,
+      unit: 'мс',
+      base: 583,
       bars: steps.map((step, i) => ({
         label: `шаг ${step}`,
         value: ms[i],
@@ -2488,6 +2596,9 @@ function slideLines() {
   const list = (method, order, size) => jmh('LocalityBench', method, { size, order });
   const big = 10000000;
   const q3 = list('sum', 'SORTED', big) / list('sum', 'ALLOCATION', big);
+  // The argument of the call on which V8 deoptimizes score, from the output of node/howto-deopt.js
+  const trapped = lines('extra/howto-node-deopt.txt').map(row => row.match(/^call with (\d+): /)?.[1]).find(Boolean);
+  const slowTrace = slowWindowTrace();
 
   const inCache = javaStrides(CACHE_LONGS);
   const inMemory = javaStrides(MEMORY_LONGS);
@@ -2495,15 +2606,17 @@ function slideLines() {
   const q6 = times(inMemory[0] / inMemory[3]);
   const sixteen = stepSixteen(inMemory[4] / inMemory[3]);
   const stepSixteenLine =
-    `- На каждые 128 байт массива проход с шагом 16 читает один \`long\` вместо двух, а идёт ${sixteen}`;
+    `**Что видим.** Шаг 16 читает из каждых 128 байт один \`long\` вместо двух, а идёт ${sixteen}.`;
 
   const periodRow = probeLookup('extra/cache-probe.txt');
-  const periodTitle = 'step of 128 bytes and one read at +64 B every `period` iterations';
   // In the run with the period 16384 and the offset of 64 bytes CacheProbe.extra reads one long per block of 128 bytes,
   // skips the first block and the last one and once in extraPeriod blocks reads one more long, 64 bytes further
   const extraPeriod = 16384;
-  const probe = ['never', `period ${extraPeriod}`, 'period 64'].map(name => periodRow(periodTitle, name).ms);
-  const mainReads = Math.floor((MEMORY_LONGS - 64 / 8 - LINE_LONGS - 1) / LINE_LONGS);
+  // The shortest recorded period of the extra read, for comparison
+  const shortPeriod = 64;
+  const probe = ['never', `period ${extraPeriod}`, `period ${shortPeriod}`]
+    .map(name => periodRow(PERIOD_TITLE, name).ms);
+  const mainReads = Math.floor((MEMORY_LONGS - NEIGHBOUR_BYTES / 8 - LINE_LONGS - 1) / LINE_LONGS);
   const extraReads = Math.floor(mainReads / extraPeriod);
 
   // The fifth row uses fresh random values
@@ -2530,6 +2643,9 @@ function slideLines() {
     gcRun('ALLOCATION'), gcRun('SORTED'), gcRun('SORTED_THEN_YOUNG_GC'));
 
   const demo = demoRun('live/toggle.txt');
+  // The period of the weight switches from the first line of the demo and the nonzero weight from its windows
+  const switchPeriod = Number(demo.rows[0].match(/ переключается каждые (\d+) с$/)?.[1]);
+  const switchedWeight = Math.max(...demo.windows.map(window => window.weight));
   const lagging = slowWindows(demo.windows)[0];
   const slowEnd = lagging?.end ?? 0;
   expect('slides', slowEnd === 9.5, 'в демо медленное окно заканчивается на отметке 9,5 с', slowEnd);
@@ -2537,11 +2653,8 @@ function slideLines() {
   const nodeBranch = ['случайный, с if', 'отсортированный, с if'].map(label => node('branch', label));
 
   const serial = gcLayout('serialLarge');
-  const young = nodeYoung();
   // A whole number with spaces between its groups of three digits
   const spaced = count => String(count).replace(/\B(?=(\d{3})+$)/g, ' ');
-
-  const raised = raisedNs();
 
   // A ratio as a multiplier: "×13", "×2,1"
   const multiplier = ratio => times(ratio).replace(/^в /, '×').replace(/ раза?$/, '');
@@ -2581,9 +2694,15 @@ function slideLines() {
   expect('slides', native.staticWeight === 0 && baked.staticWeight === 0, 'вес обоих образов Native Image равен 0',
     native.staticWeight, baked.staticWeight);
 
+  const chains = parallelChains();
+
   const nodeZero = node('constant', 'литерал 0 в коде') / 1e6;
   const storeAfterZero = node('constant', 'литерал 0 и запись в массив') / 1e6;
 
+  const secondGain = inMemory[0] / inMemory[1];
+  expect('slides', secondGain > 1.8 && secondGain < 2.2,
+    'на 100 млн чисел шаг 2 быстрее шага 1 больше чем в 1,8 раза и меньше чем в 2,2 раза',
+    `быстрее в ${ru(secondGain, 2)} раза`);
   expect('slides', Math.abs(inMemory[2] / inMemory[3] - 1) < 0.05,
     'на 100 млн чисел времена шагов 4 и 8 различаются меньше чем на 5 %', inMemory[2], inMemory[3]);
   // The time of the step 4 per cache line of 128 bytes, in whole nanoseconds
@@ -2617,41 +2736,37 @@ function slideLines() {
     staticWithWeight3Ms);
 
   const numbered = [
-    // The star points to the footnote of the slide: a bonus slide tells why 9 and not 8
     on('Шаг 1 и шаг 8 на маленьком массиве'),
-    `- 4000 чисел \`long\`: массив целиком в кэше L1\n- Шаг 8: чисел в 8 раз меньше, идёт ${q5} быстрее*`,
+    `Шаг 8: чисел в 8 раз меньше, идёт ${q5} быстрее`,
     on('Шаг 1 и шаг 8 на 100 млн чисел'),
-    `- Шаги 4 и 8: ${ru(inMemory[2] / 1e6, 1)} и ${ru(inMemory[3] / 1e6, 1)} мс, хотя чисел у шага 8 вдвое меньше`,
-    on('Какие линии кэша читает шаг 8'),
+    `- Шаг 2 вдвое быстрее шага 1, а шаги 4 и 8 идут одинаково:`
+      + ` ${ru(inMemory[2] / 1e6, 1)} и ${ru(inMemory[3] / 1e6, 1)} мс`,
+    on('Большой массив: куда делся выигрыш шага 8?'),
+    `- Память отдаёт данные в кэш линиями: в линии ${lineBytes} байт — это ${lineBytes / 8} чисел \`long\``,
+    on('Большой массив: куда делся выигрыш шага 8?'),
+    '**Вывод.** Шаги 4 и 8 читают одни и те же линии — и идут одинаково.',
+    on('Большой массив: куда делся выигрыш шага 8?'),
     `<span class="ask">Почему шаг 8 читает в 8 раз меньше чисел, а идёт лишь ${q6} быстрее?</span>`,
     on('Время на 128 байт массива при разных шагах'),
-    `- 100 млн чисел: у шагов 4 и 8 время на линию одинаковое, около ${nsPerLine} нс`,
-    on('Четыре суммы в машинном коде'),
-    '- Векторных сложений в листингах нет: каждая `add` делает одно сложение'
-      + `\n- Шаг 1 из акта 1 с запретом векторизации (\`-XX:-UseSuperWord\`): те же ${ru(inMemory[0] / 1e6, 1)} мс`,
+    `- 100 млн чисел: шаг 2 вдвое быстрее шага 1, а дальше время держится около ${nsPerLine} нс`,
+    on('Время на 128 байт массива при разных шагах'),
+    '**Вывод.** На 100 млн чисел шаги 1 и 2 идут почти как в кэше: дело не в памяти.'
+      + '<br>Шаги 4 и 8 медленнее, чем в кэше: похоже, их ограничивает чтение из памяти.',
     on('Четыре суммы в машинном коде'),
     `**одна сумма: ${sumLoop('sum-one').step} чисел за итерацию**`,
     on('Четыре суммы в машинном коде'),
     `**четыре суммы: ${sumLoop('sum-four').step} чисел за итерацию**`,
-    on('Полный проход: дело только в памяти?'),
-    `- Одна сумма: ${ru(perNumber[0], 2)} нс на число на 4000 числах, ${ru(perNumber[1], 2)} на 100 млн`
-      + '\n- Сложение ждёт не память, а предыдущее сложение',
     on('Вес задан при запуске: JIT и AOT'),
     `**AOT, вес зашит при сборке образа:** цикла нет, ${ru(baked.big.staticFinal, 1)} нс на вызов`,
-    on('Какие линии кэша читает шаг 8'),
-    `- На 4000 числах, в кэше L1, шаг 8 был быстрее ${q5}`,
-    on('Node.js: delete у половины объектов'),
-    '**Вывод.** Удалили `y` у половины объектов — обход с чтением `x` стал'
-      + ` ${times(realShapesNs('поле удалено через delete') / realShapesNs('все поля заданы сразу'))}`
-      + ' медленнее.<br>Если поле не понадобится, создавайте объект сразу без него.',
-    // The share and both times come from one run of the probe
-    on('Тот же список после молодой сборки мусора'),
-    `<div class="aside">С G1 по умолчанию сборка мусора перенесла только ${movedShare} % объектов списка,`
-      + ` обход ${short(layout.sort.pass)} → ${short(layout.collected.pass)} мс: разбор в бонусе</div>`,
+    on('Node.js: поле нужно не всем объектам'),
+    '**Вывод.** После `delete` обход'
+      + ` ${times(realShapesNs('поле удалено через delete') / realShapesNs('поле не задано сразу'))}`
+      + ' дольше, чем если те же объекты сразу создать без `y`.'
+      + '<br>Если поле не понадобится, создавайте объект сразу без него.',
     on('Сколько ждать одно чтение: кэш и память'),
     `**Вывод.** Одно чтение из памяти — как ${memoryReadInCacheReads()} чтений из кэша L1.`,
-    on('Загадка: те же линии, разное время'),
-    `**Загадка.** Линии те же, а шаг 1 ${q6} медленнее шага 8.<br>Ответ в акте 2.`,
+    on('Осталась одна загадка'),
+    `**Загадка.** Шаг 1 ждёт из памяти те же линии, что и шаг 8.<br>Почему он ${q6} медленнее?<br>Ответ в акте 2.`,
     on('Как увидеть: размер объекта (Java)'),
     `**Итог.** \`long\` в массиве: 8 байт.<br>Объект \`Long\`: ${longBytes} и ещё ссылка на него.`,
     on('Итог: память'),
@@ -2669,24 +2784,46 @@ function slideLines() {
       + `<br>Сортировка и сборка мусора: ${q4[1]} → ${ru(collectedBranchy, 1)} мс.`,
     on('Итог: процессор'),
     `- **Объекты вразброс дороже непредсказуемого \`if\`:** ${q4[0]} мс против ${q4[1]}`,
-    // The diagram of the lines reads every eighth long
-    on('Какие линии кэша читает шаг 8'),
-    '- Шаг 8: чисел в 8 раз меньше, чем у шага 1, линии те же',
     // The picture of an act, the ratio and what was changed stand in one column
     on('Три акта в числах'),
-    `<span class="part memory"></span>\n\n**${multiplier(q3)} медленнее**\n\nпереставили ссылки`,
+    `<span class="part memory"></span>\n\n**${multiplier(q3)} медленнее**\n\nотсортировали список объектов`,
     on('Три акта в числах'),
     `<span class="part cpu"></span>\n\n**${multiplier(nodeBranch[0] / nodeBranch[1])} быстрее**`
-      + '\n\nпереход стал предсказуемым',
+      + '\n\nотсортировали числа в Node.js',
+    on('Три акта в числах'),
+    '<span class="part compiler"></span>\n\n**O(n) → O(1)**\n\nC2 убрал цикл с весом 0',
+    on('Проверим по машинному коду'),
+    'Вес 0 в `static final`: машинный код метода после C2.',
+    on('Константа, которую можно поменять'),
+    'константа: с весом 0 цикла нет\nконстанта: с весом 0 цикла нет',
+    on('Вес 0.0 в static final double'),
+    '**Вопрос залу.** С весом 0 в `static final long` C2 убрал цикл. А с весом `0.0` в `static final double`?',
+    // The slide compares two strides of node/stride.js and gives each of them in bytes of an Int32Array
+    on('В Node.js на 100 млн чисел шаг 32 медленнее шага 16'),
+    `То же поведение, что в Java: шаг в ${NODE_FAR_STRIDE * Int32Array.BYTES_PER_ELEMENT} байт идёт медленнее`
+      + ` шага в ${NODE_NEAR_STRIDE * Int32Array.BYTES_PER_ELEMENT} байта.`
+      + `<br>В \`Int32Array\` число занимает ${Int32Array.BYTES_PER_ELEMENT} байта:`
+      + ` ${NODE_FAR_STRIDE * Int32Array.BYTES_PER_ELEMENT} байт — это шаг ${NODE_FAR_STRIDE},`
+      + ` а ${NODE_NEAR_STRIDE * Int32Array.BYTES_PER_ELEMENT} байта — шаг ${NODE_NEAR_STRIDE}.`,
+    on('Вес уже 0, а вызов ещё дорогой'),
+    `- Демо \`make demo\`: вес в \`MutableCallSite\` меняется каждые ${switchPeriod}`
+      + ` ${plural(switchPeriod, 'секунду', 'секунды', 'секунд')}`,
+    on('Вес уже 0, а вызов ещё дорогой'),
+    `**Второе выключение: ещё полсекунды медленно, как с весом ${switchedWeight}**`,
+    on('Что HotSpot записал во время медленного окна'),
+    `**Через ${Math.round((slowTrace.fresh - slowTrace.dropped) * 1000)} мс после сброса новый код C2 установлен:**`,
     on('Что изменится, если переставить сложение и XOR?'),
     [
-      '| Цикл, 100 млн чисел | нс на число |',
-      '|---|---|',
-      `| \`s += a[i]\` | ${ru(sumTimes.pair, 3)} |`,
-      `| \`s += a[i] ^ m\` | ${ru(sumTimes.xorOutside, 3)} |`,
-      `| \`s = (s + a[i]) ^ m\` | ${ru(sumTimes.xorInside, 3)} |`,
-      `| две независимые суммы | ${ru(sumTimes.two, 3)} |`,
+      '<th>Цикл, 100 млн чисел</th><th>нс на число</th>',
+      `<td>\`s += a[i]\`</td><td>${ru(sumTimes.pair, 3)}</td>`,
+      `<td>\`s += a[i] ^ m\`</td><td>${ru(sumTimes.xorOutside, 3)}</td>`,
+      `<td>\`s = (s + a[i]) ^ m\`</td><td>${ru(sumTimes.xorInside, 3)}</td>`,
+      `<td>две независимые суммы</td><td>${ru(sumTimes.two, 3)}</td>`,
     ].join('\n'),
+    on('Контроль: тот же код с весом 3'),
+    '**Вопрос залу.** А если вес не 0, а 3: `static final` ускорит цикл?',
+    on('Контроль: тот же код с весом 3'),
+    '- С весом 3 результат `mix` нужен: цикл остался и со `static final`',
     on('Контроль: тот же код с весом 3'),
     [
       '| Вес, массив на 10 млн | Обычное поле | `static final` |',
@@ -2694,48 +2831,67 @@ function slideLines() {
       `| 0 | ${short(weighed('beanField', 0) / 1e6)} мс | <mark>${short(weighed('staticFinal', 0))} нс</mark> |`,
       `| 3 | ${short(weighed('beanField', 3) / 1e6)} мс | ${short(staticWithWeight3Ms)} мс |`,
     ].join('\n'),
-    on('Тот же список после молодой сборки мусора'),
-    `**Вывод.** После сборки все ${serial.objects / 1e6} млн объектов лежат в порядке отсортированного списка.`,
     // In doubles 100 * (1 - 12.72 / 16) is 20.499999999999996, so the percent is settled before it is rounded
     on('Чего мы пока не знаем'),
     `Проход по массиву на ${MEMORY_LONGS / 1e6} млн чисел с шагом ${LINE_LONGS}:`
       + ` одно чтение на каждые ${LINE_BYTES} байт.\n\n`
-      + `<p class="riddle">Добавили ${extraReads} ${plural(extraReads, 'чтение', 'чтения', 'чтений')}`
+      + `<p class="riddle" data-marpit-fragment>Добавили ${extraReads}`
+      + ` ${plural(extraReads, 'чтение', 'чтения', 'чтений')}`
       + ` к ${ru(mainReads / 1e6, 2)} млн.<br>Проход стал короче на`
       + ` ${Math.round(settled(100 * (1 - probe[1] / probe[0])))} %.<br>Почему?</p>`,
+    `Раз в ${spaced(extraPeriod)} ${plural(extraPeriod, 'итерацию', 'итерации', 'итераций')} читали ещё один`
+      + ` \`long\` на ${NEIGHBOUR_BYTES} байта дальше: ${ru(probe[0], 1)} → ${ru(probe[1], 1)} мс.`,
     on('Тот же список после молодой сборки мусора'),
-    `- Адреса проверили: во всех ${spaced(serial.pairs)} парах соседних элементов списка объекты лежат подряд`,
-    on('Node.js: тот же обход после сборки мусора'),
-    `- По умолчанию к сборке в молодом поколении ${young[0][0]} из ${spaced(YOUNG_SAMPLE)} проверенных объектов:`
-      + ' сборка их не копирует'
-      + `\n- С большим молодым поколением — ${young[1][0]} из ${spaced(YOUNG_SAMPLE)}: сборка вернула скорость`,
-    on('Вес меняем на ходу'),
-    `<div class="aside">Шкала логарифмическая.<br>${short(noLoopTime(demo.windows))} нс`
-      + ' при весе 0 — почти только вызов System.nanoTime()</div>',
+    `**Вывод.** После сборки все ${serial.objects / 1e6} млн объектов лежат в порядке списка.`,
+    on('Тот же список после молодой сборки мусора'),
+    '- Условия: Serial GC, молодое поколение 2 ГБ, пауза сборки в замер не входит',
+    on('Тот же вес в static final: насколько быстрее?'),
+    `Массив на ${big / 1e6} млн.`,
+    on('Node.js: а что сделает V8?'),
+    `Тот же сценарий: прогрев без ${trapped}, вызов \`score(${trapped})\` и снова много вызовов.`,
+    on('Как увидеть: размер линии кэша'),
+    `- **macOS:** \`sysctl hw.cachelinesize\`, на этом M3 — ${lineBytes} байт: это линия кэша L2`,
+    on('Время на 128 байт массива при разных шагах'),
+    `- ${CACHE_LONGS} чисел: шаг вдвое больше — и сложений, и времени примерно вдвое меньше`,
+    on('Итог: процессор'),
+    `- **Сложения ждут друг друга:** на ${MEMORY_LONGS / 1e6} млн чисел четыре независимые суммы вдвое быстрее одной`,
+    on('Итог: компилятор'),
+    '- **C2 выбросил работу:** вес 0 в `static final long` или в поле `record`',
+    on('Вес 0 в static final: цикла в машинном коде нет'),
+    '- Метод `scoreStatic` после C2, вес 0: проверки массива и возврат результата',
     on('На 100 млн чисел шаг 16 медленнее шага 8: что мы знаем'),
-    `${stepSixteenLine}\n- Если изредка читать ещё и вторую 64-байтную половину этих 128 байт, проход ускоряется:`
-      + ` с ${ru(probe[0], 1)} до ${ru(probe[1], 1)} мс`
+    `${stepSixteenLine}\n**Что помогает.** Изредка читать и вторую ${LINE_BYTES / 2}-байтную половину`
+      + ` тех же ${LINE_BYTES} байт:<br>${ru(probe[0], 1)} → ${ru(probe[1], 1)} мс`
       + ` при одном таком чтении на ${spaced(extraPeriod)} ${plural(extraPeriod, 'итерацию', 'итерации', 'итераций')}`
-      + ` и до ${ru(probe[2], 1)} мс при чтении раз в 64 итерации`,
+      + ` и ${ru(probe[2], 1)} мс при чтении раз в ${shortPeriod}`
+      + ` ${plural(shortPeriod, 'итерацию', 'итерации', 'итераций')}.`,
     on('На 100 млн чисел шаг 16 медленнее шага 8: что мы знаем'),
-    '- Массив заполняли нулями, случайными числами, малыми числами и числами, похожими на адреса:'
-      + ` проход с шагом 128 байт занимал ${fillTimes} мс`
-      + `\n- Чтение из другого массива проход не ускорило: ${ru(otherArray[0], 1)} мс`
+    '**Проверили и отбросили:**\n- дело в значениях массива: с нулями, случайными и малыми числами'
+      + ` и со значениями, похожими на адреса, — ${fillTimes} мс`
+      + `\n- ускоряет любой дополнительный доступ к памяти: с чтением из другого массива — ${ru(otherArray[0], 1)} мс`
       + ` против ${ru(otherArray[1], 1)} мс без него`,
     on(`G1 по умолчанию перенёс ${movedShare} % объектов списка`),
-    on('Почему векторная сумма не вдвое быстрее'),
-    `- На 100 млн чисел: одна сумма ${ru(plainSum, 1)} мс, одна векторная ${ru(pairSum, 1)} мс`
-      + '\n- На 100 млн чисел векторных сложений вдвое меньше, а время то же с точностью до 1 %',
+    // Two neighbours of the list may lie next to each other in memory in the order of the list or in the reverse order
+    `- По умолчанию после сборки вплотную лежат ${ru((layout.collected.after + layout.collected.ahead) / 1e6, 1)} млн`
+      + ` пар соседних по списку объектов: до сборки таких пар было ${layout.sort.after + layout.sort.ahead}`,
+    on('Сколько цепочек чтений идёт одновременно'),
+    `- 32 цепочки читают ${times(chains[0] / chains[CHAIN_COUNTS.indexOf(32)])} быстрее одной,`
+      + ' а 48 — почти с той же скоростью',
     ...branchSlideLines(),
+    ...listBranchSlideLines(),
+    ...frameStateSlideLines(),
     ...overlapSlideLines(),
+    // The first N in the record of the states marks the megamorphic load site,
+    // and its index is the number of shapes before it
     on('Node.js: один цикл, разные формы объектов'),
-    `- С пятой: ищет поле через общую таблицу, обход ${times(shapesNs(5) / shapesNs(4))} дольше, чем с четырьмя`,
+    `- Где лежит \`x\`, зависит от формы. V8 запоминает это для ${cacheStates(8).indexOf('N')} форм:`
+      + ' таков его порог.',
     on('Node.js: один цикл, разные формы объектов'),
-    `- Контроль: подняли порог V8 до 5 форм — с пятью формами ${ru(raised[0], 2)} нс, с шестью ${ru(raised[1], 2)}`,
+    `- С пятой формой V8 ищет в общей таблице, как прочитать \`x\`: обход ${times(shapesNs(5) / shapesNs(4))} дольше,`
+      + ' чем с четырьмя',
     on('Node.js: зачем V8 считает mix'),
-    `**Опыт.** Добавили запись \`out[0] = 1\` — в цикле умножений нет.`
-      + '<br>Теперь интерпретатор продолжил бы с `i++`,'
-      + ` и проход ускорился с ${ru(nodeZero, 2)} до ${ru(storeAfterZero, 2)} мс.`,
+    `- Проход ускорился: ${ru(nodeZero, 2)} → ${ru(storeAfterZero, 2)} мс.`
+      + ' Чтения элемента и умножений в цикле больше нет.',
   ];
   return { answers, numbered };
 }
@@ -2773,7 +2929,8 @@ function overlapSlideLines() {
   const [least, most] = [Math.min(...gains), Math.max(...gains)].map(gain => Math.round(gain / 10));
   return [
     on('Почему шаг 8 быстрее в 9 раз, а не в 8'),
-    `${row('независимые проходы', 'independent')}\n${row('сцепленные проходы', 'chained')}`,
+    `| Время прохода, ${CACHE_LONGS} чисел | шаг 1 | шаг 8 | шаг 8 быстрее |\n`
+      + `${row('независимые проходы', 'independent')}\n${row('сцепленные проходы', 'chained')}`,
     on('Почему шаг 8 быстрее в 9 раз, а не в 8'),
     `- Независимый проход короче сцепленного на ${least === most ? least : `${least}–${most}`} нс`
       + ` при шагах ${OVERLAP_STEPS.slice(0, -1).join(', ')} и ${OVERLAP_STEPS.at(-1)}`,
@@ -2803,7 +2960,12 @@ function noteLines() {
   const pass = order => jmh('LocalityBench', 'sum', { size: 10000, order });
   // How many times longer the pass over the list of 10 thousand objects takes after the sort
   const longer = ru(pass('SORTED') / pass('ALLOCATION'), 1);
-  return [`Если спросят про объём: на списке из 10 тыс. объектов сортировка замедлила обход только в ${longer} раза,`];
+  // How many of the sampled objects of Node.js stay in the large young generation after the sort
+  const [, [young]] = nodeYoung();
+  return [
+    `Если спросят про объём: на списке из 10 тыс. объектов сортировка замедлила обход только в ${longer} раза,`,
+    `а с большим молодым поколением их там ${young} из ${YOUNG_SAMPLE / 1000} тысяч.`,
+  ];
 }
 
 // Results from the output of a probe in results: group title -> name of the loop -> time of a pass in milliseconds
@@ -2974,8 +3136,7 @@ function cacheClaims() {
 
   // An extra read that does not speed the stream up may still slow it down a little
   const notFaster = (ms, reference) => ms > reference * 0.95 && ms < reference * 1.2;
-  const periodTitle = 'step of 128 bytes and one read at +64 B every `period` iterations';
-  const period = name => time(periodTitle, name);
+  const period = name => time(PERIOD_TITLE, name);
   const never = period('never');
   const full = [16384, 4096, 64].map(count => period(`period ${count}`));
   const fullClaim = 'с чтением раз в 16384, 4096 и 64 итерации проход занимает меньше 85 % времени'
@@ -3195,15 +3356,14 @@ function checkedBranchCounts() {
   return counts;
 }
 
-// The two lines of the bonus slide: the cycles per element with a conditional move and with a branch
+// The conclusion of the bonus slide about cycles: a loop with cmov against a loop with a predictable branch
 function cmovCost(counts) {
   const cycles = variant => ru(counts(variant).cycles, 1);
   expect('probe', cycles('cmov-random') === cycles('cmov-sorted'),
     'с cmov тактов на элемент одинаково на случайных и на отсортированных данных',
     counts('cmov-random').cycles, counts('cmov-sorted').cycles);
-  return `- **Цикл с cmov:** ${cycles('cmov-random')} такта на элемент и на случайных, и на отсортированных данных\n`
-    + `- **Цикл с переходом:** ${cycles('branch-sorted')} такта на элемент, когда переход предсказуем,`
-    + ` и ${cycles('branch-random')}, когда нет`;
+  return `**Вывод.** Цикл с cmov не угадывает исход \`if\`, но элемент стоит ему ${cycles('cmov-random')} такта`
+    + `<br>против ${cycles('branch-sorted')} у цикла с предсказуемым переходом.`;
 }
 
 // Computes the cycles per misprediction for the slide about the branch predictor
@@ -3236,6 +3396,38 @@ function branchSlideLines() {
     ].join('\n'),
     on('Цикл с переходом и цикл с cmov в тактах'),
     cmovCost(counts),
+  ];
+}
+
+// Returns the texts whose numbers the bonus slide about the list with a condition must show.
+// The slide also compares times in words, so the function checks these two comparisons against the record.
+function listBranchSlideLines() {
+  const orders = ['ALLOCATION', 'SORTED', 'SORTED_THEN_YOUNG_GC'];
+  const [plain, branchy] = ['sumIfLarge', 'sumIfLargeBranchy']
+    .map(method => orders.map(order => localityMs(method, order)));
+  expect('slides', Math.abs(plain[1] / branchy[1] - 1) < 0.1,
+    'после сортировки времена обхода списка с if по умолчанию и с запретом cmov различаются меньше чем на 10 %',
+    `по умолчанию ${ru(plain[1], 1)} мс`, `с запретом cmov ${ru(branchy[1], 1)} мс`);
+  expect('slides', branchy[2] < plain[2],
+    'после сортировки и молодой сборки обход списка с запретом cmov быстрее, чем по умолчанию',
+    `с запретом cmov ${ru(branchy[2], 2)} мс`, `по умолчанию ${ru(plain[2], 2)} мс`);
+
+  return [
+    on('Список с if: без флага и с ConditionalMoveLimit=0'),
+    `| Список на ${LIST_SIZE / 1e6} млн объектов |`,
+    ...orders.map((order, i) => `| ${short(plain[i])} мс | ${short(branchy[i])} мс |`),
+    `- В порядке добавления \`if\` непредсказуем: с флагом обход ${times(branchy[0] / plain[0])} дольше`,
+  ];
+}
+
+// Returns the texts whose bytecode offsets the bonus slide about the frame states of V8 must show.
+// v8Claims() checks the instructions at these offsets and the values of the frame states.
+function frameStateSlideLines() {
+  const [kept, dropped] = ['literalZero', 'zeroAndStore']
+    .map(name => [...new Set(frameStates(name).map(check => check.offset))].join(' и '));
+  return [
+    on('Node.js: откуда продолжит интерпретатор'),
+    `- В записи V8 это \`BitwiseAndSmi\` (смещение ${kept}) и \`Inc\` (смещение ${dropped})`,
   ];
 }
 
@@ -3381,8 +3573,11 @@ function listingLine(row, assembly) {
 // Every listing of the slides that has a comment <!-- listing: path --> before it repeats lines of that file.
 // A listing is a fenced block or an HTML block <pre><code class="language-text">,
 // where <mark> highlights parts of lines.
-// The lines of the slide go in the order of the file. A line «…» stands for any number of skipped lines.
-// Lines of the slide without one between them are adjacent in the file. A label line of a listing has no counterpart.
+// The lines of the slide go in the order of the file.
+// A line that holds only «…» stands for any number of skipped lines,
+// and lines of the slide without such a line between them are adjacent in the file.
+// A «…» inside a line of the slide stands for a skipped part of the same line of the file.
+// A label line of a listing has no counterpart.
 function listingClaims() {
   const slides = readFileSync('slides/slides.md', 'utf8');
   const fenced = [...slides.matchAll(/<!-- listing: (\S+) -->\n```(\w+)\n([\s\S]*?)\n```/g)];
@@ -3399,6 +3594,10 @@ function listingClaims() {
     }
     return text.replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
   };
+
+  const same = (row, line) => (row.includes('…')
+    ? new RegExp(`^${row.split('…').map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`).test(line)
+    : row === line);
 
   const blocks = [...fenced, ...[...slides.matchAll(tagged)].map(([all, path, language, body]) =>
     [all, path, language, plain(path, body)])];
@@ -3418,7 +3617,7 @@ function listingClaims() {
       if (from === shown.length) return true;
       if (shown[from] === '…') return Array.from({ length: source.length - at + 1 }, (_, skip) => skip)
         .some(skip => matches(from + 1, at + skip));
-      return at < source.length && shown[from] === source[at] && matches(from + 1, at + 1);
+      return at < source.length && same(shown[from], source[at]) && matches(from + 1, at + 1);
     };
     const found = Array.from({ length: source.length }, (_, start) => start).some(start => matches(0, start));
     if (!found) throw new Error(`Листинг со строкой «${shown[0]}» не повторяет ${path}`);
@@ -3810,10 +4009,33 @@ function v8Claims() {
       checks.filter(Boolean).length, checks.length);
   }
   const emptyLoops = loops('empty-loop');
-  expect('v8', emptyLoops.length > 0
-      && emptyLoops.every(loop => loop.loads.every(row => row.op === 'ldurb') && loop.multiplications === 0),
-    'в листинге пустого цикла есть цикл, и в нём нет загрузок кроме чтения байта и нет умножений',
-    emptyLoops.length);
+  // Each counter increment in the loops of emptyLoop, with or without flags, paired with the instruction after it
+  const increments = emptyLoops.flatMap(loop => loop.body.flatMap((row, index) =>
+    (/^adds?$/.test(row.op) && /, #0x1 \(1\)$/.test(row.args)
+      ? [`${row.op}, затем ${loop.body[index + 1]?.op ?? 'конец цикла'}`] : [])));
+  expect('v8', increments.length > 0 && increments.every(pair => pair === 'adds, затем b.vs'),
+    'в пустом цикле после каждого увеличения счётчика стоит переход по переполнению',
+    `циклов: ${emptyLoops.length}`, `увеличений счётчика: ${increments.length}`, ...increments);
+  expect('v8', emptyLoops.every(loop => loop.loads.map(row => row.op).join() === 'ldurb' && loop.multiplications === 0),
+    'единственная загрузка в каждом цикле листинга пустого цикла — чтение байта, и умножений в циклах нет',
+    `циклов: ${emptyLoops.length}`, ...emptyLoops.map(loop =>
+      `загрузки: ${loop.loads.map(row => row.op).join(', ') || 'нет'}, умножений: ${loop.multiplications}`));
+  // On entry the function loads the stack limit from a field and compares sp with it.
+  // The byte that the loop reads has the same base register, and its address is 17 bytes after that field.
+  const based = row => row.args.match(/^[xw]\d+, \[(x\d+), #(-?\d+)\]$/);
+  const { rows: emptyRows, loads: [byteLoad] } = emptyLoops[0];
+  const compared = emptyRows.find(row => row.op === 'cmp' && /^sp, x\d+$/.test(row.args));
+  const limitLoad = compared && emptyRows.findLast(row => row.at < compared.at && row.op === 'ldur'
+    && row.args.startsWith(`${compared.args.slice(4)}, `));
+  const limit = limitLoad && based(limitLoad);
+  const flag = based(byteLoad);
+  const limitShown = !compared ? 'нет сравнения sp'
+    : !limitLoad ? 'перед сравнением sp нет загрузки сравниваемого регистра'
+      : limit?.[0] ?? `адрес загрузки предела стека не разобран: ${limitLoad.args}`;
+  expect('v8', Boolean(limit && flag) && limit[1] === flag[1] && Number(flag[2]) - Number(limit[2]) === 17,
+    'в листинге пустого цикла байт цикла читается от того же регистра, что предел стека на входе в функцию,'
+      + ' и лежит на 17 байт дальше поля с пределом',
+    limitShown, flag?.[0] ?? `адрес чтения байта не разобран: ${byteLoad.args}`);
   expect('v8', literal.elements === param.elements && literal.multiplications === param.multiplications,
     'в основных циклах literalZero и fromParam одинаковые числа чтений и умножений', literal.elements, param.elements);
 
@@ -3829,19 +4051,6 @@ function v8Claims() {
   expect('v8', withStore < withoutStore, 'цикл с литералом 0 и записью в другой массив быстрее цикла без записи',
     `с записью ${ru(withStore / 1e6, 2)} мс`, `без записи ${ru(withoutStore / 1e6, 2)} мс`);
 
-  // Finds the section of a function in the record of tools/v8-frame-states.mjs.
-  // For every group of equal overflow checks of i++ in that section returns two texts:
-  // the bytecode instruction to continue from and the values of the frame state.
-  const frameStates = name => {
-    const rows = lines('extra/v8-frame-states.txt');
-    const start = rows.findIndex(row => row.startsWith(`${name}, граф `));
-    const next = rows.findIndex((row, i) => i > start && !row.startsWith(' '));
-    const own = start < 0 ? [] : rows.slice(start + 1, next < 0 ? rows.length : next);
-    return own.flatMap((row, i) => (/^ +\d+ × проверка переполнения i\+\+$/.test(row)
-      ? [{ bytecode: own[i + 1]?.match(/^ +откат к байткоду \d+: (.+)$/)?.[1] ?? '',
-        values: own[i + 2]?.match(/^ +значения состояния кадра: (.+)$/)?.[1] ?? '' }]
-      : []));
-  };
   // What mix returns, as the record names it: the XOR of a product and a shift
   const mixed = 'BitwiseXor от Mul и ShiftRightLogical';
   const kept = frameStates('literalZero');
@@ -3873,6 +4082,21 @@ function v8Claims() {
   const lazy = new RegExp(`marking dependent code .*<Code TURBOFAN.*<SharedFunctionInfo ${names}>.*for deoptimization`);
   const thrown = trace.filter(row => eager.test(row) || lazy.test(row));
   expect('v8', thrown.length === 0, 'в журнале нет деоптимизации кода TurboFan у этих функций', thrown.length);
+}
+
+// Finds the section of a function in the record of tools/v8-frame-states.mjs.
+// Returns one entry for every group of equal overflow checks of i++ in that section:
+// the offset of the bytecode instruction to continue from, the instruction itself and the values of the frame state.
+function frameStates(name) {
+  const rows = lines('extra/v8-frame-states.txt');
+  const start = rows.findIndex(row => row.startsWith(`${name}, граф `));
+  const next = rows.findIndex((row, i) => i > start && !row.startsWith(' '));
+  const own = start < 0 ? [] : rows.slice(start + 1, next < 0 ? rows.length : next);
+  return own.flatMap((row, i) => {
+    if (!/^ +\d+ × проверка переполнения i\+\+$/.test(row)) return [];
+    const [, offset = '', bytecode = ''] = own[i + 1]?.match(/^ +откат к байткоду (\d+): (.+)$/) ?? [];
+    return [{ offset, bytecode, values: own[i + 2]?.match(/^ +значения состояния кадра: (.+)$/)?.[1] ?? '' }];
+  });
 }
 
 // Claims about the machine code that the slides explain in words
@@ -4062,7 +4286,7 @@ function visibleLines() {
 }
 
 // The units that numbersOf() reads after a number. It handles the percent sign separately.
-const UNIT = 'нс|мкс|мс|раза?|байт(?:а|ов)?|КБ|МБ|ГБ|млн|млрд|тыс|такт(?:а|ов)?';
+const UNIT = 'нс|мкс|мс|секунд(?:а|у|ы)?|раза?|байт(?:а|ов)?|КБ|МБ|ГБ|млн|млрд|тыс|такт(?:а|ов)?';
 
 // Extracts numbers with their units from the text of a slide: «56 мс», «×13», «47 %».
 // These ways to write a number give the same result: with or without spaces between groups of digits,
@@ -4253,7 +4477,10 @@ if (!wanted.length) {
         continue;
       }
 
-      const lacking = lackingNumbers(texts, titled[0].text);
+      // The hint with the commands and the HTML listings of a slide are left out,
+      // so a number in them does not stand in for a number of its text
+      const lacking = lackingNumbers(texts,
+        titled[0].text.replace(/<div class="run">[\s\S]*?<\/div>|<pre>[\s\S]*?<\/pre>/g, ''));
       if (lacking.size === 0) continue;
 
       failed++;
@@ -4283,12 +4510,6 @@ if (!wanted.length) {
   } catch (error) {
     failed++;
     console.error(`ОШИБКА   дополнительные замеры: ${error.message}`);
-  }
-  try {
-    raisedLimitClaims();
-  } catch (error) {
-    failed++;
-    console.error(`ОШИБКА   контроль порога V8: ${error.message}`);
   }
   try {
     asmClaims();

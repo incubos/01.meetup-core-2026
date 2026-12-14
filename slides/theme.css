@@ -39,9 +39,31 @@ section h2 {
   font-size: 42px;
 }
 
+/* On a slide without a chart the h2 title takes 0.382 of the free height and keeps its text at the top.
+   So the free height is divided in the golden ratio, 0.382 above the content and the rest below it,
+   and every h2 title starts at the same place.
+   The browser gives the title only this share because the sum of flex-grow of the slide is below 1.
+   A chart takes all the free height of its slide, so the title of that slide does not grow.
+   The title of a slide with the class setup or question does not grow either:
+   the two slides have different free heights and must show their code in the same place. */
+section > h2 {
+  flex-grow: 0.382;
+}
+
+section:has(> p > img:only-child) > h2,
+section:has(> .steps) > h2,
+section:is(.setup, .question) > h2 {
+  flex-grow: 0;
+}
+
+/* A slide with an h1 divides its free height in the same ratio: an empty block before the title takes 0.382 of it */
 section:has(> h1) {
-  justify-content: center;
   padding: 44px 60px 56px;
+}
+
+section:has(> h1)::before {
+  content: '';
+  flex: 0.382 0 0;
 }
 
 /* The speaker on the title slide */
@@ -100,6 +122,7 @@ section > :is(p:has(> img:only-child), .steps) ~ :is([data-marpit-fragment], [cl
   margin: 10px 0 0;
   font-size: 28px;
   text-align: center;
+  text-wrap: balance;
 }
 
 /* Clicks. An element with the attribute data-marpit-fragment appears at its own click, in the order of the text:
@@ -107,11 +130,13 @@ section > :is(p:has(> img:only-child), .steps) ~ :is([data-marpit-fragment], [cl
    one item a click. <div class="with-3"> after a chart appears together with the third picture of the chart.
    A file for printing shows all these elements. */
 @media screen {
+  .steps:has(> img:nth-of-type(1)[data-bespoke-marp-fragment='inactive']) ~ .with-1,
   .steps:has(> img:nth-of-type(2)[data-bespoke-marp-fragment='inactive']) ~ .with-2,
   .steps:has(> img:nth-of-type(3)[data-bespoke-marp-fragment='inactive']) ~ .with-3,
   .steps:has(> img:nth-of-type(4)[data-bespoke-marp-fragment='inactive']) ~ .with-4,
   .steps:has(> img:nth-of-type(5)[data-bespoke-marp-fragment='inactive']) ~ .with-5,
-  .steps:has(> img:nth-of-type(6)[data-bespoke-marp-fragment='inactive']) ~ .with-6 {
+  .steps:has(> img:nth-of-type(6)[data-bespoke-marp-fragment='inactive']) ~ .with-6,
+  .steps:has(> img:nth-of-type(7)[data-bespoke-marp-fragment='inactive']) ~ .with-7 {
     visibility: hidden;
   }
 
@@ -120,8 +145,10 @@ section > :is(p:has(> img:only-child), .steps) ~ :is([data-marpit-fragment], [cl
     visibility: hidden;
   }
 
-  /* The question to the room stays until the click that shows the first picture */
-  .steps:has(> img:first-of-type[data-bespoke-marp-fragment='inactive']) > .ask {
+  /* The question to the room stays until the click that shows the first picture.
+     A question with data-marpit-fragment appears at its own click: the slide opens with the code above it. */
+  .steps:has(> img:first-of-type[data-bespoke-marp-fragment='inactive'])
+    > .ask:not([data-bespoke-marp-fragment='inactive']) {
     visibility: visible;
   }
 
@@ -138,8 +165,8 @@ section > :is(p:has(> img:only-child), .steps) ~ :is([data-marpit-fragment], [cl
 }
 
 /* A question to the room in the place of a chart: <span class="ask"> as the first child of <p class="steps">,
-   where every picture is a click. The slide opens with the question, and the first click replaces it with the chart.
-   A chart is narrower than its box, so the question is hidden and not just covered.
+   where every picture is a click.
+   A picture may not cover the whole question, so the question is hidden when the first picture appears.
    A file for printing has no question: it shows the chart. */
 section .steps > .ask {
   visibility: hidden;
@@ -166,14 +193,6 @@ section .steps > .ask::before {
   background: var(--accent);
   color: #fff;
   font-size: 22px;
-}
-
-/* A footnote: what the talk leaves out and where to read about it. <div class="aside">* text</div> */
-section .aside {
-  margin: 10px 0 0;
-  color: var(--muted);
-  font-size: 22px;
-  line-height: 1.3;
 }
 
 section pre {

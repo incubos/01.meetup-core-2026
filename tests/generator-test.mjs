@@ -20,15 +20,19 @@ const sums = 'results/extra/VectorSums.json';
 const sumListing = { file: 'results/extra/asm-vector-sum.s', fixture: 'tests/fixtures/asm-vector-sum.s' };
 const overlap = 'results/extra/overlap-probe.txt';
 const storeListing = 'results/extra/asm-v8-zero-and-store.s';
+const emptyListing = 'results/extra/asm-v8-empty-loop.s';
+const trace = 'results/extra/demo-trace.txt';
 const frameStates = 'results/extra/v8-frame-states.txt';
 const qr = 'slides/qr.svg';
 const slideText = readFileSync(join(root, slides), 'utf8');
-// Finds the slide with a title and returns its text without comments. Without such a slide the text is empty.
-const shownOn = title => slideText.split('\n---\n').find(part => part.includes(`\n## ${title}\n`))
-  ?.replace(/<!--[\s\S]*?-->/g, '') ?? '';
+// The text that the project shows on the slide with a title. It is empty when no slide has the title.
+const shownOn = title => {
+  const { parts, at } = slidesOf(slideText, title);
+  return at < 0 ? '' : withoutComments(parts[at]);
+};
 // The rounding case picks a whole number that the slide about delete does not show:
 // otherwise the generator would have nothing to report
-const deleteSlide = shownOn('Node.js: delete у половины объектов');
+const deleteSlide = shownOn('Node.js: поле нужно не всем объектам');
 const roundedUp = /(?<![\d,])7\s*раз/.test(deleteSlide) ? 8 : 7;
 
 // Gives a change a description, which the report of a case shows
@@ -42,24 +46,28 @@ const after = (pattern, value) => named(
     (match, before, ...groups) => before + (typeof value === 'function' ? value(...groups) : value)),
 );
 
-// The text where the number after the first group of the pattern has another last digit
-const otherNumber = pattern => named(
-  `${pattern} → another last digit`,
-  text => text.replace(pattern, (match, before, number) => {
+// The text where the number after the first group of the pattern has another last digit.
+// The pattern must match once outside HTML comments.
+// With notes it must match once in the whole text, because the speaker notes are HTML comments.
+// Otherwise the text stays as it is, and the test reports a stale case.
+const otherNumber = (pattern, { notes = false } = {}) => named(`${pattern} → another last digit`, text => {
+  if (matchCount(pattern, notes ? text : withoutComments(text)) !== 1) return text;
+  const changed = piece => piece.replace(pattern, (match, before, number) => {
     const digit = (Number(number.at(-1)) + 1) % 10;
     return before + number.slice(0, -1) + digit + match.slice(before.length + number.length);
-  }),
-);
+  });
+  return notes ? changed(text) : outsideComments(changed)(text);
+});
 
-// Two times in nanoseconds: with all fields and after delete.
+// Two times in nanoseconds: without y from creation and after delete.
 // The exact ratio of the second time to the first is key - 0.5, and the ratio of the two doubles is slightly less:
 // 2.21 / 0.34 gives 6.499999999999999, and 2.55 / 0.34 gives 7.499999999999999.
 const belowHalf = { 7: ['0.34', '2.21'], 8: ['0.34', '2.55'] };
-const halfwaySlowdown = named(`time after delete = ${roundedUp - 0.5} × time with all fields`, text => {
+const halfwaySlowdown = named(`time after delete = ${roundedUp - 0.5} × time without y from creation`, text => {
   // Without the slide the case is stale
   if (!deleteSlide) return text;
-  const [all, deleted] = belowHalf[roundedUp];
-  return text.replace(/(все поля заданы сразу +)[\d.]+/, `$1${all}`)
+  const [created, deleted] = belowHalf[roundedUp];
+  return text.replace(/(поле не задано сразу +)[\d.]+/, `$1${created}`)
     .replace(/(поле удалено через delete +)[\d.]+/, `$1${deleted}`);
 });
 
@@ -79,47 +87,71 @@ const createdWithoutAsAfterDelete = named('time without y from creation = time a
 const storeTimeLowered = named('time of loop with store − 0.01 ms', text => text.replace(
   /(литерал 0 и запись в массив +)([\d.]+)/, (match, before, time) => before + (Number(time) - 0.01).toFixed(2)));
 
-// Sets the mean time of every fast window with the weight 0 to 15 % above the cost of System.nanoTime() or below it.
-// The direction is the one where the number on the slide must change.
-// The demo prints numbers in the locale of the JVM, so the decimal separator may be a comma.
-const fastWindowsMoved = named('fast windows with weight 0 = System.nanoTime() ± 15 %', text => {
-  const footnote = slideText.match(/Шкала логарифмическая\.<br>(\d+(?:,\d+)?) нс/);
-  if (!footnote) return text;
-  const shown = Number(footnote[1].replace(',', '.'));
-  const timer = Number(text.match(/^System\.nanoTime\(\): (\d+[.,]\d+)/m)[1].replace(',', '.'));
-  const moved = timer * (shown > timer ? 0.85 : 1.15);
-  return text.replace(/(weight=0 +)\d+([.,])\d( нс\/вызов)/g, (match, before, separator, unit) =>
-    before + moved.toFixed(1).replace('.', separator) + unit);
-});
-
 // The highlighted time in nanoseconds: a call with the static final weight 0
 const staticZero = slideText.match(/<mark>(\d+,\d+) нс<\/mark>/)?.[1];
 // Applies a change to a text outside its comments, so a case cannot pass on the speaker notes alone
 const outsideComments = change => text => text.split(/(<!--[\s\S]*?-->)/)
   .map((piece, index) => (index % 2 === 0 ? change(piece) : piece)).join('');
 // Replaces a pattern on the slide with a title.
-// The pattern must match the given number of times outside HTML comments.
+// By default the pattern must match once outside HTML comments. The option times sets another number of matches.
 // Otherwise the text stays as it is, and the test reports a stale case.
-const onSlide = (title, pattern, to, times) => named(`${title}: ${pattern} → ${to}`, text => {
-  const parts = text.split('\n---\n');
-  const at = parts.findIndex(part => part.includes(`\n## ${title}\n`));
-  if (shownOn(title).match(pattern)?.length !== times) return text;
+const onSlide = (title, pattern, to, { times = 1 } = {}) => named(`${title}: ${pattern} → ${to.name ?? to}`, text => {
+  const { parts, at } = slidesOf(text, title);
+  if (at < 0 || matchCount(pattern, withoutComments(parts[at])) !== times) return text;
   parts[at] = outsideComments(piece => piece.replace(pattern, to))(parts[at]);
   return parts.join('\n---\n');
+});
+// How many times a pattern matches a text
+function matchCount(pattern, text) {
+  return [...text.matchAll(new RegExp(pattern.source, [...new Set(`${pattern.flags}g`)].join('')))].length;
+}
+// Two slides show the chart of the large array. When its file is missing, the generator must name both slides.
+const sharedPictureLost = ['Шаг 1 и шаг 8 на 100 млн чисел', 'Осталась одна загадка']
+  .map(title => onSlide(title, /charts\/14-stride-100m\.svg/, 'charts/none.svg'));
+// Changes the stride in the text of a slide whose hint with the commands names the same stride.
+// Without the stride in a hint outside the speaker notes the text stays as it is, and the test reports a stale case.
+const strideBesideHint = named('Шаг 1 и шаг 8 на маленьком массиве: stride 8 → 9 in text, 8 stays in hint', text => {
+  const title = 'Шаг 1 и шаг 8 на маленьком массиве';
+  const { parts, at } = slidesOf(text, title);
+  if (at < 0 || !/<div class="run">[^<]*\b8\b[^<]*<\/div>/.test(withoutComments(parts[at]))) return text;
+  return onSlide(title, /(Шаг )(8)(: чисел в 8 раз меньше)/, nextNumber)(text);
 });
 // Moves a conclusion to the slide before its own: the number stays in the talk but leaves the checked slide.
 // Without the slide or its conclusion the text stays as it is, and the test reports a stale case.
 const conclusionOnPreviousSlide = named('conclusion of cache slide → slide before it', text => {
-  const parts = text.split('\n---\n');
-  const at = parts.findIndex(part => part.includes('\n## Сколько ждать одно чтение: кэш и память\n'));
+  const { parts, at } = slidesOf(text, 'Сколько ждать одно чтение: кэш и память');
   const conclusion = parts[at]?.match(/^\*\*Вывод\.\*\*[^\n]*\n/m)?.[0];
   if (at < 1 || !conclusion) return text;
   parts[at] = parts[at].replace(conclusion, '');
   parts[at - 1] += `\n${conclusion}`;
   return parts.join('\n---\n');
 });
+// Splits a text into slides and looks for the slide with a title. The index at is -1 when no slide has the title.
+function slidesOf(text, title) {
+  const parts = text.split('\n---\n');
+  return { parts, at: parts.findIndex(part => part.includes(`\n## ${title}\n`)) };
+}
+function withoutComments(part) {
+  return part.replace(/<!--[\s\S]*?-->/g, '');
+}
+// Replacements for onSlide whose pattern captures the text before a number, the number and the text after it
+const nextNumber = (match, before, number, after) => before + (Number(number) + 1) + after;
+const nextDigit = (match, before, digit, after) => before + (Number(digit) + 1) % 10 + after;
 const noBreakSpacesInNumbers = named('no-break spaces inside numbers',
   outsideComments(text => text.replace(/(?<=\d) (?=\d{3}(?!\d))/g, '\u00a0')));
+const listSlide = 'Список с if: без флага и с ConditionalMoveLimit=0';
+const frameSlide = 'Node.js: откуда продолжит интерпретатор';
+const lacks = title => `на слайде «${title}» не хватает чисел`;
+// The title of the bonus slide about G1 holds a measured share, so the cases take the title from the slides.
+// Without such a slide the cases name the start of the title that they looked for.
+const g1Title = slideText.match(/^## (G1 по умолчанию перенёс [^\n]+)$/m)?.[1] ?? 'G1 по умолчанию перенёс …';
+// Moves the bytecode offset of every Inc in the record of the frame states by one
+const incOffsetMoved = named('offset of Inc + 1', text => text.replace(/(откат к байткоду )(\d+)(: Inc)/g, nextNumber));
+// Adds half a million pairs to the counter «next after» of the row after the forced collection.
+// The run is the one of G1 with the default young generation, and the row is the fifth line after its JVM arguments.
+const pairsAfterNeighbour = named('G1: next after + 500000', text => text.replace(
+  /(JVM arguments: -XX:\+UseG1GC -Xms3g -Xmx3g -Xlog:[^\n]*\n(?:[^\n]*\n){4}[^\n]*next after +)(\d+)/,
+  (match, before, count) => before + (Number(count) + 500000)));
 const noSpacesInNumbers = named('no spaces inside numbers',
   outsideComments(text => text.replace(/(?<=\d) (?=\d{3}(?!\d))/g, '')));
 const hyphensInRanges = named('hyphens in ranges of numbers',
@@ -142,18 +174,17 @@ const halfwayGain = named(`extra read: pass ${shorterBy - 0.5} % shorter`, text 
 
 // Sets times in the record of node/shapes.js.
 // Each row is [section, shapes, time], where the section 'raised' holds the runs with the raised limit of V8.
-// A string sets a fixed time, and a function transforms the recorded time.
 const shapesTimes = (name, rows) => named(name, text => {
   const parts = text.split('\nС флагом');
   for (const [section, shapes, time] of rows) {
     const at = section === 'raised' ? 1 : 0;
-    parts[at] = parts[at].replace(
-      new RegExp(`(форм объектов: ${shapes} +)([\\d.]+)`),
-      (match, before, recorded) => before + (typeof time === 'function' ? time(Number(recorded)) : time));
+    parts[at] = parts[at].replace(new RegExp(`(форм объектов: ${shapes} +)[\\d.]+`), (match, before) => before + time);
   }
   return parts.join('\nС флагом');
 });
-const plusHundredth = ns => (ns + 0.01).toFixed(2);
+// The cases about the raised limit set these times of the default limit.
+// With them the generator passes its checks of the default limit and reaches the checks of the raised one.
+const plainShapes = [['default', 1, '0.50'], ['default', 4, '1.00'], ['default', 5, '2.00'], ['default', 8, '2.00']];
 
 // One more space after the label keeps the record changed when it already holds these counts
 const youngAtThreshold = named('semi-space: both counts = 9900', text => text.replace(
@@ -208,11 +239,102 @@ const retimed = (benchmark, params, change) => {
 };
 
 const slower = time => time * 1.4;
+// Moves the last event of the interpreter in the timeline of make demo-trace to a time after the last binding
+const lastEventAfter = seconds => named(`last event ${seconds} s after binding`, text => {
+  const bound = [...text.matchAll(/^ +([\d.]+) с {2}scoreDynamic: вызов из .*, привязан к интерпретатору$/gm)]
+    .at(-1)?.[1];
+  if (!bound) return text;
+  return text.replace(/^( +)[\d.]+( с {2}scoreDynamic: последнее событие интерпретатора)$/m,
+    (match, pad, rest) => pad + (Number(bound) + seconds).toFixed(3) + rest);
+});
+const sameLogLines = 'строки журналов HotSpot в конце сводки называют те же компиляции и отметки, что её хронология';
+// The parts of the nmethod line that the slide about the logs shows between its «…» marks.
+// Without such a line on the slide the list holds one empty part.
+const shownVersionParts = (shownOn('Что HotSpot записал во время медленного окна')
+  .match(/<code class="language-text">(&lt;nmethod .*)<\/code>/)?.[1] ?? '')
+  .replace(/<\/?mark>/g, '').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&').split('…');
+// Three changes of the nmethod line in the record of make demo-trace.
+// Each one needs a part of the line on the slide: a part after the first one, the end of the line or its start.
+// Without that part the text stays as it is, and the test reports a stale case.
+const versionLine = /^<nmethod .*$/m;
+const laterPartChanged = named('nmethod: changed fragment after first ellipsis', text => {
+  const part = shownVersionParts.slice(1).find(each => /[a-z]{2}/.test(each));
+  return part ? text.replace(versionLine, line => line.replace(part, part.replace(/[a-z]{2}/, 'xx'))) : text;
+});
+const textAfterEnd = named('nmethod: text after end of line',
+  text => (shownVersionParts.at(-1) ? text.replace(versionLine, line => `${line} more`) : text));
+const textBeforeStart = named('nmethod: text before start of line',
+  text => (shownVersionParts[0] ? text.replace(versionLine, line => `more ${line}`) : text));
+// Makes the pass after the forced collection longer in the first run of gc-layout.
+// It adds a tenth of the pass after the sort, and the generator allows a difference of 3 % of that pass.
+const collectedPassOff = named('gc-layout: pass after forced collection + 10 % of pass after sort', text => {
+  const sorted = text.match(/^ +after the sort [^\n]*pass +([\d.,]+) ms$/m)?.[1];
+  if (!sorted) return text;
+  return text.replace(/(after the forced young collection +collections +\d+ +moved +\d+ [^\n]*pass +)([\d.,]+)/,
+    (match, before, ms) => before + (decimal(ms) + decimal(sorted) / 10).toFixed(2));
+});
+// Shifts the time of the last event in the log lines of the summary from its time in the timeline
+const loggedLastAfter = seconds => named(
+  `logged last event ${Math.abs(seconds)} s ${seconds < 0 ? 'before' : 'after'} its time in timeline`,
+  text => {
+    const shown = text.match(/^ +([\d.]+) с {2}scoreDynamic: последнее событие интерпретатора$/m)?.[1];
+    if (!shown) return text;
+    return text.replace(/^[\d.]+(: \[loop level=0 \[meetup\.jit\.Scoring\.scoreDynamic\()/m,
+      (match, rest) => (Number(shown) + seconds).toFixed(6) + rest);
+  },
+);
+// Adds four milliseconds to the time that the pattern captures between its two other groups
+const later = pattern => [pattern, (match, before, time, rest) =>
+  before + (Number(time) + 0.004).toFixed(time.split('.')[1].length) + rest];
+// Replaces the instruction at the target of the backward cbz of the emptyLoop listing: the first one of its loop.
+// The read of the byte stays in the loop.
+const atLoopStart = instruction => named(`emptyLoop: ${instruction} at start of loop`, text => {
+  const start = text.match(/: cbz w\d+, #(\+0x[0-9a-f]+)$/m)?.[1];
+  return start ? text.replace(new RegExp(`^(\\${start}: ).*$`, 'm'), (match, address) => address + instruction) : text;
+});
+// After the comparison of sp the emptyLoop listing loads the compared register once more, from another field
+const limitRegisterReloaded = named('emptyLoop: compared register loaded again after cmp sp', text => {
+  const register = text.match(/: cmp sp, (x\d+)$/m)?.[1];
+  if (!register) return text;
+  const at = text.indexOf(`: cmp sp, ${register}`);
+  return text.slice(0, at) + text.slice(at)
+    .replace(new RegExp(`: ldr ${register}, \\[sp, #\\d+\\]`), `: ldur ${register}, [${register}, #-100]`);
+});
+// Between the load of the stack limit and the comparison of sp the emptyLoop listing loads another register
+const otherLoadBeforeComparison = named('emptyLoop: load of another register before cmp sp', text => text.replace(
+  /(ldur x(\d+), \[x\d+, #-?\d+\]\n\+0x[0-9a-f]+: )[^\n]*(\n\+0x[0-9a-f]+: cmp sp, x\2)$/m,
+  (match, before, register, after) => {
+    const other = register === '9' ? 'x10' : 'x9';
+    return `${before}ldur ${other}, [${other}, #-100]${after}`;
+  }));
+// Sets the time of the stride 32 of node/stride.js on the large array to a multiple of the time of the stride 16
+const nodeFarStride = factor => named(`node/stride: time[32] = ${factor} × time[16]`, text => text.replace(
+  /^(100 млн чисел, мс:.* шаг 16: )([\d.]+)(.* шаг 32: )[\d.]+/m,
+  (match, before, near, between) => before + near + between + (Number(near) * factor).toFixed(2)));
+// Makes the stride 2 on the large array the given number of times as fast as the stride 1
+const secondStrideGain = gain => retimed('stride2', { size: '100000000' },
+  named(`time of stride1 / ${gain}`, () => score('StrideBench', 'stride1', { size: '100000000' }) / gain));
+// Sets the size of a cache line in the record of the machine to 32 bytes, four longs a line
+const shortLine = named('cache line of 32 bytes', text => {
+  const rows = text.split('\n');
+  if (!/^\d+$/.test(rows[1] ?? '')) return text;
+  rows[1] = '32';
+  return rows.join('\n');
+});
 const fiveTimesSlower = time => time * 5;
 const tenthSlower = time => time * 1.1;
 const fiftyNanoseconds = () => 50;
 // A time of the step 16 that is 5 % below the time of the step 8 on the same 100 million longs
 const belowStepEight = () => score('StrideBench', 'stride8', { size: '100000000' }) * 0.95;
+// After the sort the default loop over the list takes 15 % longer or 15 % less than the loop with cmov forbidden.
+// After the collection the loop with cmov forbidden takes 10 % longer than the default one.
+const aboveBranchy = () => listTime('sumIfLargeBranchy', 'SORTED') * 1.15;
+const belowBranchy = () => listTime('sumIfLargeBranchy', 'SORTED') * 0.85;
+const aboveDefault = () => listTime('sumIfLarge', 'SORTED_THEN_YOUNG_GC') * 1.1;
+// The recorded time of a loop over the list of 10 million objects
+function listTime(benchmark, order) {
+  return score('LocalityBench', benchmark, { order, size: '10000000' });
+}
 // Rounds a number to six significant digits, as the generator does in its messages
 const sixDigits = value => String(Number(value.toPrecision(6))).replace('.', ',');
 
@@ -255,11 +377,10 @@ const mixedInLastState = named('the result of mix in the last frame state', text
   /(значения состояния кадра: [^\n]+)\n$/, '$1, BitwiseXor от Mul и ShiftRightLogical\n'));
 // The version of Node.js of the main measurement, as the generator shows it in its messages
 const measuredNode = `Node ${readFileSync(join(root, 'results/node/version.txt'), 'utf8').split('\n')[0]}`;
-// What the generator says when the note of the summary slide and the record give different ratios.
-// The test checks only the text before the number: a new measurement may change the number.
-const notedRatio = 'в заметках slides/slides.md нет строки с числом из замера: Если спросят про объём: на списке из'
-  + ' 10 тыс. объектов сортировка замедлила обход только в ';
-// Writes the ratio 0,5 into that note
+// What the generator says when a number of the speaker notes differs from the record.
+// The test checks this constant part of the message: the rest follows the wording of the note.
+const noted = 'в заметках slides/slides.md нет строки с числом из замера';
+// Writes the ratio 0,5 into the note about the list of 10 thousand objects
 const otherNotedRatio = text => text.replace(
   /(сортировка замедлила обход только в )[\d,]+( раза)/, (match, before, after) => `${before}0,5${after}`);
 const slightlySlower = time => time * 1.03;
@@ -448,8 +569,6 @@ const cases = [
     expected: 'на 100 млн чисел времена одной векторной и одной обычной суммы различаются меньше чем на 1 %' },
   { file: sums, changes: [retimed('oneVectorSum', { size: '100000000' }, slightlyFaster)],
     expected: 'на 100 млн чисел времена одной векторной и одной обычной суммы различаются меньше чем на 1 %' },
-  { file: slides, changes: [otherNumber(/(На 100 млн чисел: одна сумма )(\d+,\d)/)],
-    expected: 'на слайде «Почему векторная сумма не вдвое быстрее» не хватает чисел' },
   { file: 'results/extra/native-baked.txt', changes: [[/(size=\s*100\D?000\s+static final:\s+)\S+/, '$1NaN']],
     expected: 'не время «NaN»' },
   { file: 'results/live/toggle.txt', changes: [[/(t= +3[.,]5 с +weight=0 +)\S+/, '$1NaN']],
@@ -466,6 +585,8 @@ const cases = [
     expected: steadyOnHotSpot, args: ['06'] },
   { file: 'results/incomplete', changes: [named('unfinished', () => 'unfinished')],
     expected: 'Полный замер не закончен', args: ['08'], intact: 'slides/charts/08-branch-predictor.svg' },
+  { file: 'results/extra/howto-node-dictionary.txt', changes: [[/(не задано сразу +в режиме словаря )0/, '$1500']],
+    expected: 'в режиме словаря все 500 объектов после delete и только они', args: ['24'] },
   { file: 'results/extra/howto-node-dictionary.txt',
     changes: [[/(не задано сразу +в режиме словаря )0( из 1000, из них без y )0/, '$1500$2500']],
     expected: 'в режиме словаря все 500 объектов после delete и только они', args: ['24'] },
@@ -492,7 +613,7 @@ const cases = [
     args: ['24'] },
   { file: 'results/extra/howto-node-young.txt',
     changes: [[/(умолчанию +в молодом поколении после сортировки )0/, '$110000']],
-    expected: 'по умолчанию к сборке объекты уже в старом поколении', args: ['21'] },
+    expected: 'после сортировки и после сборки: с настройками по умолчанию ни одного', args: ['21'] },
   { file: 'results/extra/howto-node-young.txt',
     changes: [[/(semi-space 512 МБ +в молодом поколении после сортировки \d+ из 10000), после сборки \d+ из 10000/,
       '$1']],
@@ -501,14 +622,14 @@ const cases = [
     expected: 'после сборки N из 10000». Перезапишите: make howto' },
   { file: 'results/extra/howto-node-young.txt',
     changes: [[/(semi-space 512 МБ +в молодом поколении после сортировки )\d+/, '$19899']],
-    expected: 'с большим молодым не меньше 99 % в молодом', args: ['21'] },
+    expected: 'ни одного, с большим молодым поколением не меньше 99 %', args: ['21'] },
   { file: 'results/extra/howto-node-young.txt', changes: [[/(semi-space 512 МБ [^\n]*после сборки )\d+/, '$19899']],
-    expected: 'с большим молодым не меньше 99 % в молодом', args: ['21'] },
+    expected: 'ни одного, с большим молодым поколением не меньше 99 %', args: ['21'] },
   { file: 'results/extra/howto-node-young.txt', changes: [youngAtThreshold], expected: null, args: ['21'] },
-  // The slide names the count before the collection, and the record holds the count after it on the same line
+  // The notes name the count before the collection, and the record holds the count after it on the same line
   { file: 'results/extra/howto-node-young.txt',
     changes: [otherNumber(/(semi-space 512 МБ +в молодом поколении после сортировки )(\d+)/)],
-    expected: 'на слайде «Node.js: тот же обход после сборки мусора» не хватает чисел' },
+    expected: noted },
   { file: 'results/extra/howto-node-young.txt', changes: [[/^Node v[\d.]+$/m, 'Node v0.0.1']],
     expected: 'молодое поколение проверено той же версией Node.js', args: ['21'] },
   { file: 'results/extra/howto-node-ic.txt', changes: [['  arr[i].x: P -> N', '  arr[i].x: P -> P']],
@@ -518,26 +639,18 @@ const cases = [
   { file: 'results/node/shapes.txt', changes: [shapesTime({ of: 4, from: 5, times: 0.7 })],
     expected: 'при переходе от 4 форм к 5 время обхода превышает 150 % исходного', args: ['19'] },
   { file: 'results/node/shapes.txt',
-    changes: [shapesTimes('raised limit: time[5] = 0.5 × default time[4]',
-      [['default', 4, '1.00'], ['raised', 5, '0.50']])],
+    changes: [shapesTimes('raised limit: time[5] = 0.5 × default time[4]', [...plainShapes, ['raised', 5, '0.50']])],
     expected: 'время на объект при 5 формах и пороге V8 в 5 форм отличается от времени при 4 формах' },
   { file: 'results/node/shapes.txt',
-    changes: [shapesTimes('raised limit: time[5] = 1.15 × default time[4]',
-      [['default', 4, '1.00'], ['raised', 5, '1.15']])],
-    expected: 'время на объект при 5 формах и пороге V8 в 5 форм отличается от времени при 4 формах' },
+    changes: [shapesTimes('raised limit: time[5] = 1.15 × default time[4]', [...plainShapes, ['raised', 5, '1.15']])],
+    expected: 'время на объект при 5 формах и пороге V8 в 5 форм отличается от времени при 4 формах',
+    intact: 'slides/charts/19-node-shapes.svg' },
   // The times of four and of five shapes differ, so the case shows that the jump to six shapes is measured from five
   { file: 'results/node/shapes.txt',
     changes: [shapesTimes('raised limit: time[6] = 1.5 × time[5]',
-      [['default', 4, '1.00'], ['raised', 5, '1.10'], ['raised', 6, '1.65']])],
-    expected: 'с порогом V8 в 5 форм при переходе от 5 форм к 6 время на объект превышает 150 % исходного' },
-  { file: slides, changes: [otherNumber(/(подняли порог V8 до 5 форм — с пятью формами )(\d+,\d+)/)],
-    expected: 'на слайде «Node.js: один цикл, разные формы объектов» не хватает чисел' },
-  { file: 'results/node/shapes.txt',
-    changes: [shapesTimes('raised limit: time[5] + 0.01 ns', [['raised', 5, plusHundredth]])],
-    expected: 'на слайде «Node.js: один цикл, разные формы объектов» не хватает чисел' },
-  { file: 'results/node/shapes.txt',
-    changes: [shapesTimes('raised limit: time[6] + 0.01 ns', [['raised', 6, plusHundredth]])],
-    expected: 'на слайде «Node.js: один цикл, разные формы объектов» не хватает чисел' },
+      [...plainShapes, ['raised', 5, '1.10'], ['raised', 6, '1.65']])],
+    expected: 'с порогом V8 в 5 форм при переходе от 5 форм к 6 время на объект превышает 150 % исходного',
+    intact: 'slides/charts/19-node-shapes.svg' },
   { file: 'results/node/shapes.txt', changes: [[/\nС флагом[\s\S]*$/, '\n']],
     expected: 'нет раздела «С флагом --max-valid-polymorphic-map-count=5»' },
   { file: 'results/node/shapes.txt', changes: [shapesTime({ of: 8, from: 5, times: 1.2 })],
@@ -549,8 +662,46 @@ const cases = [
     expected: 'обход в порядке добавления более чем втрое дольше обхода после сортировки', args: ['11'] },
   // One case changes the measured ratio for 10,000 objects. The other changes the ratio in the speaker notes.
   { file: 'results/jmh/LocalityBench.json', changes: [retimed('sum', { order: 'SORTED', size: '10000' }, slower)],
-    expected: notedRatio },
-  { file: 'slides/slides.md', changes: [otherNotedRatio], expected: notedRatio },
+    expected: noted },
+  { file: 'slides/slides.md', changes: [otherNotedRatio], expected: noted },
+  // The table of the list with a condition: its size, every time of its three rows and the ratio
+  { file: slides, changes: [onSlide(listSlide, /(Список на )(\d+)( млн)/, nextNumber)], expected: lacks(listSlide) },
+  { file: slides, changes: [onSlide(listSlide, /(добавления \| [\d,]*)(\d)( мс \|)/, nextDigit)],
+    expected: lacks(listSlide) },
+  { file: slides, changes: [onSlide(listSlide, /(добавления \| [\d,]+ мс \| [\d,]*)(\d)( мс)/, nextDigit)],
+    expected: lacks(listSlide) },
+  { file: slides, changes: [onSlide(listSlide, /(после сортировки \| [\d,]*)(\d)( мс \|)/, nextDigit)],
+    expected: lacks(listSlide) },
+  { file: slides, changes: [onSlide(listSlide, /(после сортировки \| [\d,]+ мс \| [\d,]*)(\d)( мс)/, nextDigit)],
+    expected: lacks(listSlide) },
+  { file: slides, changes: [onSlide(listSlide, /(сборки мусора \| [\d,]*)(\d)( мс \|)/, nextDigit)],
+    expected: lacks(listSlide) },
+  { file: slides, changes: [onSlide(listSlide, /(сборки мусора \| [\d,]+ мс \| [\d,]*)(\d)( мс)/, nextDigit)],
+    expected: lacks(listSlide) },
+  { file: slides, changes: [onSlide(listSlide, /(обход в [\d,]*)(\d)( раз)/, nextDigit)], expected: lacks(listSlide) },
+  { file: 'results/jmh/LocalityBench.json',
+    changes: [retimed('sumIfLarge', { order: 'SORTED', size: '10000000' }, aboveBranchy)],
+    expected: 'после сортировки времена обхода списка с if по умолчанию и с запретом cmov различаются меньше' },
+  { file: 'results/jmh/LocalityBench.json',
+    changes: [retimed('sumIfLarge', { order: 'SORTED', size: '10000000' }, belowBranchy)],
+    expected: 'после сортировки времена обхода списка с if по умолчанию и с запретом cmov различаются меньше' },
+  { file: 'results/jmh/LocalityBench.json',
+    changes: [retimed('sumIfLargeBranchy', { order: 'SORTED_THEN_YOUNG_GC', size: '10000000' }, aboveDefault)],
+    expected: 'после сортировки и молодой сборки обход списка с запретом cmov быстрее, чем по умолчанию' },
+  // The bonus slide about the frame states of V8: an offset on the slide and an offset in the record
+  { file: slides, changes: [onSlide(frameSlide, /(\(смещение )(\d+)(\) и )/, nextNumber)],
+    expected: lacks(frameSlide) },
+  { file: frameStates, changes: [incOffsetMoved], expected: lacks(frameSlide) },
+  // The large array: the times for strides 4 and 8, then both limits on the speedup from stride 1 to stride 2
+  { file: slides, changes: [onSlide('Шаг 1 и шаг 8 на 100 млн чисел', /(одинаково: [\d,]*)(\d)( и )/, nextDigit)],
+    expected: lacks('Шаг 1 и шаг 8 на 100 млн чисел') },
+  { file: slides,
+    changes: [onSlide('Шаг 1 и шаг 8 на 100 млн чисел', /(одинаково: [\d,]+ и [\d,]*)(\d)( мс)/, nextDigit)],
+    expected: lacks('Шаг 1 и шаг 8 на 100 млн чисел') },
+  { file: 'results/jmh/StrideBench.json', changes: [secondStrideGain(1.79)],
+    expected: 'на 100 млн чисел шаг 2 быстрее шага 1 больше чем в 1,8 раза и меньше чем в 2,2 раза' },
+  { file: 'results/jmh/StrideBench.json', changes: [secondStrideGain(2.21)],
+    expected: 'на 100 млн чисел шаг 2 быстрее шага 1 больше чем в 1,8 раза и меньше чем в 2,2 раза' },
   { file: 'results/jmh/StrideBench.json', changes: [retimed('stride4', { size: '100000000' }, tenthSlower)],
     expected: 'на 100 млн чисел времена шагов 4 и 8 различаются меньше чем на 5 %' },
   { file: 'results/jmh/StrideBench.json', changes: [retimed('stride16', { size: '100000000' }, belowStepEight)],
@@ -615,6 +766,47 @@ const cases = [
   { file: storeListing, changes: [[/ldurb w(\d+), \[x\d+, #-?\d+\]/g, 'ldr w$1, [x5, x6]']],
     expected: noWorkWithStore },
   { file: storeListing, changes: [[/\b(?:cbz|cbnz|tbz|tbnz|b\.\w+) .*$/gm, 'nop']], expected: noWorkWithStore },
+  // Changes to the emptyLoop listing that the generator must refuse. Each case breaks one property of the loop.
+  // Every increment of the counter sets flags and is followed by a jump on overflow.
+  // The only load of the loop reads a byte, and the loop has no multiplications.
+  // The byte lies 17 bytes after the field of the stack limit and has the same base register.
+  { file: emptyListing, changes: [[/adds (w\d+), (w\d+), #0x1 \(1\)/g, 'mov $1, $2']],
+    expected: 'в пустом цикле после каждого увеличения счётчика стоит переход по переполнению' },
+  { file: emptyListing, changes: [[/adds (w\d+, w\d+, #0x1 \(1\))/, 'add $1']],
+    expected: 'в пустом цикле после каждого увеличения счётчика стоит переход по переполнению' },
+  { file: emptyListing, changes: [[/(adds w\d+, w\d+, #0x1 \(1\)\n\+0x[0-9a-f]+: )b\.vs #\+0x[0-9a-f]+/, '$1nop']],
+    expected: 'в пустом цикле после каждого увеличения счётчика стоит переход по переполнению' },
+  { file: emptyListing, changes: [atLoopStart('ldurb w9, [x26, #-100]')],
+    expected: 'единственная загрузка в каждом цикле листинга пустого цикла — чтение байта' },
+  { file: emptyListing, changes: [atLoopStart('ldur x9, [x2, #8]')],
+    expected: 'единственная загрузка в каждом цикле листинга пустого цикла — чтение байта' },
+  { file: emptyListing,
+    changes: [[/ldur (x\d+), \[x\d+, #-?\d+\](\n\+0x[0-9a-f]+: [^\n]*\n\+0x[0-9a-f]+: cmp sp, \1)$/m,
+      'movz $1, #0x0$2']],
+    expected: 'и лежит на 17 байт дальше' },
+  { file: emptyListing, changes: [[/cmp (w\d+), (w\d+)$/gm, 'mul $1, $1, $2']],
+    expected: 'единственная загрузка в каждом цикле листинга пустого цикла — чтение байта' },
+  { file: emptyListing, changes: [[/cmp sp, (x\d+)/, 'cmp x3, $1']], expected: 'и лежит на 17 байт дальше' },
+  { file: emptyListing, changes: [[/b\.vs (#\+0x[0-9a-f]+)(?![\s\S]*b\.vs )/, 'b.vc $1']],
+    expected: 'в пустом цикле после каждого увеличения счётчика стоит переход по переполнению' },
+  { file: emptyListing, changes: [[/ldurb (w\d+), \[x\d+, #-?\d+\]/g, 'movz $1, #0x0']],
+    expected: 'единственная загрузка в каждом цикле листинга пустого цикла — чтение байта' },
+  // The address of the byte in the loop or of the stack limit has a register in place of the offset
+  { file: emptyListing, changes: [[/(ldurb w\d+, \[x\d+), #-?\d+(\]\n\+0x[0-9a-f]+: cbz )/, '$1, x3$2']],
+    expected: 'и лежит на 17 байт дальше' },
+  { file: emptyListing,
+    changes: [[/(ldur (x\d+), \[x\d+), #-?\d+(\]\n\+0x[0-9a-f]+: [^\n]*\n\+0x[0-9a-f]+: cmp sp, \2)$/m, '$1, x3$3']],
+    expected: 'и лежит на 17 байт дальше' },
+  // Only the read of the byte in the loop changes: the jump back follows it
+  { file: emptyListing, changes: [[/(ldurb w\d+, \[x\d+, #-)(\d+)(\]\n\+0x[0-9a-f]+: cbz )/, nextNumber]],
+    expected: 'и лежит на 17 байт дальше' },
+  { file: emptyListing, changes: [[/(ldurb w\d+, \[x)(\d+)(, #-?\d+\]\n\+0x[0-9a-f]+: cbz )/, nextNumber]],
+    expected: 'и лежит на 17 байт дальше' },
+  // Changes to the emptyLoop listing that the generator must accept: an addition that is not an increment by one,
+  // a later load of the register compared with sp and a load of another register before the comparison
+  { file: emptyListing, changes: [atLoopStart('add x9, x9, #0x8 (8)')], expected: null },
+  { file: emptyListing, changes: [limitRegisterReloaded], expected: null },
+  { file: emptyListing, changes: [otherLoadBeforeComparison], expected: null },
   { file: 'results/node/constant.txt', changes: [after(/(литерал 0 и запись в массив +)[\d.]+/, '9.00')],
     expected: 'цикл с литералом 0 и записью в другой массив быстрее цикла без записи' },
   // For literalZero a case changes the operand of BitwiseAndSmi
@@ -642,10 +834,9 @@ const cases = [
   { file: slides, changes: [['src="charts/09-list-sum-times.2.svg"', 'src="charts/09-list-sum-times.7.svg"']],
     expected: 'ссылается на несуществующий файл' },
   // A picture on two slides: the generator names every slide that embeds it
-  { file: slides, changes: [[/charts\/14-stride-100m\.svg/g, 'charts/none.svg']],
+  { file: slides, changes: sharedPictureLost,
     expected: '«Шаг 1 и шаг 8 на 100 млн чисел» ссылается на несуществующий файл' },
-  { file: slides, changes: [[/charts\/14-stride-100m\.svg/g, 'charts/none.svg']],
-    expected: '«Загадка: те же линии, разное время» ссылается на несуществующий файл' },
+  { file: slides, changes: sharedPictureLost, expected: '«Осталась одна загадка» ссылается на несуществующий файл' },
   { file: 'results/extra/cache-sizes.txt', changes: [[/(perflevel0\.l1dcachesize: )\d+/, '$116384']],
     expected: 'массив из 4000 чисел помещается в L1' },
   { file: overlap, changes: [['Array of 4000 longs', 'Array of 8000 longs']],
@@ -662,28 +853,35 @@ const cases = [
     expected: 'на слайде «Почему шаг 8 быстрее в 9 раз, а не в 8» не хватает чисел' },
   { file: slides, changes: [otherNumber(/(Независимый проход короче сцепленного на )(\d+)/)],
     expected: 'на слайде «Почему шаг 8 быстрее в 9 раз, а не в 8» не хватает чисел' },
-  { file: slides, changes: [otherNumber(/(\*\*×)(\d+(?:,\d)?)(?= медленнее\*\*\n\nпереставили ссылки)/)],
+  { file: slides, changes: [otherNumber(/(\*\*×)(\d+(?:,\d)?)(?= медленнее\*\*)/)],
     expected: 'на слайде «Три акта в числах» не хватает чисел' },
-  { file: slides, changes: [otherNumber(/(\*\*×)(\d+(?:,\d)?)(?= быстрее\*\*\n\nпереход стал предсказуемым)/)],
+  { file: slides, changes: [otherNumber(/(\*\*×)(\d+(?:,\d)?)(?= быстрее\*\*)/)],
     expected: 'на слайде «Три акта в числах» не хватает чисел' },
-  { file: slides, changes: [otherNumber(/(\| `s = \(s \+ a\[i\]\) \^ m` \| )(\d+,\d+)/)],
+  { file: slides, changes: [otherNumber(/(s = \(s \+ a\[i\]\) \^ m<\/code><\/td>\s*<td>[^\n]*<td>)(\d+,\d+)/)],
     expected: 'на слайде «Что изменится, если переставить сложение и XOR?» не хватает чисел' },
-  { file: slides, changes: [otherNumber(/(\| 3 \| \d+(?:,\d+)? мс \| )(\d+(?:,\d+)?)/)],
+  { file: slides, changes: [otherNumber(/(<td>3<\/td><td>\d+(?:,\d+)? мс<\/td><td>)(\d+(?:,\d+)?)/)],
     expected: 'на слайде «Контроль: тот же код с весом 3» не хватает чисел' },
   { file: 'results/jmh/TogglesBench.json',
     changes: [retimed('staticFinal', { weight: '3', size: '10000000' }, fiftyNanoseconds)],
     expected: 'с весом 3 вызов со static final на 10 млн элементов дольше 1 мс». Значения: 0,00005' },
-  { file: slides, changes: [otherNumber(/(После сборки все )(\d+)/)],
-    expected: 'на слайде «Тот же список после молодой сборки мусора» не хватает чисел' },
-  { file: slides, changes: [otherNumber(/(<p class="riddle">Добавили )(\d+)/)],
+  { file: slides, changes: [otherNumber(/(<p class="riddle"[^>]*>Добавили )(\d+)/)],
     expected: 'на слайде «Чего мы пока не знаем» не хватает чисел' },
   { file: slides, changes: [otherNumber(/(Проход стал короче на )(\d+)/)],
     expected: 'на слайде «Чего мы пока не знаем» не хватает чисел' },
   // The generator passes when only the way to write a number or the words around it change
-  { file: slides, changes: [['Адреса проверили: во всех', 'Проверили адреса во всех']], expected: null },
+  { file: slides,
+    changes: [onSlide('Тот же список после молодой сборки мусора', /(объектов лежат )в порядке списка/,
+      '$1в том же порядке, что и список')],
+    expected: null },
+  // A digit inside the name L1 is not a number: the slide passes without both mentions of L1
+  { file: slides,
+    changes: [onSlide('Сколько ждать одно чтение: кэш и память', /кэша L1/g, 'самого быстрого кэша', { times: 2 })],
+    expected: null },
   { file: slides, changes: [[/(\d) %(\.<br>Почему\?)/, '$1%$2']], expected: null },
   { file: slides, changes: [beforeUnit('no space', '')], expected: null },
-  { file: slides, changes: [['Добавили запись `out[0] = 1`', 'Добавили запись `out[5] = 7`']], expected: null },
+  // A number inside inline code is not a number of the text: the slide that keeps an offset only there lacks it
+  { file: slides, changes: [onSlide(frameSlide, /(\(смещение )(\d+)(\) и )/, '$1`$2`$3')],
+    expected: lacks(frameSlide) },
   { file: slides, changes: [noBreakSpacesInNumbers], expected: null },
   { file: slides, changes: [noSpacesInNumbers], expected: null },
   { file: slides, changes: [[/<mark>(\d+,\d+) нс<\/mark>/, '<mark>**$1** нс</mark>']], expected: null },
@@ -700,16 +898,15 @@ const cases = [
     expected: 'на слайде «Сколько ждать одно чтение: кэш и память» не хватает чисел' },
   { file: slides, changes: [otherNumber(/(\| независимые проходы \| [^|]+\| [^|]+\| в )(\d+)/)],
     expected: 'на слайде «Почему шаг 8 быстрее в 9 раз, а не в 8» не хватает чисел' },
-  { file: slides,
-    changes: [['нс при весе 0 —', 'нс без веса —'], ['второй смены на 0 первый', 'второй смены веса первый']],
-    expected: 'на слайде «Вес меняем на ходу» не хватает чисел: «0»' },
   { file: slides, changes: [[/(<mark>\d+,\d+) нс(<\/mark>)/, '$1 мс$2']],
     expected: `не хватает чисел: «${staticZero} нс»` },
   { file: slides, changes: [[/\*\*×(\d)/, '**$1']], expected: 'на слайде «Три акта в числах» не хватает чисел: «×' },
   { file: slides, changes: [[/(\d) %(\.<br>Почему\?)/, '$1$2']],
     expected: 'на слайде «Чего мы пока не знаем» не хватает чисел' },
-  // The table and the line under it name this number, so the slide must show it twice
-  { file: slides, changes: [otherNumber(/(`if`: переход \| случайные \| \d+,\d+ \| )(\d+,\d+)/)],
+  { file: slides, changes: [otherNumber(/(элемент стоит ему )(\d+,\d+)/)],
+    expected: 'на слайде «Цикл с переходом и цикл с cmov в тактах» не хватает чисел' },
+  // The table and the conclusion under it name this number, so the slide must show it twice
+  { file: slides, changes: [otherNumber(/(`if`: переход \| отсортированные \| [^|]+\| )(\d+,\d+)/)],
     expected: '(нужно 2, есть 1)' },
   { file: slides, changes: [[/(## Обход списка до и после сортировки\n)\n(<div class="answer">)/, '$1\nЗамер:\n\n$2']],
     expected: 'стоит не сразу после заголовка и пустой строки' },
@@ -724,28 +921,160 @@ const cases = [
     expected: 'слайдов с заголовком «Три акта в числах»: 0, нужен один', once: true },
   { file: slides, changes: [['## Что унести с собой\n', '## Три акта в числах\n']],
     expected: 'слайдов с заголовком «Три акта в числах»: 2, нужен один' },
+  // The condition of the riddle: the period, the distance and the two times of the pass
+  { file: slides, changes: [onSlide('Чего мы пока не знаем', /(\d\d \d\d)(\d)( итераци)/, nextDigit)],
+    expected: 'на слайде «Чего мы пока не знаем» не хватает чисел' },
+  { file: slides, changes: [onSlide('Чего мы пока не знаем', /(на )(\d+)( байта дальше)/, nextNumber)],
+    expected: 'на слайде «Чего мы пока не знаем» не хватает чисел' },
+  { file: slides, changes: [onSlide('Чего мы пока не знаем', /(дальше: \d+,)(\d)( → )/, nextDigit)],
+    expected: 'на слайде «Чего мы пока не знаем» не хватает чисел' },
+  { file: slides, changes: [onSlide('Чего мы пока не знаем', /( → \d+,)(\d)( мс\.)/, nextDigit)],
+    expected: 'на слайде «Чего мы пока не знаем» не хватает чисел' },
+  // The pairs of the slide about G1: after the collection, before it and with a neighbour on the other side
+  { file: slides, changes: [onSlide(g1Title, /(\d+,)(\d)( млн пар)/, nextDigit)], expected: lacks(g1Title) },
+  { file: slides, changes: [onSlide(g1Title, /(таких пар было )(\d+)($)/m, nextNumber)], expected: lacks(g1Title) },
+  { file: 'results/extra/gc-layout.txt', changes: [pairsAfterNeighbour], expected: lacks(g1Title) },
   // The step 16 stands in the description of the pass and in the name of the section that the slide links to
-  { file: slides, changes: [onSlide('Чего мы пока не знаем', /(шаг(?:ом)? )16(?!\d)/g, '$117', 2)],
+  { file: slides, changes: [onSlide('Чего мы пока не знаем', /(шаг(?:ом)? )16(?!\d)/g, '$117', { times: 2 })],
     expected: 'на слайде «Чего мы пока не знаем» не хватает чисел' },
   { file: 'results/extra/cache-probe.txt', changes: [halfwayGain], expected: `«${shorterBy} %» (нужно` },
-  { file: slides, changes: [otherNumber(/(Адреса проверили: во всех (?:\d+ )*)(\d+)/)],
+  { file: slides,
+    changes: [onSlide('Тот же список после молодой сборки мусора', /(После сборки все )(\d+)( млн)/, nextNumber)],
     expected: 'на слайде «Тот же список после молодой сборки мусора» не хватает чисел' },
-  { file: slides, changes: [otherNumber(/(С большим молодым поколением — )(\d+)/)],
-    expected: 'на слайде «Node.js: тот же обход после сборки мусора» не хватает чисел' },
-  { file: slides, changes: [otherNumber(/(Шкала логарифмическая\.<br>)(\d+(?:,\d+)?)/)],
-    expected: 'на слайде «Вес меняем на ходу» не хватает чисел' },
-  { file: 'results/live/toggle.txt', changes: [fastWindowsMoved],
-    expected: 'на слайде «Вес меняем на ходу» не хватает чисел' },
-  { file: slides, changes: [otherNumber(/(в кэше L1, шаг 8 был быстрее в )(\d+)/)],
-    expected: 'на слайде «Какие линии кэша читает шаг 8» не хватает чисел' },
-  { file: slides, changes: [otherNumber(/(обход с чтением `x` стал в )(\d+)/)],
-    expected: 'на слайде «Node.js: delete у половины объектов» не хватает чисел' },
+  { file: slides, changes: [otherNumber(/(а с большим молодым поколением их там )(\d+)/, { notes: true })],
+    expected: noted },
+  { file: slides,
+    changes: [onSlide('Node.js: поле нужно не всем объектам', /(обход в [\d,]*)(\d)( раз)/, nextDigit)],
+    expected: 'на слайде «Node.js: поле нужно не всем объектам» не хватает чисел' },
   { file: 'results/node/shapes-real.txt', changes: [halfwaySlowdown], expected: `«${roundedUp} раз» (нужно` },
-  { file: slides, changes: [otherNumber(/(общую таблицу, обход в )(\d+(?:,\d)?)/)],
+  { file: 'results/node/shapes-real.txt', changes: [[/^(Суммируем x у )(\d+)( объектов)/, '$12000$3']],
+    expected: 'замер идёт по 1000 объектов' },
+  { file: slides,
+    changes: [onSlide('Почему шаг 8 быстрее в 9 раз, а не в 8', /(чисел \| шаг )(1)( \|)/, nextNumber)],
+    expected: lacks('Почему шаг 8 быстрее в 9 раз, а не в 8') },
+  // The hint with the commands of this slide names the stride 8 too, and it must not hide the change
+  { file: slides, changes: [strideBesideHint], expected: lacks('Шаг 1 и шаг 8 на маленьком массиве') },
+  { file: slides,
+    changes: [onSlide('Большой массив: куда делся выигрыш шага 8?', /(Шаги )(4)( и 8 читают)/, nextNumber)],
+    expected: lacks('Большой массив: куда делся выигрыш шага 8?') },
+  { file: 'results/machine.txt', changes: [shortLine], expected: 'шаги 4 и 8 читают одни и те же линии кэша' },
+  { file: slides, changes: [onSlide('Контроль: тот же код с весом 3', /(<tr><td>)(0)(<\/td>)/, nextNumber)],
+    expected: lacks('Контроль: тот же код с весом 3') },
+  { file: slides,
+    changes: [onSlide('Контроль: тот же код с весом 3', /(<tr data-marpit-fragment><td>)(3)(<\/td>)/, nextNumber)],
+    expected: lacks('Контроль: тот же код с весом 3') },
+  { file: slides, changes: [onSlide('Проверим по машинному коду', /(Вес )(0)( в `static final`)/, nextNumber)],
+    expected: lacks('Проверим по машинному коду') },
+  { file: slides, changes: [onSlide('Три акта в числах', /(C2 убрал цикл с весом )(0)()/, nextNumber)],
+    expected: lacks('Три акта в числах') },
+  { file: slides,
+    changes: [onSlide('Константа, которую можно поменять',
+      /(<code>static final<\/code><\/td><td>константа: с весом )(0)()/, nextNumber)],
+    expected: lacks('Константа, которую можно поменять') },
+  { file: slides,
+    changes: [onSlide('Вес 0.0 в static final double', /(С весом )(0)( в `static final long`)/, nextNumber)],
+    expected: lacks('Вес 0.0 в static final double') },
+  { file: slides,
+    changes: [onSlide('В Node.js на 100 млн чисел шаг 32 медленнее шага 16', /(это шаг )(32)()/, nextNumber)],
+    expected: lacks('В Node.js на 100 млн чисел шаг 32 медленнее шага 16') },
+  ...[/(шаг в )(128)( байт идёт)/, /(шага в )(64)( байта\.)/, /(число занимает )(4)( байта)/, /(байта — шаг )(16)(\.)/]
+    .map(pattern => ({
+      file: slides,
+      changes: [onSlide('В Node.js на 100 млн чисел шаг 32 медленнее шага 16', pattern, nextNumber)],
+      expected: lacks('В Node.js на 100 млн чисел шаг 32 медленнее шага 16'),
+    })),
+  { file: 'results/node/stride.txt', changes: [nodeFarStride(1.1)],
+    expected: 'время шага 32 превышает время шага 16 более чем в 1,15 раза' },
+  { file: slides,
+    changes: [onSlide('На 100 млн чисел шаг 16 медленнее шага 8: что мы знаем',
+      /(при чтении раз в )(\d+)( итераци)/, nextNumber)],
+    expected: lacks('На 100 млн чисел шаг 16 медленнее шага 8: что мы знаем') },
+  { file: slides,
+    changes: [onSlide('На 100 млн чисел шаг 16 медленнее шага 8: что мы знаем', /(и вторую )(\d+)(-байтную)/,
+      nextNumber)],
+    expected: lacks('На 100 млн чисел шаг 16 медленнее шага 8: что мы знаем') },
+  { file: slides,
+    changes: [onSlide('На 100 млн чисел шаг 16 медленнее шага 8: что мы знаем', /(половину тех же )(\d+)( байт:)/,
+      nextNumber)],
+    expected: lacks('На 100 млн чисел шаг 16 медленнее шага 8: что мы знаем') },
+  // Each case changes one parameter of an experiment in the text of a slide
+  { file: slides,
+    changes: [onSlide('Тот же список после молодой сборки мусора', /(молодое поколение )(\d+)( ГБ, пауза)/,
+      nextNumber)],
+    expected: lacks('Тот же список после молодой сборки мусора') },
+  { file: slides,
+    changes: [onSlide('Тот же вес в static final: насколько быстрее?', /(Массив на )(\d+)( млн)/, nextNumber)],
+    expected: lacks('Тот же вес в static final: насколько быстрее?') },
+  { file: slides, changes: [onSlide('Node.js: а что сделает V8?', /(прогрев без )(\d+)()/, nextNumber)],
+    expected: lacks('Node.js: а что сделает V8?') },
+  { file: slides, changes: [onSlide('Как увидеть: размер линии кэша', /(на этом M3 — )(\d+)( байт)/, nextNumber)],
+    expected: lacks('Как увидеть: размер линии кэша') },
+  { file: slides,
+    changes: [onSlide('Время на 128 байт массива при разных шагах', /(- )(\d+)( чисел: шаг вдвое больше)/, nextNumber)],
+    expected: lacks('Время на 128 байт массива при разных шагах') },
+  { file: slides, changes: [onSlide('Итог: процессор', /(на )(\d+)( млн чисел четыре)/, nextNumber)],
+    expected: lacks('Итог: процессор') },
+  { file: slides, changes: [onSlide('Итог: компилятор', /(вес )(0)( в `static final long`)/, nextNumber)],
+    expected: lacks('Итог: компилятор') },
+  { file: slides,
+    changes: [onSlide('Вес 0 в static final: цикла в машинном коде нет', /(после C2, вес )(0)()/, nextNumber)],
+    expected: lacks('Вес 0 в static final: цикла в машинном коде нет') },
+  { file: slides,
+    changes: [onSlide('Вес уже 0, а вызов ещё дорогой', /(меняется каждые )(\d+)( секунды)/, nextNumber)],
+    expected: lacks('Вес уже 0, а вызов ещё дорогой') },
+  { file: slides, changes: [onSlide('Вес уже 0, а вызов ещё дорогой', /(меняется каждые \d+) секунды/, '$1 минуты')],
+    expected: lacks('Вес уже 0, а вызов ещё дорогой') },
+  { file: slides, changes: [onSlide('Вес уже 0, а вызов ещё дорогой', /(как с весом )(\d+)()/, nextNumber)],
+    expected: lacks('Вес уже 0, а вызов ещё дорогой') },
+  { file: slides,
+    changes: [onSlide('Что HotSpot записал во время медленного окна', /(Через )(\d+)( мс)/, nextNumber)],
+    expected: lacks('Что HotSpot записал во время медленного окна') },
+  // The last event of the interpreter moves to each bound of the allowed window
+  { file: trace, changes: [lastEventAfter(1)],
+    expected: 'события интерпретатора для scoreDynamic идут после привязки дольше 0,8 с и меньше 1 с' },
+  { file: trace, changes: [lastEventAfter(0.8)],
+    expected: 'события интерпретатора для scoreDynamic идут после привязки дольше 0,8 с и меньше 1 с' },
+  // The log lines at the end of the summary: a case changes the number or the time in one line,
+  // drops a line or repeats the first one
+  { file: trace, changes: [later(/^(<make_not_entrant .* compile_id='\d+' compiler='c2'.* stamp=')([\d.]+)('\/>)$/m)],
+    expected: sameLogLines },
+  { file: trace, changes: [[/^(<nmethod compile_id=')(\d+)/m, (match, before, id) => before + (Number(id) + 1)]],
+    expected: sameLogLines },
+  { file: trace, changes: [[/^<make_not_entrant .* compile_kind='osr' .*\n/m, '']], expected: sameLogLines },
+  { file: trace, changes: [[/^<make_not_entrant .* compile_id='\d+' compiler='c2'.*\n/m, '']], expected: sameLogLines },
+  // The log line of the last event stands a whole millisecond after the time of the timeline, then before it
+  { file: trace, changes: [loggedLastAfter(0.001)], expected: sameLogLines },
+  { file: trace, changes: [loggedLastAfter(-0.001)], expected: sameLogLines },
+  { file: trace, changes: [[/^(<make_not_entrant .* compile_id=')(\d+)(' compile_kind='osr')/m, nextNumber]],
+    expected: sameLogLines },
+  { file: trace, changes: [later(/^(<make_not_entrant .* compile_kind='osr' .* stamp=')([\d.]+)('\/>)$/m)],
+    expected: sameLogLines },
+  { file: trace, changes: [[/^(<make_not_entrant .*\n)/m, '$1$1']], expected: sameLogLines },
+  { file: trace, changes: [[/^\[[\d.]+s\] DC@0x[0-9a-f]+: set to interpreter: .*\n/m, '']], expected: sameLogLines },
+  { file: trace, changes: [[/^<nmethod .*\n/m, '']], expected: sameLogLines },
+  { file: trace, changes: [[/^[\d.]+: \[loop level=0 \[meetup\.jit\.Scoring\.scoreDynamic\(.*\n/m, '']],
+    expected: sameLogLines },
+  { file: trace,
+    changes: [[/^(<make_not_entrant .* compile_id=')(\d+)/m, (match, before, id) => before + (Number(id) + 1)]],
+    expected: sameLogLines },
+  { file: trace, changes: [later(/^(\[)([\d.]+)(s\] DC@0x[0-9a-f]+: set to interpreter: )/m)], expected: sameLogLines },
+  { file: trace, changes: [later(/^(<nmethod .* stamp=')([\d.]+)('\/>)$/m)], expected: sameLogLines },
+  { file: trace, changes: [later(/^()(\d+\.\d+)(: \[loop level=0 \[meetup\.jit\.Scoring\.scoreDynamic\()/m)],
+    expected: sameLogLines },
+  // A line of the slide with «…» against a line of the file
+  ...[laterPartChanged, textAfterEnd, textBeforeStart]
+    .map(change => ({ file: trace, changes: [change], expected: 'не повторяет results/extra/demo-trace.txt' })),
+  { file: slides, changes: [otherNumber(/(V8 запоминает это для )(\d+)/)],
+    expected: 'на слайде «Node.js: один цикл, разные формы объектов» не хватает чисел' },
+  { file: slides, changes: [otherNumber(/(в линии )(\d+)( байт — это)/)],
+    expected: 'на слайде «Большой массив: куда делся выигрыш шага 8?» не хватает чисел' },
+  { file: slides, changes: [otherNumber(/(байт — это )(\d+)( чисел)/)],
+    expected: 'на слайде «Большой массив: куда делся выигрыш шага 8?» не хватает чисел' },
+  { file: slides, changes: [otherNumber(/(как прочитать `x`: обход в )(\d+(?:,\d)?)/)],
     expected: 'на слайде «Node.js: один цикл, разные формы объектов» не хватает чисел' },
   { file: 'results/node/constant.txt', changes: [storeTimeLowered],
     expected: 'на слайде «Node.js: зачем V8 считает mix» не хватает чисел' },
-  { file: slides, changes: [otherNumber(/(проход ускорился с )(\d+,\d+)/)],
+  { file: slides, changes: [otherNumber(/(Проход ускорился: )(\d+,\d+)/)],
     expected: 'на слайде «Node.js: зачем V8 считает mix» не хватает чисел' },
   { file: 'results/extra/cache-sizes.txt', changes: [[/(perflevel1\.l1dcachesize: )\d+/, '$116384']],
     expected: 'массив из 4000 чисел помещается в L1' },
@@ -781,15 +1110,19 @@ const cases = [
     expected: 'лучшие времена 32 и 48 цепочек различаются меньше чем на 2 %' },
   { file: 'results/extra/cache-probe.txt', changes: [slowerMemory],
     expected: 'на слайде «Сколько ждать одно чтение: кэш и память» не хватает чисел' },
-  { file: 'results/extra/gc-layout.txt',
-    changes: [after(/(after the forced young collection +collections +\d+ +moved +\d+ [^\n]*pass +)([\d.,]+)/,
-      ms => (decimal(ms) - 5).toFixed(2))],
-    expected: 'на слайде «Тот же список после молодой сборки мусора» не хватает чисел' },
-  { file: slides, changes: [otherNumber(/(\*\*Загадка\.\*\* Линии те же, а шаг 1 в )(\d+(?:,\d+)?)/)],
-    expected: 'на слайде «Загадка: те же линии, разное время» не хватает чисел' },
+  { file: 'results/extra/gc-layout.txt', changes: [collectedPassOff],
+    expected: 'время обхода после сборки отличается от суммы времён до и после сортировки, взвешенной по доле' },
+  { file: slides, changes: [otherNumber(/(Почему он в )(\d+(?:,\d+)?)/)],
+    expected: 'на слайде «Осталась одна загадка» не хватает чисел' },
   { file: slides, changes: [otherNumber(/(а идёт лишь в )(\d+(?:,\d+)?)/)],
-    expected: 'на слайде «Какие линии кэша читает шаг 8» не хватает чисел' },
-  { file: slides, changes: [otherNumber(/(время на линию одинаковое, около )(\d+)/)],
+    expected: 'на слайде «Большой массив: куда делся выигрыш шага 8?» не хватает чисел' },
+  { file: slides, changes: [otherNumber(/(32 цепочки читают в )(\d+)/)],
+    expected: 'на слайде «Сколько цепочек чтений идёт одновременно» не хватает чисел' },
+  { file: slides,
+    changes: [onSlide('Время на 128 байт массива при разных шагах', /(шаги 1 и )(2)( идут почти как в кэше)/,
+      nextNumber)],
+    expected: lacks('Время на 128 байт массива при разных шагах') },
+  { file: slides, changes: [otherNumber(/(время держится около )(\d+)/)],
     expected: 'на слайде «Время на 128 байт массива при разных шагах» не хватает чисел' },
   { file: slides, changes: [otherNumber(/(\*\*одна сумма: )(\d+)/)],
     expected: 'на слайде «Четыре суммы в машинном коде» не хватает чисел' },
@@ -864,6 +1197,13 @@ try {
     let changed = fixture ? readFileSync(join(copy, fixture), 'utf8') : original ?? '';
     // A case whose text is gone checks nothing, so it fails
     let stale = null;
+    // A case that waits for a message about a slide checks nothing when no slide has this title any more
+    const about = expected?.match(/на слайде «([^»]+)»/)?.[1];
+    if (about && !slideText.includes(`\n## ${about}\n`)) {
+      failed++;
+      console.log(`STALE ${file}: no slide «${about}»`);
+      continue;
+    }
     for (const change of changes ?? []) {
       const next = typeof change === 'function' ? change(changed) : changed.replace(...change);
       if (next === changed) stale = change;

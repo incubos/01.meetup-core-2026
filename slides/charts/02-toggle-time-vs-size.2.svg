@@ -1,27 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="688" viewBox="0 134 1600 688" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
-<rect x="0" y="134" width="1600" height="688" fill="#fff"/>
-<line x1="190" y1="150" x2="190" y2="690" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
-<line x1="190" y1="690" x2="1280" y2="690" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
-<line x1="190" y1="640" x2="1280" y2="640" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
-<text x="172" y="652" font-size="34" font-weight="400" fill="#64748b" text-anchor="end">1 нс</text>
-<line x1="190" y1="442" x2="1280" y2="442" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
-<text x="172" y="454" font-size="34" font-weight="400" fill="#64748b" text-anchor="end">1 мкс</text>
-<line x1="190" y1="244" x2="1280" y2="244" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
-<text x="172" y="256" font-size="34" font-weight="400" fill="#64748b" text-anchor="end">1 мс</text>
-<text x="300" y="742" font-size="34" font-weight="400" fill="#64748b" text-anchor="middle">1 тыс.</text>
-<text x="720" y="742" font-size="34" font-weight="400" fill="#64748b" text-anchor="middle">100 тыс.</text>
-<text x="1140" y="742" font-size="34" font-weight="400" fill="#64748b" text-anchor="middle">10 млн элементов</text>
-<path d="M300 463.1 L720 330.7 L1140 198.3" fill="none" stroke="#64707d" stroke-width="6" stroke-linejoin="round"/>
-<circle cx="300" cy="463.1" r="12" fill="#64707d"/>
-<circle cx="720" cy="330.7" r="12" fill="#64707d"/>
-<circle cx="1140" cy="198.3" r="12" fill="#64707d"/>
-<text x="530" y="286.70472995355755" font-size="38" font-weight="700" fill="#1f2933" text-anchor="middle">вес в поле объекта</text>
-<text x="1180" y="214.34480967352948" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">4,9 мс</text>
-<path d="M300 662.2 L720 662.2 L1140 661.9" fill="none" stroke="#2563d9" stroke-width="9" stroke-linejoin="round"/>
-<circle cx="300" cy="662.2" r="12" fill="#2563d9"/>
-<circle cx="720" cy="662.2" r="12" fill="#2563d9"/>
-<circle cx="1140" cy="661.9" r="12" fill="#2563d9"/>
-<text x="720" y="626.2300719148886" font-size="38" font-weight="700" fill="#2563d9" text-anchor="middle">вес в static final</text>
-<text x="1180" y="677.9163385735043" font-size="46" font-weight="700" fill="#2563d9" text-anchor="start">0,5 нс</text>
-<text x="50" y="806" font-size="32" fill="#64748b">Время одного вызова, обе оси логарифмические. JMH, OpenJDK 25, Apple M3</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="558" viewBox="0 134 1600 558" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="134" width="1600" height="558" fill="#fff"/>
+<line x1="190" y1="150" x2="190" y2="560" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
+<line x1="190" y1="560" x2="1280" y2="560" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
+<line x1="190" y1="520" x2="1280" y2="520" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
+<text x="172" y="532" font-size="34" font-weight="400" fill="#64748b" text-anchor="end">1 нс</text>
+<line x1="190" y1="370" x2="1280" y2="370" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
+<text x="172" y="382" font-size="34" font-weight="400" fill="#64748b" text-anchor="end">1 мкс</text>
+<line x1="190" y1="220" x2="1280" y2="220" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
+<text x="172" y="232" font-size="34" font-weight="400" fill="#64748b" text-anchor="end">1 мс</text>
+<text x="300" y="612" font-size="34" font-weight="400" fill="#64748b" text-anchor="middle">1 тыс.</text>
+<text x="720" y="612" font-size="34" font-weight="400" fill="#64748b" text-anchor="middle">100 тыс.</text>
+<text x="1140" y="612" font-size="34" font-weight="400" fill="#64748b" text-anchor="middle">10 млн элементов</text>
+<path d="M300 386.0 L720 285.7 L1140 185.4" fill="none" stroke="#64707d" stroke-width="6" stroke-linejoin="round"/>
+<circle cx="300" cy="386.0" r="12" fill="#64707d"/>
+<circle cx="720" cy="285.7" r="12" fill="#64707d"/>
+<circle cx="1140" cy="185.4" r="12" fill="#64707d"/>
+<text x="530" y="241.68540147996782" font-size="38" font-weight="700" fill="#1f2933" text-anchor="middle">вес в поле объекта</text>
+<text x="1180" y="201.41273460115866" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">4,9 мс</text>
+<path d="M300 536.9 L720 536.8 L1140 536.6" fill="none" stroke="#2563d9" stroke-width="9" stroke-linejoin="round"/>
+<circle cx="300" cy="536.9" r="12" fill="#2563d9"/>
+<circle cx="720" cy="536.8" r="12" fill="#2563d9"/>
+<circle cx="1140" cy="536.6" r="12" fill="#2563d9"/>
+<text x="720" y="500.84096357188525" font-size="38" font-weight="700" fill="#2563d9" text-anchor="middle">вес в static final</text>
+<text x="1180" y="552.6032867981094" font-size="46" font-weight="700" fill="#2563d9" text-anchor="start">0,5 нс</text>
+<text x="50" y="676" font-size="32" fill="#64748b">Время одного вызова, обе оси логарифмические. JMH, OpenJDK 25, Apple M3</text>
 </svg>

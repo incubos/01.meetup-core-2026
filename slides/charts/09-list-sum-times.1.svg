@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="582" viewBox="0 164 1600 582" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
-<rect x="0" y="164" width="1600" height="582" fill="#fff"/>
-<text x="576" y="227" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">Java: long[]</text>
-<rect x="600" y="180" width="21.625558981396793" height="70" rx="0" fill="#b8c2cc"/>
-<text x="641.6255589813968" y="231" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">2,7 мс</text>
-<text x="50" y="730" font-size="32" fill="#64748b">Сумма 10 млн чисел. JMH, OpenJDK 25, Serial GC. Node 26: лучший из 7. Apple M3</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="508" viewBox="0 164 1600 508" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="164" width="1600" height="508" fill="#fff"/>
+<text x="716" y="222" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">Java: long[]</text>
+<rect x="740" y="180" width="17.74404839499224" height="60" rx="0" fill="#b8c2cc"/>
+<text x="777.7440483949922" y="226" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">2,7 мс</text>
+<text x="50" y="656" font-size="32" fill="#64748b">Сумма 10 млн чисел. JMH, OpenJDK 25, Serial GC. Node 26: лучший из 7. Apple M3</text>
 </svg>

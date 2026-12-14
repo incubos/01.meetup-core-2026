@@ -1,12 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="480" viewBox="0 144 1600 480" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
-<rect x="0" y="144" width="1600" height="480" fill="#fff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="446" viewBox="0 144 1600 446" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="144" width="1600" height="446" fill="#fff"/>
 <text x="60" y="190" font-size="26" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">o = { x: i, y: 1, z: undefined }</text>
 <text x="60" y="236" font-size="32" font-weight="400" fill="#64748b" text-anchor="start">все поля заданы сразу</text>
 <rect x="1110" y="160" width="53.59628770301624" height="84" rx="0" fill="#2563d9"/>
-<text x="1179.5962877030163" y="218" font-size="42" font-weight="700" fill="#1f2933" text-anchor="start">0,70</text>
-<text x="60" y="340" font-size="26" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">o = i % 2 ? { x: i, z: undefined } : { x: i, y: 1, z: undefined }</text>
-<text x="60" y="386" font-size="32" font-weight="400" fill="#64748b" text-anchor="start">у каждого второго y нет с самого начала</text>
-<rect x="1110" y="310" width="60.48723897911833" height="84" rx="0" fill="#64707d"/>
-<text x="1186.4872389791183" y="368" font-size="42" font-weight="700" fill="#1f2933" text-anchor="start">0,79</text>
-<text x="50" y="608" font-size="32" fill="#64748b">Суммирование полей arr[i].x у 1000 объектов, нс на объект. Node 26, Apple M3</text>
+<text x="1179.5962877030163" y="218" font-size="42" font-weight="700" fill="#1f2933" text-anchor="start">0,70 нс</text>
+<text x="60" y="323" font-size="26" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">o = i % 2 ? { x: i, z: undefined } : { x: i, y: 1, z: undefined }</text>
+<text x="60" y="369" font-size="32" font-weight="400" fill="#64748b" text-anchor="start">у каждого второго y нет с самого начала</text>
+<rect x="1110" y="293" width="60.48723897911833" height="84" rx="0" fill="#64707d"/>
+<text x="1186.4872389791183" y="351" font-size="42" font-weight="700" fill="#1f2933" text-anchor="start">0,79 нс</text>
+<text x="50" y="574" font-size="32" fill="#64748b">Суммирование полей arr[i].x у 1000 объектов, нс на объект. Node 26, Apple M3</text>
 </svg>

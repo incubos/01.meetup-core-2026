@@ -1,0 +1,5 @@
+[6.200s] DC@0x0000000100010100: set to interpreter: {method} {0x000000012f407ae0} 'scoreDynamic' '([J)J' in 'meetup/jit/Scoring': 0x1
+[6.309s] DC@0x0000000100010100: set to compiled: {method} {0x000000012f407ae0} 'scoreDynamic' '([J)J' in 'meetup/jit/Scoring': 0x1
+[9.193s] DC@0x0000000100010100: set to interpreter: {method} {0x000000012f407ae0} 'scoreDynamic' '([J)J' in 'meetup/jit/Scoring': 0x1
+[9.195s] DC@0x0000000100010200: set to interpreter: {method} {0x000000012f407ae0} 'mix' '(J)J' in 'meetup/jit/Scoring': 0x1
+[9.400s] DC@0x0000000100010300: set to compiled: {method} {0x000000012f407ae0} 'scoreDynamic' '([J)J' in 'meetup/jit/Scoring': 0x1

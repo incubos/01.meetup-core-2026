@@ -1,9 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="582" viewBox="0 146 1600 582" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
-<rect x="0" y="146" width="1600" height="582" fill="#fff"/>
-<text x="576" y="198" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">до сортировки:</text>
-<text x="576" y="242" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">память подряд,</text>
-<text x="576" y="286" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">if непредсказуем</text>
-<rect x="600" y="180" width="490.3704097593894" height="100" rx="0" fill="#64707d"/>
-<text x="1110.3704097593895" y="246" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">35,2 мс</text>
-<text x="50" y="712" font-size="32" fill="#64748b">Список на 10 млн, ConditionalMoveLimit=0. JMH, OpenJDK 25, Apple M3</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="352" viewBox="0 164 1600 352" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="164" width="1600" height="352" fill="#fff"/>
+<text x="396" y="224" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">до сортировки</text>
+<rect x="420" y="180" width="251.4720050048151" height="64" rx="0" fill="#64707d"/>
+<text x="691.4720050048151" y="228" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">35,2 мс</text>
+<text x="1070" y="224" font-size="32" font-weight="400" fill="#64748b" text-anchor="start">память подряд, if непредсказуем</text>
+<text x="50" y="500" font-size="32" fill="#64748b">Список на 10 млн, ConditionalMoveLimit=0. JMH, OpenJDK 25, Apple M3</text>
 </svg>

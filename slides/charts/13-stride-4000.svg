@@ -1,40 +1,40 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="760" viewBox="0 66 1600 760" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
-<rect x="0" y="66" width="1600" height="760" fill="#fff"/>
-<text x="760" y="118" font-size="36" font-weight="700" fill="#64748b" text-anchor="start">время прохода, мкс</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="453" viewBox="0 66 1600 453" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="66" width="1600" height="453" fill="#fff"/>
+<text x="760" y="118" font-size="36" font-weight="700" fill="#64748b" text-anchor="start">время прохода</text>
 <line x1="760" y1="160" x2="820" y2="160" stroke="#d64545" stroke-width="7" stroke-linecap="round"/>
-<text x="840" y="170" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">прогноз: время шага 1, делённое на шаг</text>
+<text x="840" y="170" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">ожидание: вдвое меньше чисел — вдвое быстрее</text>
 <rect x="760" y="200" width="34" height="22" rx="0" fill="#2563d9"/>
-<text x="808" y="222" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">шаги 1 и 8 из кода</text>
+<text x="808" y="222" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">шаги 1 и 8</text>
 <rect x="1160" y="200" width="34" height="22" rx="0" fill="#b8c2cc"/>
 <text x="1208" y="222" font-size="32" font-weight="400" fill="#1f2933" text-anchor="start">остальные шаги</text>
-<line x1="76" y1="700" x2="1564" y2="700" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
-<rect x="122.2857142857143" y="230" width="126.85714285714285" height="470" rx="0" fill="#2563d9"/>
-<line x1="107.06285714285715" y1="230" x2="264.36571428571426" y2="230" stroke="#d64545" stroke-width="7" stroke-linecap="round"/>
-<text x="185.71428571428572" y="212" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">1,05</text>
-<text x="185.71428571428572" y="746" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">шаг 1</text>
-<rect x="333.71428571428567" y="468.60108934134814" width="126.85714285714285" height="231.39891065865183" rx="0" fill="#b8c2cc"/>
-<line x1="318.4914285714285" y1="465" x2="475.7942857142857" y2="465" stroke="#d64545" stroke-width="7" stroke-linecap="round"/>
-<text x="397.1428571428571" y="447" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">0,52</text>
-<text x="397.1428571428571" y="746" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">шаг 2</text>
-<rect x="545.1428571428571" y="587.3957715632114" width="126.85714285714285" height="112.60422843678866" rx="0" fill="#b8c2cc"/>
-<line x1="529.92" y1="582.5" x2="687.2228571428572" y2="582.5" stroke="#d64545" stroke-width="7" stroke-linecap="round"/>
-<text x="608.5714285714286" y="564.5" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">0,25</text>
-<text x="608.5714285714286" y="746" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">шаг 4</text>
-<rect x="756.5714285714286" y="648.3690297011482" width="126.85714285714285" height="51.63097029885183" rx="0" fill="#2563d9"/>
-<line x1="741.3485714285714" y1="641.25" x2="898.6514285714286" y2="641.25" stroke="#d64545" stroke-width="7" stroke-linecap="round"/>
-<text x="820" y="623.25" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">0,12</text>
-<text x="820" y="746" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">шаг 8</text>
-<rect x="967.9999999999999" y="677.3537874579622" width="126.85714285714285" height="22.64621254203776" rx="0" fill="#b8c2cc"/>
-<line x1="952.7771428571427" y1="670.625" x2="1110.08" y2="670.625" stroke="#d64545" stroke-width="7" stroke-linecap="round"/>
-<text x="1031.4285714285713" y="652.625" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">0,05</text>
-<text x="1031.4285714285713" y="746" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">шаг 16</text>
-<rect x="1179.4285714285716" y="680.3040316722648" width="126.85714285714285" height="19.69596832773518" rx="0" fill="#b8c2cc"/>
-<line x1="1164.2057142857143" y1="685.3125" x2="1321.5085714285715" y2="685.3125" stroke="#d64545" stroke-width="7" stroke-linecap="round"/>
-<text x="1242.857142857143" y="662.3040316722648" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">0,04</text>
-<text x="1242.857142857143" y="746" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">шаг 32</text>
-<rect x="1390.857142857143" y="691.1519896401038" width="126.85714285714285" height="8.848010359896199" rx="0" fill="#b8c2cc"/>
-<line x1="1375.6342857142856" y1="692.65625" x2="1532.9371428571428" y2="692.65625" stroke="#d64545" stroke-width="7" stroke-linecap="round"/>
-<text x="1454.2857142857142" y="673.1519896401038" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">0,02</text>
-<text x="1454.2857142857142" y="746" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">шаг 64</text>
-<text x="50" y="810" font-size="32" fill="#64748b">Проход по long[] на 4000 чисел. JMH, OpenJDK 25, Apple M3</text>
+<line x1="76" y1="393" x2="1564" y2="393" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
+<rect x="122.2857142857143" y="150" width="126.85714285714285" height="243" rx="0" fill="#2563d9"/>
+<line x1="107.06285714285715" y1="150" x2="264.36571428571426" y2="150" stroke="#d64545" stroke-width="7" stroke-linecap="round"/>
+<text x="185.71428571428572" y="132" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">1,05 мкс</text>
+<text x="185.71428571428572" y="439" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">шаг 1</text>
+<rect x="333.71428571428567" y="273.36183980839917" width="126.85714285714285" height="119.63816019160083" rx="0" fill="#b8c2cc"/>
+<line x1="318.4914285714285" y1="271.5" x2="475.7942857142857" y2="271.5" stroke="#d64545" stroke-width="7" stroke-linecap="round"/>
+<text x="397.1428571428571" y="253.5" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">0,52 мкс</text>
+<text x="397.1428571428571" y="439" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">шаг 2</text>
+<rect x="545.1428571428571" y="334.78121806353266" width="126.85714285714285" height="58.21878193646733" rx="0" fill="#b8c2cc"/>
+<line x1="529.92" y1="332.25" x2="687.2228571428572" y2="332.25" stroke="#d64545" stroke-width="7" stroke-linecap="round"/>
+<text x="608.5714285714286" y="314.25" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">0,25 мкс</text>
+<text x="608.5714285714286" y="439" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">шаг 4</text>
+<rect x="756.5714285714286" y="366.3056898242107" width="126.85714285714285" height="26.694310175789347" rx="0" fill="#2563d9"/>
+<line x1="741.3485714285714" y1="362.625" x2="898.6514285714286" y2="362.625" stroke="#d64545" stroke-width="7" stroke-linecap="round"/>
+<text x="820" y="344.625" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">0,12 мкс</text>
+<text x="820" y="439" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">шаг 8</text>
+<rect x="967.9999999999999" y="381.29142628145706" width="126.85714285714285" height="11.708573718542926" rx="0" fill="#b8c2cc"/>
+<line x1="952.7771428571427" y1="377.8125" x2="1110.08" y2="377.8125" stroke="#d64545" stroke-width="7" stroke-linecap="round"/>
+<text x="1031.4285714285713" y="359.8125" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">0,05 мкс</text>
+<text x="1031.4285714285713" y="439" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">шаг 16</text>
+<rect x="1179.4285714285716" y="382.816765311405" width="126.85714285714285" height="10.183234688594998" rx="0" fill="#b8c2cc"/>
+<line x1="1164.2057142857143" y1="385.40625" x2="1321.5085714285715" y2="385.40625" stroke="#d64545" stroke-width="7" stroke-linecap="round"/>
+<text x="1242.857142857143" y="364.816765311405" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">0,04 мкс</text>
+<text x="1242.857142857143" y="439" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">шаг 32</text>
+<rect x="1390.857142857143" y="388.4253903883941" width="126.85714285714285" height="4.574609611605908" rx="0" fill="#b8c2cc"/>
+<line x1="1375.6342857142856" y1="389.203125" x2="1532.9371428571428" y2="389.203125" stroke="#d64545" stroke-width="7" stroke-linecap="round"/>
+<text x="1454.2857142857142" y="370.4253903883941" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">0,02 мкс</text>
+<text x="1454.2857142857142" y="439" font-size="34" font-weight="400" fill="#1f2933" text-anchor="middle">шаг 64</text>
+<text x="50" y="503" font-size="32" fill="#64748b">Проход по long[] на 4000 чисел. JMH, OpenJDK 25, Apple M3</text>
 </svg>

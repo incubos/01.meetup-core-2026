@@ -1,23 +1,23 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="714" viewBox="0 128 1600 714" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
-<rect x="0" y="128" width="1600" height="714" fill="#fff"/>
-<line x1="56" y1="640" x2="1564" y2="640" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
-<text x="810" y="762" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">размер массива a</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="539" viewBox="0 76 1600 539" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="76" width="1600" height="539" fill="#fff"/>
+<line x1="56" y1="457" x2="1564" y2="457" stroke="#d8dde3" stroke-width="2" stroke-linecap="round"/>
+<text x="60" y="128" font-size="36" font-weight="700" fill="#64748b" text-anchor="start">время одного чтения, нс</text>
 <text x="236.47058823529412" y="180" font-size="36" font-weight="700" fill="#1f9458" text-anchor="middle">помещается в L1</text>
-<rect x="73.23529411764707" y="632.6903553299493" width="61.764705882352935" height="7.309644670050761" rx="0" fill="#1f9458"/>
-<text x="104.11764705882354" y="618.6903553299493" font-size="32" font-weight="700" fill="#1f2933" text-anchor="middle">1,9</text>
-<text x="104.11764705882354" y="682" font-size="32" font-weight="400" fill="#1f2933" text-anchor="middle">16</text>
-<text x="104.11764705882354" y="718" font-size="26" font-weight="400" fill="#64748b" text-anchor="middle">КБ</text>
-<rect x="161.47058823529412" y="632.8045685279188" width="61.764705882352935" height="7.195431472081218" rx="0" fill="#1f9458"/>
-<text x="192.35294117647058" y="618.8045685279188" font-size="32" font-weight="700" fill="#1f2933" text-anchor="middle">1,9</text>
-<text x="192.35294117647058" y="682" font-size="32" font-weight="400" fill="#1f2933" text-anchor="middle">32</text>
-<text x="192.35294117647058" y="718" font-size="26" font-weight="400" fill="#64748b" text-anchor="middle">КБ</text>
-<rect x="249.70588235294122" y="632.9187817258884" width="61.764705882352935" height="7.081218274111676" rx="0" fill="#1f9458"/>
-<text x="280.5882352941177" y="618.9187817258884" font-size="32" font-weight="700" fill="#1f2933" text-anchor="middle">1,9</text>
-<text x="280.5882352941177" y="682" font-size="32" font-weight="400" fill="#1f2933" text-anchor="middle">64</text>
-<text x="280.5882352941177" y="718" font-size="26" font-weight="400" fill="#64748b" text-anchor="middle">КБ</text>
-<rect x="337.94117647058823" y="632.6142131979695" width="61.764705882352935" height="7.385786802030458" rx="0" fill="#1f9458"/>
-<text x="368.8235294117647" y="618.6142131979695" font-size="32" font-weight="700" fill="#1f2933" text-anchor="middle">1,9</text>
-<text x="368.8235294117647" y="682" font-size="32" font-weight="400" fill="#1f2933" text-anchor="middle">128</text>
-<text x="368.8235294117647" y="718" font-size="26" font-weight="400" fill="#64748b" text-anchor="middle">КБ</text>
-<text x="50" y="826" font-size="32" fill="#64748b">Время одного чтения i = a[i], нс. Кэши: L1 128 КБ, L2 16 МБ (sysctl). Apple M3</text>
+<rect x="73.23529411764707" y="453.12026552128077" width="61.764705882352935" height="3.8797344787192505" rx="0" fill="#1f9458"/>
+<text x="104.11764705882354" y="439.12026552128077" font-size="32" font-weight="700" fill="#1f2933" text-anchor="middle">1,9</text>
+<text x="104.11764705882354" y="499" font-size="32" font-weight="400" fill="#1f2933" text-anchor="middle">16</text>
+<text x="104.11764705882354" y="535" font-size="26" font-weight="400" fill="#64748b" text-anchor="middle">КБ</text>
+<rect x="161.47058823529412" y="453.1808863725107" width="61.764705882352935" height="3.8191136274892616" rx="0" fill="#1f9458"/>
+<text x="192.35294117647058" y="439.1808863725107" font-size="32" font-weight="700" fill="#1f2933" text-anchor="middle">1,9</text>
+<text x="192.35294117647058" y="499" font-size="32" font-weight="400" fill="#1f2933" text-anchor="middle">32</text>
+<text x="192.35294117647058" y="535" font-size="26" font-weight="400" fill="#64748b" text-anchor="middle">КБ</text>
+<rect x="249.70588235294122" y="453.2415072237407" width="61.764705882352935" height="3.758492776259274" rx="0" fill="#1f9458"/>
+<text x="280.5882352941177" y="439.2415072237407" font-size="32" font-weight="700" fill="#1f2933" text-anchor="middle">1,9</text>
+<text x="280.5882352941177" y="499" font-size="32" font-weight="400" fill="#1f2933" text-anchor="middle">64</text>
+<text x="280.5882352941177" y="535" font-size="26" font-weight="400" fill="#64748b" text-anchor="middle">КБ</text>
+<rect x="337.94117647058823" y="453.0798516204608" width="61.764705882352935" height="3.9201483795392424" rx="0" fill="#1f9458"/>
+<text x="368.8235294117647" y="439.0798516204608" font-size="32" font-weight="700" fill="#1f2933" text-anchor="middle">1,9</text>
+<text x="368.8235294117647" y="499" font-size="32" font-weight="400" fill="#1f2933" text-anchor="middle">128</text>
+<text x="368.8235294117647" y="535" font-size="26" font-weight="400" fill="#64748b" text-anchor="middle">КБ</text>
+<text x="50" y="599" font-size="32" fill="#64748b">Чтение i = a[i] при разном размере a. Кэши: L1 128 КБ, L2 16 МБ (sysctl). Apple M3</text>
 </svg>

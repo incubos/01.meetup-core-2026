@@ -25,9 +25,10 @@
 # Around the last of them it has the notifications of the back branch counter of main and the first and the last
 # event of the interpreter in scoreDynamic.
 #
-# The last lines are counts around the binding: the last line "set to interpreter" of the call of scoreDynamic.
+# After the timeline the script counts events around the binding.
+# The binding is the last line "set to interpreter" of the inline cache log about the call of scoreDynamic.
 # The window is made of the events of the interpreter in scoreDynamic that are not earlier than 2 ms before the binding.
-# When the logs have no such event, the script ends without the last lines.
+# When the logs have no such event, the script ends without the counts and without the log lines described below.
 # First the script counts the events of the window.
 # It counts the barrier lines from a millisecond before the first event of the window
 # to a millisecond after the last one.
@@ -35,7 +36,16 @@
 # After that it takes the first two notifications that the C1 code of main sent in the two seconds after the binding
 # and counts the events of the window between them.
 # When the log has fewer than two such notifications, the script says so instead.
-# Finally it counts the lines of the inline cache log about scoreDynamic that follow the line of the binding.
+# Then it counts the lines of the inline cache log about scoreDynamic that follow the line of the binding.
+#
+# The summary ends with the log lines of four kinds of events exactly as HotSpot wrote them, in this order:
+# 1. HotSpot made versions not entrant within 3 ms of the binding with the reason "marked for deoptimization".
+#    The script takes them from the compilation log and prints the C2 versions of scoreDynamic for a regular call,
+#    then the OSR versions of main from C2.
+# 2. HotSpot set the call of scoreDynamic to the interpreter: the line of the binding in the log of the inline cache.
+# 3. HotSpot installed a new C2 version of scoreDynamic for a regular call.
+#    The compilation log gives the first one that is not earlier than 2 ms before the binding.
+# 4. The interpreter reported its last loop event in scoreDynamic: the line of the tiered log.
 #
 # Usage: tools/demo-trace-summary.sh <directory with the logs>
 set -euo pipefail
@@ -118,10 +128,14 @@ awk -v addresses="$addresses" '
     }
   }' "$dir/osr.log" "$dir/tiered.log"
 
+# The lines of the inline cache log where HotSpot recorded that it set a call of scoreDynamic to the interpreter
+bindings() {
+    { grep "'scoreDynamic'" "$dir/inlinecache.log" || true; } | { grep 'set to interpreter' || true; }
+}
+
 # The moments when a call of scoreDynamic was set to the interpreter, each with the address of the call.
 # The summary takes the last one as the start of the slow window.
-bounds=$({ grep "'scoreDynamic'" "$dir/inlinecache.log" || true; } | { grep 'set to interpreter' || true; } \
-    | sed -E 's/^\[([0-9.]+)s\] DC@0x([0-9a-f]+):.*/\1=\2/' | tr '\n' ' ')
+bounds=$(bindings | sed -E 's/^\[([0-9.]+)s\] DC@0x([0-9a-f]+):.*/\1=\2/' | tr '\n' ' ')
 if [ -z "$bounds" ]; then
     echo "Вызов scoreDynamic не привязывался к интерпретатору"
     exit 0
@@ -254,3 +268,52 @@ awk -v addresses="$addresses" -v first="$first" -v last="$last" -v before="$befo
 after=$({ grep "'scoreDynamic'" "$dir/inlinecache.log" || true; } \
     | awk '/set to interpreter/ { count = 0; next } { count++ } END { print count + 0 }')
 echo "строк журнала inline cache о scoreDynamic после привязки: $after"
+
+# With the argument "dropped" the function prints the lines of the compilation log about the versions made not entrant.
+# With the argument "fresh" it prints the line of the new version.
+versions() {
+    awk -v bound="$bound" -v wanted="$1" '
+      function field(name,    rest) {
+        rest = $0
+        if (!sub(".* " name "=\x27", "", rest)) return ""
+        sub("\x27.*", "", rest)
+        return rest
+      }
+      /^<nmethod / && field("compiler") == "c2" {
+        entered = field("compile_kind") == "osr"
+        at = field("stamp") + 0
+        if (index($0, "method=\x27meetup.jit.Scoring scoreDynamic ") && !entered) {
+          regular[field("compile_id")] = 1
+          if (at >= bound - 0.002 && (fresh == "" || at < born)) {
+            fresh = $0
+            born = at
+          }
+        }
+        if (index($0, "method=\x27meetup.jit.ToggleLiveDemo main ") && entered) loop[field("compile_id")] = 1
+      }
+      /^<make_not_entrant / && field("reason") == "marked for deoptimization" {
+        away = field("stamp") - bound
+        if (away < 0) away = -away
+        if (away < 0.003) dropped[++count] = $0
+      }
+      END {
+        if (wanted == "fresh") {
+          if (fresh != "") print fresh
+          exit
+        }
+        for (i = 1; i <= count; i++) {
+          $0 = dropped[i]
+          if (field("compile_id") in regular) print
+        }
+        for (i = 1; i <= count; i++) {
+          $0 = dropped[i]
+          if (field("compile_id") in loop) print
+        }
+      }' "$dir/compilation.log"
+}
+echo "строки журналов HotSpot: сброс версий C2, привязка вызова, новая версия scoreDynamic," \
+    "последнее событие цикла в интерпретаторе"
+versions dropped
+bindings | tail -1
+versions fresh
+{ grep -F 'loop level=0 [meetup.jit.Scoring.scoreDynamic(' "$dir/tiered.log" || true; } | tail -1

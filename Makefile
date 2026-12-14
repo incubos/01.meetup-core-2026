@@ -146,6 +146,7 @@ test: ## Тесты проб, скриптов и генератора, нужн
 	tests/xctrace-counts-test.sh
 	tests/slides-fit-test.sh
 	tests/measure-records-test.sh
+	tests/demo-trace-summary-test.sh
 	tests/qr-test.sh
 	node tests/generator-test.mjs
 

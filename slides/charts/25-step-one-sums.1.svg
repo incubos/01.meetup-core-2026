@@ -1,10 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="440" viewBox="0 164 1600 440" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
-<rect x="0" y="164" width="1600" height="440" fill="#fff"/>
-<text x="576" y="234" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">одна сумма</text>
-<rect x="600" y="180" width="780" height="84" rx="0" fill="#64707d"/>
-<text x="1400" y="238" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">26,6 мс</text>
-<text x="576" y="494" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">шаг 8, одна сумма</text>
-<rect x="600" y="440" width="347.15897976074035" height="84" rx="0" fill="#b8c2cc"/>
-<text x="967.1589797607403" y="498" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">11,8 мс</text>
-<text x="50" y="588" font-size="32" fill="#64748b">Проход по long[] на 100 млн чисел. Все варианты за один запуск. Apple M3</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="332" viewBox="0 164 1600 332" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="164" width="1600" height="332" fill="#fff"/>
+<text x="587" y="222" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">одна сумма</text>
+<rect x="611" y="180" width="769" height="60" rx="0" fill="#64707d"/>
+<text x="1400" y="226" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">26,6 мс</text>
+<text x="587" y="398" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">шаг 8, одна сумма</text>
+<rect x="611" y="356" width="342.2631479948837" height="60" rx="0" fill="#b8c2cc"/>
+<text x="973.2631479948836" y="402" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">11,8 мс</text>
+<text x="50" y="480" font-size="32" fill="#64748b">Проход по long[] на 100 млн чисел. Все варианты за один запуск. Apple M3</text>
 </svg>

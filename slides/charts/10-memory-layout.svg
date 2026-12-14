@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="662" viewBox="0 104 1600 662" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
-<rect x="0" y="104" width="1600" height="662" fill="#fff"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="536" viewBox="0 104 1600 536" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="104" width="1600" height="536" fill="#fff"/>
 <text x="369" y="162" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">В порядке добавления</text>
 <text x="30" y="210" font-size="32" font-weight="400" fill="#64748b" text-anchor="start">массив ссылок в ArrayList</text>
 <rect x="30" y="232" width="76" height="62" rx="0" fill="#fff" stroke="#1f2933" stroke-width="2"/>
@@ -18,45 +18,45 @@
 <circle cx="584" cy="263" r="7" fill="#1f2933"/>
 <rect x="632" y="232" width="76" height="62" rx="0" fill="#fff" stroke="#1f2933" stroke-width="2"/>
 <circle cx="670" cy="263" r="7" fill="#1f2933"/>
-<rect x="30" y="382" width="76" height="80" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
-<text x="68" y="433" font-size="30" font-weight="700" fill="#1f2933" text-anchor="middle">1057</text>
-<rect x="116" y="382" width="76" height="80" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
-<text x="154" y="433" font-size="30" font-weight="700" fill="#1f2933" text-anchor="middle">1012</text>
-<rect x="202" y="382" width="76" height="80" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
-<text x="240" y="433" font-size="30" font-weight="700" fill="#1f2933" text-anchor="middle">1093</text>
-<rect x="288" y="382" width="76" height="80" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
-<text x="326" y="433" font-size="30" font-weight="700" fill="#1f2933" text-anchor="middle">1034</text>
-<rect x="374" y="382" width="76" height="80" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
-<text x="412" y="433" font-size="30" font-weight="700" fill="#1f2933" text-anchor="middle">1071</text>
-<rect x="460" y="382" width="76" height="80" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
-<text x="498" y="433" font-size="30" font-weight="700" fill="#1f2933" text-anchor="middle">1008</text>
-<rect x="546" y="382" width="76" height="80" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
-<text x="584" y="433" font-size="30" font-weight="700" fill="#1f2933" text-anchor="middle">1066</text>
-<rect x="632" y="382" width="76" height="80" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
-<text x="670" y="433" font-size="30" font-weight="700" fill="#1f2933" text-anchor="middle">1025</text>
-<line x1="68" y1="263" x2="68" y2="365.4" stroke="#1f9458" stroke-width="5" stroke-linecap="round"/>
-<path d="M68 378 L75.0 361.4 L61.0 361.4 z" fill="#1f9458"/>
-<line x1="154" y1="263" x2="154" y2="365.4" stroke="#1f9458" stroke-width="5" stroke-linecap="round"/>
-<path d="M154 378 L161.0 361.4 L147.0 361.4 z" fill="#1f9458"/>
-<line x1="240" y1="263" x2="240" y2="365.4" stroke="#1f9458" stroke-width="5" stroke-linecap="round"/>
-<path d="M240 378 L247.0 361.4 L233.0 361.4 z" fill="#1f9458"/>
-<line x1="326" y1="263" x2="326" y2="365.4" stroke="#1f9458" stroke-width="5" stroke-linecap="round"/>
-<path d="M326 378 L333.0 361.4 L319.0 361.4 z" fill="#1f9458"/>
-<line x1="412" y1="263" x2="412" y2="365.4" stroke="#1f9458" stroke-width="5" stroke-linecap="round"/>
-<path d="M412 378 L419.0 361.4 L405.0 361.4 z" fill="#1f9458"/>
-<line x1="498" y1="263" x2="498" y2="365.4" stroke="#1f9458" stroke-width="5" stroke-linecap="round"/>
-<path d="M498 378 L505.0 361.4 L491.0 361.4 z" fill="#1f9458"/>
-<line x1="584" y1="263" x2="584" y2="365.4" stroke="#1f9458" stroke-width="5" stroke-linecap="round"/>
-<path d="M584 378 L591.0 361.4 L577.0 361.4 z" fill="#1f9458"/>
-<line x1="670" y1="263" x2="670" y2="365.4" stroke="#1f9458" stroke-width="5" stroke-linecap="round"/>
-<path d="M670 378 L677.0 361.4 L663.0 361.4 z" fill="#1f9458"/>
+<rect x="30" y="332" width="76" height="80" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
+<text x="68" y="383" font-size="30" font-weight="700" fill="#1f2933" text-anchor="middle">1057</text>
+<rect x="116" y="332" width="76" height="80" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
+<text x="154" y="383" font-size="30" font-weight="700" fill="#1f2933" text-anchor="middle">1012</text>
+<rect x="202" y="332" width="76" height="80" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
+<text x="240" y="383" font-size="30" font-weight="700" fill="#1f2933" text-anchor="middle">1093</text>
+<rect x="288" y="332" width="76" height="80" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
+<text x="326" y="383" font-size="30" font-weight="700" fill="#1f2933" text-anchor="middle">1034</text>
+<rect x="374" y="332" width="76" height="80" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
+<text x="412" y="383" font-size="30" font-weight="700" fill="#1f2933" text-anchor="middle">1071</text>
+<rect x="460" y="332" width="76" height="80" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
+<text x="498" y="383" font-size="30" font-weight="700" fill="#1f2933" text-anchor="middle">1008</text>
+<rect x="546" y="332" width="76" height="80" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
+<text x="584" y="383" font-size="30" font-weight="700" fill="#1f2933" text-anchor="middle">1066</text>
+<rect x="632" y="332" width="76" height="80" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
+<text x="670" y="383" font-size="30" font-weight="700" fill="#1f2933" text-anchor="middle">1025</text>
+<line x1="68" y1="263" x2="68" y2="315.4" stroke="#1f9458" stroke-width="5" stroke-linecap="round"/>
+<path d="M68 328 L75.0 311.4 L61.0 311.4 z" fill="#1f9458"/>
+<line x1="154" y1="263" x2="154" y2="315.4" stroke="#1f9458" stroke-width="5" stroke-linecap="round"/>
+<path d="M154 328 L161.0 311.4 L147.0 311.4 z" fill="#1f9458"/>
+<line x1="240" y1="263" x2="240" y2="315.4" stroke="#1f9458" stroke-width="5" stroke-linecap="round"/>
+<path d="M240 328 L247.0 311.4 L233.0 311.4 z" fill="#1f9458"/>
+<line x1="326" y1="263" x2="326" y2="315.4" stroke="#1f9458" stroke-width="5" stroke-linecap="round"/>
+<path d="M326 328 L333.0 311.4 L319.0 311.4 z" fill="#1f9458"/>
+<line x1="412" y1="263" x2="412" y2="315.4" stroke="#1f9458" stroke-width="5" stroke-linecap="round"/>
+<path d="M412 328 L419.0 311.4 L405.0 311.4 z" fill="#1f9458"/>
+<line x1="498" y1="263" x2="498" y2="315.4" stroke="#1f9458" stroke-width="5" stroke-linecap="round"/>
+<path d="M498 328 L505.0 311.4 L491.0 311.4 z" fill="#1f9458"/>
+<line x1="584" y1="263" x2="584" y2="315.4" stroke="#1f9458" stroke-width="5" stroke-linecap="round"/>
+<path d="M584 328 L591.0 311.4 L577.0 311.4 z" fill="#1f9458"/>
+<line x1="670" y1="263" x2="670" y2="315.4" stroke="#1f9458" stroke-width="5" stroke-linecap="round"/>
+<path d="M670 328 L677.0 311.4 L663.0 311.4 z" fill="#1f9458"/>
 <rect x="30" y="232" width="76" height="62" rx="0" fill="none" stroke="#1f2933" stroke-width="6"/>
-<rect x="30" y="382" width="76" height="80" rx="10" fill="none" stroke="#1f2933" stroke-width="6"/>
-<line x1="68" y1="263" x2="68" y2="365.4" stroke="#1f2933" stroke-width="9" stroke-linecap="round"/>
-<path d="M68 378 L75.0 361.4 L61.0 361.4 z" fill="#1f2933"/>
-<text x="30" y="506" font-size="32" font-weight="400" fill="#64748b" text-anchor="start">объекты Long в куче, адреса растут вправо</text>
-<text x="369" y="570" font-size="38" font-weight="700" fill="#1f9458" text-anchor="middle">Обход идёт по памяти подряд</text>
-<line x1="800" y1="140" x2="800" y2="580" stroke="#d8dde3" stroke-width="3" stroke-linecap="round"/>
+<rect x="30" y="332" width="76" height="80" rx="10" fill="none" stroke="#1f2933" stroke-width="6"/>
+<line x1="68" y1="263" x2="68" y2="315.4" stroke="#1f2933" stroke-width="9" stroke-linecap="round"/>
+<path d="M68 328 L75.0 311.4 L61.0 311.4 z" fill="#1f2933"/>
+<text x="30" y="456" font-size="32" font-weight="400" fill="#64748b" text-anchor="start">объекты Long в куче, адреса растут вправо</text>
+<text x="369" y="508" font-size="38" font-weight="700" fill="#1f9458" text-anchor="middle">Обход идёт по памяти подряд</text>
+<line x1="800" y1="140" x2="800" y2="516" stroke="#d8dde3" stroke-width="3" stroke-linecap="round"/>
 <text x="1227" y="162" font-size="42" font-weight="700" fill="#1f2933" text-anchor="middle">После сортировки</text>
 <text x="888" y="210" font-size="32" font-weight="400" fill="#64748b" text-anchor="start">массив ссылок в ArrayList</text>
 <rect x="888" y="232" width="76" height="62" rx="0" fill="#fff" stroke="#1f2933" stroke-width="2"/>
@@ -75,45 +75,45 @@
 <circle cx="1442" cy="263" r="7" fill="#1f2933"/>
 <rect x="1490" y="232" width="76" height="62" rx="0" fill="#fff" stroke="#1f2933" stroke-width="2"/>
 <circle cx="1528" cy="263" r="7" fill="#1f2933"/>
-<rect x="888" y="382" width="76" height="80" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
-<text x="926" y="433" font-size="30" font-weight="700" fill="#1f2933" text-anchor="middle">1057</text>
-<rect x="974" y="382" width="76" height="80" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
-<text x="1012" y="433" font-size="30" font-weight="700" fill="#1f2933" text-anchor="middle">1012</text>
-<rect x="1060" y="382" width="76" height="80" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
-<text x="1098" y="433" font-size="30" font-weight="700" fill="#1f2933" text-anchor="middle">1093</text>
-<rect x="1146" y="382" width="76" height="80" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
-<text x="1184" y="433" font-size="30" font-weight="700" fill="#1f2933" text-anchor="middle">1034</text>
-<rect x="1232" y="382" width="76" height="80" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
-<text x="1270" y="433" font-size="30" font-weight="700" fill="#1f2933" text-anchor="middle">1071</text>
-<rect x="1318" y="382" width="76" height="80" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
-<text x="1356" y="433" font-size="30" font-weight="700" fill="#1f2933" text-anchor="middle">1008</text>
-<rect x="1404" y="382" width="76" height="80" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
-<text x="1442" y="433" font-size="30" font-weight="700" fill="#1f2933" text-anchor="middle">1066</text>
-<rect x="1490" y="382" width="76" height="80" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
-<text x="1528" y="433" font-size="30" font-weight="700" fill="#1f2933" text-anchor="middle">1025</text>
-<line x1="926" y1="263" x2="1343.8277921150288" y2="374.74464207727516" stroke="#d64545" stroke-width="5" stroke-linecap="round"/>
-<path d="M1356 378 L1341.8 366.9 L1338.2 380.5 z" fill="#d64545"/>
-<line x1="1012" y1="263" x2="1012" y2="365.4" stroke="#d64545" stroke-width="5" stroke-linecap="round"/>
-<path d="M1012 378 L1019.0 361.4 L1005.0 361.4 z" fill="#d64545"/>
-<line x1="1098" y1="263" x2="1515.8277921150288" y2="374.74464207727516" stroke="#d64545" stroke-width="5" stroke-linecap="round"/>
-<path d="M1528 378 L1513.8 366.9 L1510.2 380.5 z" fill="#d64545"/>
-<line x1="1184" y1="263" x2="1184" y2="365.4" stroke="#d64545" stroke-width="5" stroke-linecap="round"/>
-<path d="M1184 378 L1191.0 361.4 L1177.0 361.4 z" fill="#d64545"/>
-<line x1="1270" y1="263" x2="937.9499311953124" y2="374.0051102108694" stroke="#d64545" stroke-width="5" stroke-linecap="round"/>
-<path d="M926 378 L943.9 379.4 L939.5 366.1 z" fill="#d64545"/>
-<line x1="1356" y1="263" x2="1434.4540463159328" y2="367.9094805387475" stroke="#d64545" stroke-width="5" stroke-linecap="round"/>
-<path d="M1442 378 L1437.7 360.5 L1426.5 368.9 z" fill="#d64545"/>
-<line x1="1442" y1="263" x2="1280.4744553669923" y2="370.9967304232319" stroke="#d64545" stroke-width="5" stroke-linecap="round"/>
-<path d="M1270 378 L1287.7 374.6 L1279.9 363.0 z" fill="#d64545"/>
-<line x1="1528" y1="263" x2="1110.1722078849712" y2="374.74464207727516" stroke="#d64545" stroke-width="5" stroke-linecap="round"/>
-<path d="M1098 378 L1115.8 380.5 L1112.2 366.9 z" fill="#d64545"/>
+<rect x="888" y="332" width="76" height="80" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
+<text x="926" y="383" font-size="30" font-weight="700" fill="#1f2933" text-anchor="middle">1057</text>
+<rect x="974" y="332" width="76" height="80" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
+<text x="1012" y="383" font-size="30" font-weight="700" fill="#1f2933" text-anchor="middle">1012</text>
+<rect x="1060" y="332" width="76" height="80" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
+<text x="1098" y="383" font-size="30" font-weight="700" fill="#1f2933" text-anchor="middle">1093</text>
+<rect x="1146" y="332" width="76" height="80" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
+<text x="1184" y="383" font-size="30" font-weight="700" fill="#1f2933" text-anchor="middle">1034</text>
+<rect x="1232" y="332" width="76" height="80" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
+<text x="1270" y="383" font-size="30" font-weight="700" fill="#1f2933" text-anchor="middle">1071</text>
+<rect x="1318" y="332" width="76" height="80" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
+<text x="1356" y="383" font-size="30" font-weight="700" fill="#1f2933" text-anchor="middle">1008</text>
+<rect x="1404" y="332" width="76" height="80" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
+<text x="1442" y="383" font-size="30" font-weight="700" fill="#1f2933" text-anchor="middle">1066</text>
+<rect x="1490" y="332" width="76" height="80" rx="10" fill="#d6e4fb" stroke="#2563d9" stroke-width="2"/>
+<text x="1528" y="383" font-size="30" font-weight="700" fill="#1f2933" text-anchor="middle">1025</text>
+<line x1="926" y1="263" x2="1343.541535180013" y2="326.11674369000195" stroke="#d64545" stroke-width="5" stroke-linecap="round"/>
+<path d="M1356 328 L1340.7 318.6 L1338.6 332.5 z" fill="#d64545"/>
+<line x1="1012" y1="263" x2="1012" y2="315.4" stroke="#d64545" stroke-width="5" stroke-linecap="round"/>
+<path d="M1012 328 L1019.0 311.4 L1005.0 311.4 z" fill="#d64545"/>
+<line x1="1098" y1="263" x2="1515.541535180013" y2="326.11674369000195" stroke="#d64545" stroke-width="5" stroke-linecap="round"/>
+<path d="M1528 328 L1512.7 318.6 L1510.6 332.5 z" fill="#d64545"/>
+<line x1="1184" y1="263" x2="1184" y2="315.4" stroke="#d64545" stroke-width="5" stroke-linecap="round"/>
+<path d="M1184 328 L1191.0 311.4 L1177.0 311.4 z" fill="#d64545"/>
+<line x1="1270" y1="263" x2="938.3809177877988" y2="325.66058239474734" stroke="#d64545" stroke-width="5" stroke-linecap="round"/>
+<path d="M926 328 L943.6 331.8 L941.0 318.0 z" fill="#d64545"/>
+<line x1="1356" y1="263" x2="1431.9481211467967" y2="320.4026497039742" stroke="#d64545" stroke-width="5" stroke-linecap="round"/>
+<path d="M1442 328 L1433.0 312.4 L1424.5 323.6 z" fill="#d64545"/>
+<line x1="1442" y1="263" x2="1281.7864448738771" y2="323.5458202511511" stroke="#d64545" stroke-width="5" stroke-linecap="round"/>
+<path d="M1270 328 L1288.0 328.7 L1283.0 315.6 z" fill="#d64545"/>
+<line x1="1528" y1="263" x2="1110.458464819987" y2="326.11674369000195" stroke="#d64545" stroke-width="5" stroke-linecap="round"/>
+<path d="M1098 328 L1115.4 332.5 L1113.3 318.6 z" fill="#d64545"/>
 <rect x="1232" y="232" width="76" height="62" rx="0" fill="none" stroke="#1f2933" stroke-width="6"/>
-<rect x="888" y="382" width="76" height="80" rx="10" fill="none" stroke="#1f2933" stroke-width="6"/>
-<line x1="1270" y1="263" x2="937.9499311953124" y2="374.0051102108694" stroke="#1f2933" stroke-width="9" stroke-linecap="round"/>
-<path d="M926 378 L943.9 379.4 L939.5 366.1 z" fill="#1f2933"/>
-<text x="888" y="506" font-size="32" font-weight="400" fill="#64748b" text-anchor="start">объекты Long в куче, адреса растут вправо</text>
-<text x="1227" y="570" font-size="38" font-weight="700" fill="#d64545" text-anchor="middle">Обход идёт по памяти вразброс</text>
-<rect x="30" y="630" width="1540" height="120" rx="14" fill="#eef1f6"/>
-<text x="800" y="706" font-size="40" font-weight="700" fill="#1f2933" text-anchor="middle">При чтении в кэш попадает целая линия, а не только запрошенное число</text>
+<rect x="888" y="332" width="76" height="80" rx="10" fill="none" stroke="#1f2933" stroke-width="6"/>
+<line x1="1270" y1="263" x2="938.3809177877988" y2="325.66058239474734" stroke="#1f2933" stroke-width="9" stroke-linecap="round"/>
+<path d="M926 328 L943.6 331.8 L941.0 318.0 z" fill="#1f2933"/>
+<text x="888" y="456" font-size="32" font-weight="400" fill="#64748b" text-anchor="start">объекты Long в куче, адреса растут вправо</text>
+<text x="1227" y="508" font-size="38" font-weight="700" fill="#d64545" text-anchor="middle">Обход идёт по памяти вразброс</text>
+<rect x="30" y="544" width="1540" height="80" rx="14" fill="#eef1f6"/>
+<text x="800" y="598" font-size="40" font-weight="700" fill="#1f2933" text-anchor="middle">При чтении в кэш попадает целая линия, а не только запрошенное число</text>
 
 </svg>
