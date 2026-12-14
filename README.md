@@ -199,7 +199,7 @@ jar`. Даже когда JAR актуален, Gradle без демона пр�
 | `make node-deopt` | «Node.js: а что сделает V8?» | V8 выбрасывает код `score` на вызове с 42 | секунды |
 | `make node-shapes` | «Node.js: один цикл, разные формы объектов» | обход с чтением поля при 1, 4, 5 и 8 формах объектов, а с порогом V8 в 5 форм — при 5 и 6 | секунды |
 | `make node-shapes-real` | «Node.js: поле нужно не всем объектам» | время обхода трёх массивов: `y` есть у всех объектов, половина объектов создана без `y`, у половины `y` удалено через `delete` | секунды |
-| `make node-toplevel` | — | время на объект в каждом замере обхода с чтением поля при 1 и 5 формах объектов, по три серии: цикл проходов на верхнем уровне скрипта, он же с флагом V8 `--no-use-osr` и цикл в функции `passes`. Запись лежит в `results/extra/v8-toplevel.txt`, а разбор — в `RESEARCH.md` | секунды |
+| `make node-toplevel` | «Node.js: где стоит цикл проходов» | Время на объект при чтении поля `x` у объектов одной или пяти форм. Для каждого массива — три серии: цикл проходов на верхнем уровне скрипта без флага, там же с `--no-use-osr` и в функции `passes`. Запись в `results/extra/v8-toplevel.txt`, разбор в `RESEARCH.md` | секунды |
 | `make howto` | «Как увидеть самим: память», «Как увидеть самим: компилятор», «Как увидеть: …», «Node.js: а что сделает V8?», «Node.js: те же поля в другом порядке», «Node.js: тот же обход после сборки мусора» | примеры вывода `-Xlog:gc`, JOL, `--trace-gc`, `--trace-opt`, `--trace-deopt`, `%HaveSameMap`, `%HasFastProperties`, `%InYoungGeneration` и `--log-ic` в `results/extra/howto-*`. Вживую строки о `score` показывает `make node-deopt` | секунды |
 
 Единицы времени: JMH печатает их в `ns/op`, `us/op` или `ms/op`. Команды `branch`, `locality`, `locality-branch`,
@@ -272,10 +272,10 @@ make charts
 сверяют: `make charts` завершается с ошибкой, если записи JMH в `results/jmh/` и `results/extra/` сняты разными версиями
 JVM, и называет записи каждой версии. Листинги машинного кода, файлы `howto-*` и запись `v8-toplevel.txt` полный замер
 не обновляет: после смены машины, JDK или Node запустите ещё `make asm`, `make node-asm`, `make node-branch-asm`,
-`make node-toplevel` и `make howto`. `make charts`
-сверяет версию Node в пяти записях: `v8-node-version.txt`, `v8-branch-log.txt`, `howto-node-ic.txt`,
-`howto-node-dictionary.txt` и `howto-node-young.txt`. При расхождении с `results/node/version.txt` он завершается с
-ошибкой. Листинг, который на новой машине снять нельзя, новый замер не подтверждает.
+`make node-toplevel` и `make howto`. `make charts` сравнивает версию Node.js из `results/node/version.txt` с
+версиями из `v8-node-version.txt`, `v8-branch-log.txt`, `howto-node-ic.txt`, `howto-node-dictionary.txt`,
+`howto-node-young.txt` и `v8-toplevel.txt`. При расхождении команда завершается с ошибкой. Листинг, который на новой
+машине снять нельзя, новый замер не подтверждает.
 
 `make charts` проверяет то, на чём держатся выводы доклада: соотношения и порядок величин, числа и ответы на слайдах и
 машинный код. Числа в документах он не сверяет: они взяты из записанного прогона. Генератор строит все графики, которые

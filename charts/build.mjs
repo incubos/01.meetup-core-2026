@@ -38,6 +38,7 @@ const jmhFiles = new Map();
 function targetOf(path) {
   if (path.startsWith('extra/howto-')) return 'make howto';
   if (path.startsWith('extra/v8-branch-') || path.startsWith('extra/asm-v8-with')) return 'make node-branch-asm';
+  if (path === 'extra/v8-toplevel.txt') return 'make node-toplevel';
   if (path.startsWith('extra/v8-') || path.startsWith('extra/asm-v8-')) return 'make node-asm';
   if (path.startsWith('extra/asm-')) return 'make asm';
   return 'make measure';
@@ -2790,6 +2791,31 @@ function slideLines() {
   expect('slides', staticWithWeight3Ms > 1, 'с весом 3 вызов со static final на 10 млн элементов дольше 1 мс',
     staticWithWeight3Ms);
 
+  const toplevelRows = lines('extra/v8-toplevel.txt');
+  const toplevel = toplevelSeries(toplevelRows);
+  const best = times => Math.min(...times);
+  const worst = times => Math.max(...times);
+  const bounds = times =>
+    [`лучшее время ${ru(best(times) / 100, 2)} нс`, `худшее время ${ru(worst(times) / 100, 2)} нс`];
+
+  for (const [shapes, [atTop, withFlag, inFunction]] of toplevel) {
+    expect('slides', worst(atTop) * 100 > best(atTop) * (100 + UNSTEADY_PERCENT),
+      `на верхнем уровне скрипта без флага разброс больше ${UNSTEADY_PERCENT} % от лучшего времени`
+        + ` (форм объектов: ${shapes})`,
+      ...bounds(atTop));
+    expect('slides', worst(withFlag) * 100 < best(withFlag) * (100 + STEADY_PERCENT),
+      `с флагом --no-use-osr разброс меньше ${STEADY_PERCENT} % от лучшего времени (форм объектов: ${shapes})`,
+      ...bounds(withFlag));
+    expect('slides', worst(inFunction) * 100 < best(inFunction) * (100 + STEADY_PERCENT),
+      `в функции разброс меньше ${STEADY_PERCENT} % от лучшего времени (форм объектов: ${shapes})`,
+      ...bounds(inFunction));
+  }
+  expectMeasuredNode('slides', toplevelRows[0],
+    'версия Node.js в записи make node-toplevel совпадает с версией основного замера');
+
+  const span = times => (best(times) === worst(times) ? `${ru(best(times) / 100, 2)} нс`
+    : `${ru(best(times) / 100, 2)}–${ru(worst(times) / 100, 2)} нс`);
+
   const numbered = [
     on('Шаг 1 и шаг 8 на маленьком массиве'),
     `Шаг 8: чисел в 8 раз меньше, идёт ${q5} быстрее`,
@@ -2911,6 +2937,13 @@ function slideLines() {
     'JEP 500',
     on('Node.js: маска вместо умножения'),
     '32-битная маска',
+    on('Node.js: где стоит цикл проходов'),
+    [
+      '| Цикл проходов | Одна форма | Пять форм |',
+      '|---|---|---|',
+      ...['на верхнем уровне скрипта', 'там же с флагом `--no-use-osr`', 'в функции'].map((place, at) =>
+        `| ${place} | ${span(toplevel.get(1)[at])} | ${span(toplevel.get(5)[at])} |`),
+    ].join('\n'),
     on('Node.js: а что сделает V8?'),
     `Тот же сценарий: прогрев без ${trapped}, вызов \`score(${trapped})\` и снова много вызовов.`,
     on('Как увидеть: размер линии кэша'),
@@ -2958,6 +2991,31 @@ function slideLines() {
       + ' Чтения элемента и умножений в цикле больше нет.',
   ];
   return { answers, numbered };
+}
+
+// Spread is the difference between the worst and best times as a percentage of the best time
+const UNSTEADY_PERCENT = 10;
+const STEADY_PERCENT = 5;
+
+// The series follow the order in make node-toplevel: top level, top level with --no-use-osr and inside a function.
+// Times are in hundredths of a nanosecond per object.
+function toplevelSeries(rows) {
+  const series = new Map();
+  for (const row of rows) {
+    const shapes = row.match(/^форм объектов: (\d+)$/)?.[1];
+    if (shapes) series.set(Number(shapes), []);
+    const times = row.match(/^ {2}\S.*? {2,}((?:\d+\.\d\d ?){9})$/)?.[1];
+    if (times) [...series.values()].at(-1)?.push(times.trim().split(' ').map(time => hundredths(Number(time))));
+  }
+
+  for (const shapes of [1, 5]) {
+    const found = series.get(shapes)?.length ?? 0;
+    if (found !== 3) {
+      throw new Error(`В results/extra/v8-toplevel.txt для числа форм ${shapes} найдено серий по девять замеров:`
+        + ` ${found}. Нужно три`);
+    }
+  }
+  return series;
 }
 
 // Checks what the slides and the documents say about the passes of make probe-overlap

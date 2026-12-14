@@ -26,6 +26,7 @@ const emptyListing = 'results/extra/asm-v8-empty-loop.s';
 const trace = 'results/extra/demo-trace.txt';
 const frameStates = 'results/extra/v8-frame-states.txt';
 const qr = 'slides/qr.svg';
+const toplevel = 'results/extra/v8-toplevel.txt';
 const slideText = readFileSync(join(root, slides), 'utf8');
 // The text that the project shows on the slide with a title. It is empty when no slide has the title.
 const shownOn = title => {
@@ -193,6 +194,31 @@ const actHeading = withoutComments(slideText).match(/^# Акт 1\. .+$/m)?.[0];
 const actWith = time => named(`first act: + «${time}»`, text => (
   matchCount(/^# Акт 1\. .+$/m, withoutComments(text)) === 1
     ? outsideComments(piece => piece.replace(/^# Акт 1\. .+$/m, `$& и ${time}`))(text) : text));
+// Leaves unmatched input unchanged so the test runner can report a stale case
+const toplevelTimes = (shapes, series, times, condition) =>
+  named(`${series.name}, shape count ${shapes}: ${condition}`, text => {
+    const rows = text.split('\n');
+    const section = rows.indexOf(`форм объектов: ${shapes}`);
+    const at = section < 0 ? -1
+      : rows.findIndex((row, i) => i > section && i <= section + 3 && row.startsWith(`  ${series.row}`));
+    if (at < 0) return text;
+    rows[at] = rows[at].replace(/(?:\d+\.\d\d ?)+$/, times);
+    return rows.join('\n');
+  });
+const atTop = { row: 'цикл на верхнем уровне', name: 'top level' };
+const withFlag = { row: 'то же с флагом', name: 'top level with flag' };
+const inFunction = { row: 'цикл в функции', name: 'in function' };
+const toplevelSlide = 'Node.js: где стоит цикл проходов';
+const runs = times => times.map(time => time.toFixed(2)).join(' ');
+const bestFirst = (best, others) => runs([best, ...Array(8).fill(others)]);
+const bestLast = (best, others) => runs([...Array(8).fill(others), best]);
+const spreadsAtTop = shapes =>
+  `на верхнем уровне скрипта без флага разброс больше 10 % от лучшего времени (форм объектов: ${shapes})`;
+const steadyWithFlag = shapes =>
+  `с флагом --no-use-osr разброс меньше 5 % от лучшего времени (форм объектов: ${shapes})`;
+const steadyInFunction = shapes => `в функции разброс меньше 5 % от лучшего времени (форм объектов: ${shapes})`;
+const seriesFound = (shapes, found) =>
+  `В results/extra/v8-toplevel.txt для числа форм ${shapes} найдено серий по девять замеров: ${found}. Нужно три`;
 // The heading of the first slide, and a change that adds a line with a year under it
 const talkHeading = withoutComments(slideText).match(/^# .+$/m)?.[0];
 const yearOnFirstSlide = named('first slide: + «2026 год»', text => (
@@ -887,6 +913,37 @@ const cases = [
   // A numeric heading does not hide an extra number in the body of its slide
   { file: slides, changes: [lineOn(takeaway, 'Проверка: 790 мс'), onSlide(takeaway, heading(takeaway), '$&: 789 мс')],
     expected: `лишние числа: ${added('790 мс')}.` },
+  { file: toplevel, changes: [toplevelTimes(1, atTop, bestFirst(0.5, 1), 'best time 0.50 ns')],
+    expected: `${lacks(toplevelSlide)}: ${counted('0,50', { asked: 1, shown: 0 })}` },
+  { file: slides, changes: [onSlide(toplevelSlide, /(\| в функции \| (?:\d,\d\d–)?\d,\d)(\d)( нс)/, nextDigit)],
+    expected: lacks(toplevelSlide) },
+  { file: toplevel, changes: [toplevelTimes(1, atTop, bestFirst(1, 1.1), 'spread at 10 %')],
+    expected: spreadsAtTop(1) },
+  { file: toplevel, changes: [toplevelTimes(5, atTop, bestLast(1, 1.1), 'spread at 10 %')], expected: spreadsAtTop(5) },
+  { file: toplevel, changes: [toplevelTimes(1, withFlag, bestFirst(3, 3.15), 'spread at 5 %')],
+    expected: steadyWithFlag(1) },
+  { file: toplevel, changes: [toplevelTimes(5, withFlag, bestLast(3, 3.15), 'spread at 5 %')],
+    expected: steadyWithFlag(5) },
+  { file: toplevel, changes: [toplevelTimes(1, inFunction, bestFirst(3, 3.15), 'spread at 5 %')],
+    expected: steadyInFunction(1) },
+  { file: toplevel, changes: [toplevelTimes(5, inFunction, bestLast(3, 3.15), 'spread at 5 %')],
+    expected: steadyInFunction(5) },
+  // The spread checks pass, so the generator reaches the comparison with the slide
+  { file: toplevel, changes: [toplevelTimes(1, atTop, bestFirst(1, 1.11), 'spread at 11 %')],
+    expected: lacks(toplevelSlide) },
+  { file: toplevel, changes: [toplevelTimes(1, withFlag, bestFirst(1, 1.04), 'spread at 4 %')],
+    expected: lacks(toplevelSlide) },
+  { file: toplevel, changes: [toplevelTimes(1, inFunction, bestFirst(1, 1.04), 'spread at 4 %')],
+    expected: lacks(toplevelSlide) },
+  { file: toplevel, changes: [toplevelTimes(1, inFunction, runs(Array(8).fill(1)), '8 runs')],
+    expected: seriesFound(1, 2) },
+  { file: toplevel, changes: [toplevelTimes(5, inFunction, runs(Array(10).fill(1)), '10 runs')],
+    expected: seriesFound(5, 2) },
+  { file: toplevel, changes: [['форм объектов: 5\n', 'форм объектов: 6\n']], expected: seriesFound(5, 0) },
+  { file: toplevel, changes: null,
+    expected: 'Нет результатов в results/extra/v8-toplevel.txt: сначала нужен замер, make node-toplevel' },
+  { file: toplevel, changes: [[/^Node v[\d.]+/, 'Node v1.0.0']],
+    expected: 'версия Node.js в записи make node-toplevel совпадает с версией основного замера' },
   // The table of the list with a condition: its size, every time of its three rows and the ratio
   { file: slides, changes: [onSlide(listSlide, /(Список на )(\d+)( млн)/, nextNumber)], expected: lacks(listSlide) },
   { file: slides, changes: [onSlide(listSlide, /(добавления \| [\d,]*)(\d)( мс \|)/, nextDigit)],
