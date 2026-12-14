@@ -97,8 +97,8 @@ TRACE := build/trace
 	check-tools results/machine.txt charts test qr toggle trust flags demo demo-jit branch locality locality-branch \
 	gc-serial gc-g1 stride-4000 stride-100m probe steady \
 	native native-baked demo-trace asm howto slides-fit probe-cache probe-overlap probe-gc probe-misses probe-branches \
-	node-constant node-asm node-branch-asm node-shapes node-shapes-real node-branch node-locality node-stride node-deopt \
-	measure-vectorized measure-vector-sums clean
+	node-constant node-asm node-branch-asm node-shapes node-shapes-real node-toplevel node-branch node-locality \
+	node-stride node-deopt measure-vectorized measure-vector-sums clean
 
 help: ## Показать этот список
 	@awk -F ':.*## ' '/^[a-z0-9-]+:.*## / { printf "  make %-18s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
@@ -570,6 +570,13 @@ node-shapes: ## Компилятор, Node: обход при 1, 4, 5 и 8 фо�
 
 node-shapes-real: ## Компилятор, Node: обход массивов, где y есть у всех, не задано у половины или удалено у половины
 	node node/shapes-real.js
+
+# The target node-toplevel records the version of Node because make measure does not run this experiment
+node-toplevel: ## Компилятор, Node: сравнить время обхода на верхнем уровне скрипта и в функции. Запись: results/extra/
+	@mkdir -p $(NEW) results/extra
+	@set -e -o pipefail; \
+	{ node --version | sed 's/^/Node /'; node node/toplevel.js; } | tee $(NEW)/v8-toplevel.txt; \
+	mv $(NEW)/v8-toplevel.txt results/extra/v8-toplevel.txt
 
 # The filter hides the lines about getX because a later slide shows them from a record
 node-deopt: ## Компилятор, Node: V8 выбрасывает код score на вызове с 42
