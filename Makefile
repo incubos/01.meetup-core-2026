@@ -531,6 +531,7 @@ node-constant: ## Компилятор, Node: цикл остаётся даже
 # The listings are for ARM64: the tool counts 4 bytes for an instruction.
 # Two more runs, one for each of two loops, write the graphs of TurboFan into build/v8,
 # and tools/v8-frame-states.mjs prints what the frame states of the overflow checks hold.
+# Each run of node/shapes.js prints the machine code for passes with one, four or five object shapes.
 # The recipe moves the files from build/v8 to results/extra/ at its end, so a failed step keeps the earlier records.
 node-asm: ## Компилятор, Node: машинный код циклов V8, журнал оптимизаций и состояния кадра в results/extra/
 	@test "$$(node -p process.arch)" = arm64 || \
@@ -538,10 +539,16 @@ node-asm: ## Компилятор, Node: машинный код циклов V8
 	@mkdir -p build/v8 results/extra
 	@set -e -o pipefail; \
 	node --version > build/v8/v8-node-version.txt; \
-	for loop in literalZero:literal-zero emptyLoop:empty-loop fromParam:from-param zeroAndStore:zero-and-store; do \
+	for loop in literalZero:literal-zero emptyLoop:empty-loop fromParam:from-param fromConst:from-const \
+			zeroAndStore:zero-and-store; do \
 		MASK=0 node --no-use-osr --print-opt-code --print-opt-code-filter=$${loop%%:*} node/constant.js \
 			> build/v8/$${loop#*:}.txt; \
 		tools/v8-listing.sh $${loop%%:*} < build/v8/$${loop#*:}.txt > build/v8/asm-v8-$${loop#*:}.s; \
+	done; \
+	for kinds in 1 4 5; do \
+		node --no-use-osr --print-opt-code --print-opt-code-filter=passes node/shapes.js $$kinds \
+			> build/v8/shapes-$$kinds.txt; \
+		tools/v8-listing.sh passes < build/v8/shapes-$$kinds.txt > build/v8/asm-v8-shapes-$$kinds.s; \
 	done; \
 	MASK=0 node --trace-opt --trace-deopt node/constant.js \
 		| grep -E 'literalZero|emptyLoop|fromParam|zeroAndStore' \
@@ -554,8 +561,9 @@ node-asm: ## Компилятор, Node: машинный код циклов V8
 		tools/v8-frame-states.mjs build/v8/turbo-$$loop-*.json build/v8/bytecode-$$loop.txt; \
 	done > build/v8/v8-frame-states.txt; \
 	mv build/v8/asm-v8-literal-zero.s build/v8/asm-v8-empty-loop.s build/v8/asm-v8-from-param.s \
-		build/v8/asm-v8-zero-and-store.s build/v8/v8-frame-states.txt build/v8/v8-trace-opt.txt \
-		build/v8/v8-node-version.txt results/extra/
+		build/v8/asm-v8-from-const.s build/v8/asm-v8-zero-and-store.s build/v8/asm-v8-shapes-1.s \
+		build/v8/asm-v8-shapes-4.s build/v8/asm-v8-shapes-5.s build/v8/v8-frame-states.txt \
+		build/v8/v8-trace-opt.txt build/v8/v8-node-version.txt results/extra/
 
 # The seed that node/branch.js gives to its child processes
 BRANCH_SEED := --random-seed=42
@@ -584,7 +592,7 @@ node-branch-asm: ## Процессор, Node: машинный код цикло
 node-shapes: ## Компилятор, Node: обход при 1, 4, 5 и 8 формах объектов, а с порогом V8 в 5 форм — при 5 и 6
 	node node/shapes.js
 
-node-shapes-real: ## Компилятор, Node: обход массивов, где y есть у всех, не задано у половины или удалено у половины
+node-shapes-real: ## Компилятор, Node: обход массивов, где b есть у всех, не задано у половины или удалено у половины
 	node node/shapes-real.js
 
 # The target node-toplevel records the version of Node because make measure does not run this experiment

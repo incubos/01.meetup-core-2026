@@ -6,5 +6,5 @@
 <text x="587" y="398" font-size="36" font-weight="400" fill="#1f2933" text-anchor="end">шаг 8, одна сумма</text>
 <rect x="611" y="356" width="342.2631479948837" height="60" rx="0" fill="#b8c2cc"/>
 <text x="973.2631479948836" y="402" font-size="46" font-weight="700" fill="#1f2933" text-anchor="start">11,8 мс</text>
-<text x="50" y="480" font-size="32" fill="#64748b">Проход по long[] на 100 млн чисел. Все варианты за один запуск. Apple M3</text>
+<text x="50" y="480" font-size="32" fill="#64748b">Проход по long[] на 100 млн чисел. Проба make probe-cache, Apple M3</text>
 </svg>

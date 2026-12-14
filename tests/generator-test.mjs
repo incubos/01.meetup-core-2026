@@ -23,6 +23,7 @@ const sumListing = { file: 'results/extra/asm-vector-sum.s', fixture: 'tests/fix
 const overlap = 'results/extra/overlap-probe.txt';
 const storeListing = 'results/extra/asm-v8-zero-and-store.s';
 const emptyListing = 'results/extra/asm-v8-empty-loop.s';
+const constListing = 'results/extra/asm-v8-from-const.s';
 const trace = 'results/extra/demo-trace.txt';
 const frameStates = 'results/extra/v8-frame-states.txt';
 const qr = 'slides/qr.svg';
@@ -73,11 +74,11 @@ const otherNumber = (pattern, { notes = false } = {}) => named(`${pattern} → a
   return notes ? changed(text) : outsideComments(changed)(text);
 });
 
-// Two times in nanoseconds: without y from creation and after delete.
+// Two times in nanoseconds: without b from creation and after delete.
 // The exact ratio of the second time to the first is key - 0.5, and the ratio of the two doubles is slightly less:
 // 2.21 / 0.34 gives 6.499999999999999, and 2.55 / 0.34 gives 7.499999999999999.
 const belowHalf = { 7: ['0.34', '2.21'], 8: ['0.34', '2.55'] };
-const halfwaySlowdown = named(`time after delete = ${roundedUp - 0.5} × time without y from creation`, text => {
+const halfwaySlowdown = named(`time after delete = ${roundedUp - 0.5} × time without b from creation`, text => {
   // Without the slide the case is stale
   if (!deleteSlide) return text;
   const [created, deleted] = belowHalf[roundedUp];
@@ -91,12 +92,12 @@ const shapesTime = ({ of, from, times }) => steady(named(`time[${of}] ≈ ${time
   return text.replace(new RegExp(`(форм объектов: ${of} +)[\\d.]+`), `$1${(time * times).toFixed(2)}`);
 }));
 
-// Sets the three times in the record of node/shapes-real.js: all fields set, y absent from creation, y deleted
+// Sets the three times in the record of node/shapes-real.js: all fields set, b absent from creation, b deleted
 const realTimes = (name, { whole, created, deleted }) => steady(named(name, text => text
   .replace(/(все поля заданы сразу +)[\d.]+/, `$1${whole}`)
   .replace(/(поле не задано сразу +)[\d.]+/, `$1${created}`)
   .replace(/(поле удалено через delete +)[\d.]+/, `$1${deleted}`)));
-const createdWithoutAsAfterDelete = steady(named('time without y from creation = time after delete', text => text
+const createdWithoutAsAfterDelete = steady(named('time without b from creation = time after delete', text => text
   .replace(/(поле не задано сразу +)[\d.]+/, `$1${text.match(/поле удалено через delete +([\d.]+)/)[1]}`)));
 const storeTimeLowered = steady(named('time of loop with store − 0.01 ms', text => text.replace(
   /(литерал 0 и запись в массив +)([\d.]+)/, (match, before, time) => before + (Number(time) - 0.01).toFixed(2))));
@@ -119,7 +120,7 @@ const onSlide = (title, pattern, to, { times = 1 } = {}) => named(`${title}: ${p
 function matchCount(pattern, text) {
   return [...text.matchAll(new RegExp(pattern.source, [...new Set(`${pattern.flags}g`)].join('')))].length;
 }
-// Two slides show the chart of the large array. When its file is missing, the generator must name both slides.
+// The test substitutes the same missing picture on two slides. The generator must name both.
 const sharedPictureLost = ['Шаг 1 и шаг 8 на 100 млн чисел', 'Осталась одна загадка']
   .map(title => onSlide(title, /charts\/14-stride-100m\.svg/, 'charts/none.svg'));
 // Changes the stride in the text of a slide whose hint with the commands names the same stride.
@@ -153,8 +154,6 @@ const nextNumber = (match, before, number, after) => before + (Number(number) + 
 const nextDigit = (match, before, digit, after) => before + (Number(digit) + 1) % 10 + after;
 const noBreakSpacesInNumbers = named('no-break spaces inside numbers',
   outsideComments(text => text.replace(/(?<=\d) (?=\d{3}(?!\d))/g, '\u00a0')));
-const listSlide = 'Список с if: без флага и с ConditionalMoveLimit=0';
-const frameSlide = 'Node.js: откуда продолжит интерпретатор';
 const lacks = title => `на слайде «${title}» не хватает чисел`;
 const counted = (number, { asked, shown }) => `«${number}» (нужно ${asked}, есть ${shown})`;
 // A number that the generator does not expect and the slide shows once
@@ -208,7 +207,6 @@ const toplevelTimes = (shapes, series, times, condition) =>
 const atTop = { row: 'цикл на верхнем уровне', name: 'top level' };
 const withFlag = { row: 'то же с флагом', name: 'top level with flag' };
 const inFunction = { row: 'цикл в функции', name: 'in function' };
-const toplevelSlide = 'Node.js: где стоит цикл проходов';
 const runs = times => times.map(time => time.toFixed(2)).join(' ');
 const bestFirst = (best, others) => runs([best, ...Array(8).fill(others)]);
 const bestLast = (best, others) => runs([...Array(8).fill(others), best]);
@@ -227,8 +225,9 @@ const yearOnFirstSlide = named('first slide: + «2026 год»', text => (
 // The title of the bonus slide about G1 holds a measured share, so the cases take the title from the slides.
 // Without such a slide the cases name the start of the title that they looked for.
 const g1Title = slideText.match(/^## (G1 по умолчанию перенёс [^\n]+)$/m)?.[1] ?? 'G1 по умолчанию перенёс …';
-// Moves the bytecode offset of every Inc in the record of the frame states by one
-const incOffsetMoved = named('offset of Inc + 1', text => text.replace(/(откат к байткоду )(\d+)(: Inc)/g, nextNumber));
+// Increments the bytecode offset for each occurrence of the named instruction in the recorded frame states
+const offsetMoved = command => named(`offset of ${command} + 1`,
+  text => text.replace(new RegExp(`(откат к байткоду )(\\d+)(: ${command})`, 'g'), nextNumber));
 // Adds half a million pairs to the counter «next after» of the row after the forced collection.
 // The run is the one of G1 with the default young generation, and the row is the fifth line after its JVM arguments.
 const pairsAfterNeighbour = named('G1: next after + 500000', text => text.replace(
@@ -487,12 +486,20 @@ const loggedLastAfter = seconds => named(
 // Adds four milliseconds to the time that the pattern captures between its two other groups
 const later = pattern => [pattern, (match, before, time, rest) =>
   before + (Number(time) + 0.004).toFixed(time.split('.')[1].length) + rest];
-// Replaces the instruction at the target of the backward cbz of the emptyLoop listing: the first one of its loop.
-// The read of the byte stays in the loop.
-const atLoopStart = instruction => named(`emptyLoop: ${instruction} at start of loop`, text => {
+// Replaces the instruction targeted by the first cbz that tests a W register
+const firstOfLoop = (listing, instruction) => named(`${listing}: ${instruction} at start of loop`, text => {
   const start = text.match(/: cbz w\d+, #(\+0x[0-9a-f]+)$/m)?.[1];
   return start ? text.replace(new RegExp(`^(\\${start}: ).*$`, 'm'), (match, address) => address + instruction) : text;
 });
+// Replaces the instruction before the loop that this cbz closes or the instruction after the cbz
+const besideLoop = (listing, side, instruction) => named(`${listing}: ${instruction} ${side} loop`, text => {
+  const jump = text.match(/^\+0x[0-9a-f]+: cbz w\d+, #\+0x([0-9a-f]+)\n\+(0x[0-9a-f]+): /m);
+  if (!jump) return text;
+  const at = side === 'before' ? `0x${(parseInt(jump[1], 16) - 4).toString(16)}` : jump[2];
+  return text.replace(new RegExp(`^(\\+${at}: ).*$`, 'm'), (match, address) => address + instruction);
+});
+// In the emptyLoop listing the read of the byte stays in the loop
+const atLoopStart = instruction => firstOfLoop('emptyLoop', instruction);
 // After the comparison of sp the emptyLoop listing loads the compared register once more, from another field
 const limitRegisterReloaded = named('emptyLoop: compared register loaded again after cmp sp', text => {
   const register = text.match(/: cmp sp, (x\d+)$/m)?.[1];
@@ -523,15 +530,6 @@ const tenthSlower = time => time * 1.1;
 const fiftyNanoseconds = () => 50;
 // A time of the step 16 that is 5 % below the time of the step 8 on the same 100 million longs
 const belowStepEight = () => score('StrideBench', 'stride8', { size: '100000000' }) * 0.95;
-// After the sort the default loop over the list takes 15 % longer or 15 % less than the loop with cmov forbidden.
-// After the collection the loop with cmov forbidden takes 10 % longer than the default one.
-const aboveBranchy = () => listTime('sumIfLargeBranchy', 'SORTED') * 1.15;
-const belowBranchy = () => listTime('sumIfLargeBranchy', 'SORTED') * 0.85;
-const aboveDefault = () => listTime('sumIfLarge', 'SORTED_THEN_YOUNG_GC') * 1.1;
-// The recorded time of a loop over the list of 10 million objects
-function listTime(benchmark, order) {
-  return score('LocalityBench', benchmark, { order, size: '10000000' });
-}
 // Rounds a number to six significant digits, as the generator does in its messages
 const sixDigits = value => String(Number(value.toPrecision(6))).replace('.', ',');
 
@@ -566,6 +564,20 @@ const slowerPasses = named('all pass times × 2', text => text.replace(
 const longerIndependent = named('step 2: independent = chained + 50 ns',
   text => withPasses(text, 2, passesOf(text, 2)[1] + 50, passesOf(text, 2)[1]));
 const noWorkWithStore = 'в листинге zeroAndStore найден цикл, и в циклах нет ни умножений, ни загрузок, кроме ldurb';
+const sameAsLiteral = 'в основных циклах fromConst и literalZero совпадают все инструкции и их операнды';
+const otherMultiplicand = named('next register as middle operand of every mul',
+  text => text.replace(/(mul w\d+, w)(\d+)(?=, w\d+)/g, (match, before, register) => before + (Number(register) + 1)));
+// The main loop of fromConst reads a byte and jumps back if the byte is zero: the change renames the register of both
+const otherByteRegister = named('fromConst: next register in byte read and cbz', text => text.replace(
+  /(ldurb w)(\d+)(, \[x\d+, #-?\d+\]\n\+0x[0-9a-f]+: cbz w)\2(?=, #\+0x[0-9a-f]+$)/m,
+  (match, load, register, jump) => load + (Number(register) + 1) + jump + (Number(register) + 1)));
+const otherShift = named('next shift amount of first eor',
+  text => text.replace(/(eor w\d+, w\d+, w\d+, lsr #)(\d+)/, (match, before, shift) => before + (Number(shift) + 1)));
+// Adds 8 to the target of the jump that the pattern captures after its first group
+const otherTarget = (name, pattern) => named(name, text => text.replace(pattern,
+  (match, before, target) => before + (parseInt(target, 16) + 8).toString(16)));
+const otherMultiplier = named('next register as last operand of every mul',
+  text => text.replace(/(mul w\d+, w\d+, w)(\d+)/g, (match, before, register) => before + (Number(register) + 1)));
 const keepsMixed = 'в literalZero проверки переполнения i++ ведут к команде BitwiseAndSmi [0] и хранят результат mix';
 const keepsNoProduct = 'в zeroAndStore проверки переполнения i++ ведут к команде Inc, и среди значений состояния'
   + ' кадра нет Mul';
@@ -679,11 +691,11 @@ const cases = [
     expected: 'от 0,40 до 0,55 на элемент' },
   { file: 'results/extra/howto-node-dictionary.txt', changes: [[/(delete +в режиме словаря )500/, '$10']],
     expected: 'в режиме словаря все 500 объектов после delete и только они', args: ['24'] },
-  { file: 'results/extra/howto-node-dictionary.txt', changes: [[/(delete [^\n]*из них без y )500/, '$10']],
+  { file: 'results/extra/howto-node-dictionary.txt', changes: [[/(delete [^\n]*из них без b )500/, '$10']],
     expected: 'в режиме словаря все 500 объектов после delete и только они', args: ['24'] },
-  { file: 'results/extra/howto-node-dictionary.txt', changes: [[/(все поля заданы сразу [^\n]*всего без y )0/, '$11']],
+  { file: 'results/extra/howto-node-dictionary.txt', changes: [[/(все поля заданы сразу [^\n]*всего без b )0/, '$11']],
     expected: 'в режиме словаря все 500 объектов после delete и только они', args: ['24'] },
-  { file: 'results/extra/howto-node-dictionary.txt', changes: [[/(delete [^\n]*всего без y )500/, '$1600']],
+  { file: 'results/extra/howto-node-dictionary.txt', changes: [[/(delete [^\n]*всего без b )500/, '$1600']],
     expected: 'в режиме словаря все 500 объектов после delete и только они', args: ['24'] },
   { file: 'results/extra/howto-jol.txt', changes: [after(/(Instance size: )\d+/, '32')],
     expected: '«32 байта» (нужно' },
@@ -699,7 +711,8 @@ const cases = [
     expected: 'Документы называют слайды, которых нет' },
   ...['AUTHORING.md', 'ANSWERS.md'].map(file => ({ file, changes: [quoteUnknownSlide], expected: UNKNOWN_SLIDE })),
   { file: 'ANSWERS.md', changes: [quoteUnknownSecondSlide], expected: UNKNOWN_SLIDE },
-  { file: slides, changes: [otherNumber(/(\| cmov \(по умолчанию\) \| случайные \| меньше 0,001 \| )(\d,\d)/)],
+  { file: slides,
+    changes: [otherNumber(/(<td>cmov \(по умолчанию\)<\/td><td>случайные<\/td><td>меньше 0,001<\/td><td>)(\d,\d)/)],
     expected: 'на слайде «Цикл с переходом и цикл с cmov в тактах» не хватает чисел' },
   { file: slides, changes: [['- **B** Примерно в 4 раза\n- **C** Примерно в 2 раза',
     '- **B** Примерно в 2 раза\n- **C** Примерно в 4 раза']],
@@ -788,12 +801,12 @@ const cases = [
   { file: 'results/extra/howto-node-dictionary.txt', changes: [[/(не задано сразу +в режиме словаря )0/, '$1500']],
     expected: 'в режиме словаря все 500 объектов после delete и только они', args: ['24'] },
   { file: 'results/extra/howto-node-dictionary.txt',
-    changes: [[/(не задано сразу +в режиме словаря )0( из 1000, из них без y )0/, '$1500$2500']],
+    changes: [[/(не задано сразу +в режиме словаря )0( из 1000, из них без b )0/, '$1500$2500']],
     expected: 'в режиме словаря все 500 объектов после delete и только они', args: ['24'] },
-  { file: 'results/extra/howto-node-dictionary.txt', changes: [[/(не задано сразу [^\n]*всего без y )500/, '$10']],
+  { file: 'results/extra/howto-node-dictionary.txt', changes: [[/(не задано сразу [^\n]*всего без b )500/, '$10']],
     expected: 'в режиме словаря все 500 объектов после delete и только они', args: ['24'] },
-  { file: 'results/extra/howto-node-dictionary.txt', changes: [[/(не задано сразу [^\n]*), всего без y 500/, '$1']],
-    expected: 'всего без y N», есть «поле не задано сразу', args: ['24'] },
+  { file: 'results/extra/howto-node-dictionary.txt', changes: [[/(не задано сразу [^\n]*), всего без b 500/, '$1']],
+    expected: 'всего без b N», есть «поле не задано сразу', args: ['24'] },
   // In doubles 0.74 * 1.5 is 1.1099999999999999, so the check 1.11 > 0.74 * 1.5 wrongly passes
   { file: 'results/node/shapes-real.txt',
     changes: [realTimes(
@@ -801,11 +814,11 @@ const cases = [
     expected: 'после delete время обхода выросло более чем в 1,5 раза', args: ['24'] },
   { file: 'results/node/shapes-real.txt',
     changes: [realTimes(
-      'time after delete = 1.5 × time without y from creation', { whole: '0.50', created: '0.74', deleted: '1.11' })],
-    expected: 'время обхода после delete превышает 150 % времени обхода массива, где половину объектов создали без y',
+      'time after delete = 1.5 × time without b from creation', { whole: '0.50', created: '0.74', deleted: '1.11' })],
+    expected: 'время обхода после delete превышает 150 % времени обхода массива, где половину объектов создали без b',
     args: ['24'] },
   { file: 'results/node/shapes-real.txt', changes: [createdWithoutAsAfterDelete],
-    expected: 'время обхода после delete превышает 150 % времени обхода массива, где половину объектов создали без y',
+    expected: 'время обхода после delete превышает 150 % времени обхода массива, где половину объектов создали без b',
     args: ['24'] },
   { file: 'results/extra/howto-node-dictionary.txt', changes: [[/^Node v[\d.]+$/m, 'Node v0.0.1']],
     expected: 'режим словаря проверен той же версией Node.js, что и замеры». Значения: в записи опыта Node v0.0.1,'
@@ -986,10 +999,6 @@ const cases = [
   // A numeric heading does not hide an extra number in the body of its slide
   { file: slides, changes: [lineOn(takeaway, 'Проверка: 790 мс'), onSlide(takeaway, heading(takeaway), '$&: 789 мс')],
     expected: `лишние числа: ${added('790 мс')}.` },
-  { file: toplevel, changes: [toplevelTimes(1, atTop, bestFirst(0.5, 1), 'best time 0.50 ns')],
-    expected: `${lacks(toplevelSlide)}: ${counted('0,50', { asked: 1, shown: 0 })}` },
-  { file: slides, changes: [onSlide(toplevelSlide, /(\| в функции \| (?:\d,\d\d–)?\d,\d)(\d)( нс)/, nextDigit)],
-    expected: lacks(toplevelSlide) },
   { file: toplevel, changes: [toplevelTimes(1, atTop, bestFirst(1, 1.1), 'spread at 10 %')],
     expected: spreadsAtTop(1) },
   { file: toplevel, changes: [toplevelTimes(5, atTop, bestLast(1, 1.1), 'spread at 10 %')], expected: spreadsAtTop(5) },
@@ -1001,13 +1010,9 @@ const cases = [
     expected: steadyInFunction(1) },
   { file: toplevel, changes: [toplevelTimes(5, inFunction, bestLast(3, 3.15), 'spread at 5 %')],
     expected: steadyInFunction(5) },
-  // The spread checks pass, so the generator reaches the comparison with the slide
-  { file: toplevel, changes: [toplevelTimes(1, atTop, bestFirst(1, 1.11), 'spread at 11 %')],
-    expected: lacks(toplevelSlide) },
-  { file: toplevel, changes: [toplevelTimes(1, withFlag, bestFirst(1, 1.04), 'spread at 4 %')],
-    expected: lacks(toplevelSlide) },
-  { file: toplevel, changes: [toplevelTimes(1, inFunction, bestFirst(1, 1.04), 'spread at 4 %')],
-    expected: lacks(toplevelSlide) },
+  { file: toplevel, changes: [toplevelTimes(1, atTop, bestFirst(1, 1.11), 'spread at 11 %')], expected: null },
+  { file: toplevel, changes: [toplevelTimes(1, withFlag, bestFirst(1, 1.04), 'spread at 4 %')], expected: null },
+  { file: toplevel, changes: [toplevelTimes(1, inFunction, bestFirst(1, 1.04), 'spread at 4 %')], expected: null },
   { file: toplevel, changes: [toplevelTimes(1, inFunction, runs(Array(8).fill(1)), '8 runs')],
     expected: seriesFound(1, 2) },
   { file: toplevel, changes: [toplevelTimes(5, inFunction, runs(Array(10).fill(1)), '10 runs')],
@@ -1017,34 +1022,16 @@ const cases = [
     expected: 'Нет результатов в results/extra/v8-toplevel.txt: сначала нужен замер, make node-toplevel' },
   { file: toplevel, changes: [[/^Node v[\d.]+/, 'Node v1.0.0']],
     expected: 'версия Node.js в записи make node-toplevel совпадает с версией основного замера' },
-  // The table of the list with a condition: its size, every time of its three rows and the ratio
-  { file: slides, changes: [onSlide(listSlide, /(Список на )(\d+)( млн)/, nextNumber)], expected: lacks(listSlide) },
-  { file: slides, changes: [onSlide(listSlide, /(добавления \| [\d,]*)(\d)( мс \|)/, nextDigit)],
-    expected: lacks(listSlide) },
-  { file: slides, changes: [onSlide(listSlide, /(добавления \| [\d,]+ мс \| [\d,]*)(\d)( мс)/, nextDigit)],
-    expected: lacks(listSlide) },
-  { file: slides, changes: [onSlide(listSlide, /(после сортировки \| [\d,]*)(\d)( мс \|)/, nextDigit)],
-    expected: lacks(listSlide) },
-  { file: slides, changes: [onSlide(listSlide, /(после сортировки \| [\d,]+ мс \| [\d,]*)(\d)( мс)/, nextDigit)],
-    expected: lacks(listSlide) },
-  { file: slides, changes: [onSlide(listSlide, /(сборки мусора \| [\d,]*)(\d)( мс \|)/, nextDigit)],
-    expected: lacks(listSlide) },
-  { file: slides, changes: [onSlide(listSlide, /(сборки мусора \| [\d,]+ мс \| [\d,]*)(\d)( мс)/, nextDigit)],
-    expected: lacks(listSlide) },
-  { file: slides, changes: [onSlide(listSlide, /(обход в [\d,]*)(\d)( раз)/, nextDigit)], expected: lacks(listSlide) },
-  { file: 'results/jmh/LocalityBench.json',
-    changes: [retimed('sumIfLarge', { order: 'SORTED', size: '10000000' }, aboveBranchy)],
-    expected: 'после сортировки времена обхода списка с if по умолчанию и с запретом cmov различаются меньше' },
-  { file: 'results/jmh/LocalityBench.json',
-    changes: [retimed('sumIfLarge', { order: 'SORTED', size: '10000000' }, belowBranchy)],
-    expected: 'после сортировки времена обхода списка с if по умолчанию и с запретом cmov различаются меньше' },
-  { file: 'results/jmh/LocalityBench.json',
-    changes: [retimed('sumIfLargeBranchy', { order: 'SORTED_THEN_YOUNG_GC', size: '10000000' }, aboveDefault)],
-    expected: 'после сортировки и молодой сборки обход списка с запретом cmov быстрее, чем по умолчанию' },
-  // The bonus slide about the frame states of V8: an offset on the slide and an offset in the record
-  { file: slides, changes: [onSlide(frameSlide, /(\(смещение )(\d+)(\) и )/, nextNumber)],
-    expected: lacks(frameSlide) },
-  { file: frameStates, changes: [incOffsetMoved], expected: lacks(frameSlide) },
+  // Each case changes one sumIfLarge time in the JMH record or the speaker notes
+  ...['ALLOCATION', 'SORTED', 'SORTED_THEN_YOUNG_GC'].map(order => ({ file: 'results/jmh/LocalityBench.json',
+    changes: [retimed('sumIfLarge', { order, size: '10000000' }, slower)], expected: noted })),
+  ...[/(по умолчанию обход занял )(\d+(?:,\d+)?)/, /^()(\d+(?:,\d+)?)(?= мс после сортировки и )/m,
+    /(мс после сортировки и )(\d+(?:,\d+)?)/]
+    .map(pattern => ({ file: slides, changes: [otherNumber(pattern, { notes: true })], expected: noted })),
+  // Each case changes one bytecode offset of the frame states in the speaker notes or in the record
+  ...[/(команда BitwiseAndSmi стоит по смещению )(\d+)/, /(команда Inc — по смещению )(\d+)/]
+    .map(pattern => ({ file: slides, changes: [otherNumber(pattern, { notes: true })], expected: noted })),
+  ...['BitwiseAndSmi', 'Inc'].map(command => ({ file: frameStates, changes: [offsetMoved(command)], expected: noted })),
   // The large array: the times for strides 4 and 8, then both limits on the speedup from stride 1 to stride 2
   { file: slides, changes: [onSlide('Шаг 1 и шаг 8 на 100 млн чисел', /(одинаково: [\d,]*)(\d)( и )/, nextDigit)],
     expected: lacks('Шаг 1 и шаг 8 на 100 млн чисел') },
@@ -1067,9 +1054,10 @@ const cases = [
     expected: 'в Java сортировка не ускоряет цикл больше чем на 2 %', args: ['20'] },
   { file: 'results/live/jit.txt', changes: [laterLastReset],
     // The message gives pairs of times since the first reset and since the first switch, so it starts with two zeros
-    expected: 'от первой смены различаются меньше чем на полсекунды». Значения: 0, 0, ' },
+    expected: 'от первой смены различаются меньше чем на полсекунды». Значения: 0, 0, ', args: ['05'],
+    intact: 'slides/charts/05-live-toggle.svg' },
   // The two logs count the time from different moments, so a common shift of the JIT log is fine
-  { file: 'results/live/jit.txt', changes: [allLinesLater], expected: null, args: ['26'] },
+  { file: 'results/live/jit.txt', changes: [allLinesLater], expected: null, args: ['05'] },
   // The three demos of the slow window must switch the weight alike and name one size of the array and one JDK
   { file: 'results/extra/demo-interp-notify11.txt',
     changes: [['>>> feature.weight -> 0', '>>> feature.weight -> 5']],
@@ -1160,6 +1148,32 @@ const cases = [
   { file: emptyListing, changes: [atLoopStart('add x9, x9, #0x8 (8)')], expected: null },
   { file: emptyListing, changes: [limitRegisterReloaded], expected: null },
   { file: emptyListing, changes: [otherLoadBeforeComparison], expected: null },
+  // The main loop of fromConst must repeat the one of literalZero, from its first instruction to the jump back.
+  // A listing of fromConst without reads of elements has no main loop.
+  // The instructions before the loop and after its jump back may differ from the ones of literalZero.
+  // The target of a jump is an operand: it must be the same in the loop and may differ after it.
+  // The generator compares every operand: the cases change the first, the middle or the last one.
+  { file: constListing, changes: [otherMultiplier], expected: sameAsLiteral },
+  { file: constListing, changes: [otherMultiplicand], expected: sameAsLiteral },
+  { file: constListing, changes: [otherByteRegister], expected: sameAsLiteral },
+  { file: constListing, changes: [otherShift], expected: sameAsLiteral },
+  { file: constListing,
+    changes: [[/ldr (w\d+), \[x\d+, [xw]\d+, (?:lsl|uxtw|sxtw) #2\]/g, 'mov $1, $1']],
+    expected: sameAsLiteral },
+  { file: constListing, changes: [[/eor (w\d+, w\d+, w\d+, lsr #\d+)/g, 'orr $1']], expected: sameAsLiteral },
+  { file: constListing, changes: [firstOfLoop('fromConst', 'nop')], expected: sameAsLiteral },
+  { file: constListing,
+    changes: [[/(ldurb (w\d+), \[x\d+, #-?\d+\]\n\+0x[0-9a-f]+: )cbz( \2, #\+0x[0-9a-f]+)$/m, '$1cbnz$3']],
+    expected: sameAsLiteral },
+  { file: constListing, changes: [besideLoop('fromConst', 'before', 'nop')], expected: null },
+  { file: constListing, changes: [besideLoop('fromConst', 'after', 'nop')], expected: null },
+  { file: constListing,
+    changes: [otherTarget('fromConst: other target of b.vs in loop', /(b\.vs #\+0x)([0-9a-f]+)/)],
+    expected: sameAsLiteral },
+  { file: constListing,
+    changes: [otherTarget('fromConst: other target of b after loop',
+      /(cbz w\d+, #\+0x[0-9a-f]+\n\+0x[0-9a-f]+: b #\+0x)([0-9a-f]+)/)],
+    expected: null },
   { file: 'results/node/constant.txt', changes: [steady(after(/(литерал 0 и запись в массив +)[\d.]+/, '9.00'))],
     expected: 'цикл с литералом 0 и записью в другой массив быстрее цикла без записи' },
   // For literalZero a case changes the operand of BitwiseAndSmi
@@ -1205,6 +1219,8 @@ const cases = [
   { file: slides, changes: [otherNumber(/(\| независимые проходы \| )(\d+,\d)/)],
     expected: 'на слайде «Почему шаг 8 быстрее в 9 раз, а не в 8» не хватает чисел' },
   { file: slides, changes: [otherNumber(/(Независимый проход короче сцепленного на )(\d+)/)],
+    expected: 'на слайде «Почему шаг 8 быстрее в 9 раз, а не в 8» не хватает чисел' },
+  { file: slides, changes: [otherNumber(/(независимы\. Шаг 8 быстрее в )(\d+)/)],
     expected: 'на слайде «Почему шаг 8 быстрее в 9 раз, а не в 8» не хватает чисел' },
   { file: slides, changes: [otherNumber(/(\*\*×)(\d+(?:,\d)?)(?= медленнее\*\*)/)],
     expected: 'на слайде «Три акта в числах» не хватает чисел' },
@@ -1271,9 +1287,8 @@ const cases = [
     expected: null },
   { file: slides, changes: [[/(\d) %(\.<br>Почему\?)/, '$1%$2']], expected: null },
   { file: slides, changes: [beforeUnit('no space', '')], expected: null },
-  // A number inside inline code is not a number of the text: the slide that keeps an offset only there lacks it
-  { file: slides, changes: [onSlide(frameSlide, /(\(смещение )(\d+)(\) и )/, '$1`$2`$3')],
-    expected: lacks(frameSlide) },
+  // The generator must ignore the pass time inside inline code
+  { file: slides, changes: [onSlide(mixSlide, /(→ )([\d,]+ мс)/, '$1`$2`')], expected: lacks(mixSlide) },
   { file: slides, changes: [noBreakSpacesInNumbers], expected: null },
   { file: slides, changes: [noSpacesInNumbers], expected: null },
   { file: slides, changes: [[/<mark>(\d+,\d+) нс<\/mark>/, '<mark>**$1** нс</mark>']], expected: null },
@@ -1282,7 +1297,7 @@ const cases = [
   { file: slides, changes: [beforeUnit('tab', '\t')], expected: null },
   { file: slides, changes: [[/\*\*×(\d)/, '**× $1']], expected: null },
   { file: slides, changes: [hyphensInRanges], expected: null },
-  { file: slides, changes: [[/меньше (\d+,\d+ \|)/, '< $1']], expected: null },
+  { file: slides, changes: [[/меньше (\d+,\d+<\/td>)/, '< $1']], expected: null },
   // The generator refuses a unit on the next line and a number on another slide, in a title, in a style,
   // without its unit or without its sign
   { file: slides, changes: [beforeUnit('line break', '\n')], expected: `не хватает чисел: «${staticZero} нс»` },
@@ -1298,7 +1313,8 @@ const cases = [
   { file: slides, changes: [otherNumber(/(элемент стоит ему )(\d+,\d+)/)],
     expected: 'на слайде «Цикл с переходом и цикл с cmov в тактах» не хватает чисел' },
   // The table and the conclusion under it name this number, so the slide must show it twice
-  { file: slides, changes: [otherNumber(/(`if`: переход \| отсортированные \| [^|]+\| )(\d+,\d+)/)],
+  { file: slides,
+    changes: [otherNumber(/(<code>if<\/code>: переход<\/td><td>отсортированные<\/td><td>[^<]+<\/td><td>)(\d+,\d+)/)],
     expected: '(нужно 2, есть 1)' },
   { file: slides, changes: [[/(## Обход списка до и после сортировки\n)\n(<div class="answer">)/, '$1\nЗамер:\n\n$2']],
     expected: 'стоит не сразу после заголовка и пустой строки' },
@@ -1341,8 +1357,9 @@ const cases = [
     changes: [onSlide('Node.js: поле нужно не всем объектам', /(обход в [\d,]*)(\d)( раз)/, nextDigit)],
     expected: 'на слайде «Node.js: поле нужно не всем объектам» не хватает чисел' },
   { file: 'results/node/shapes-real.txt', changes: [steady(halfwaySlowdown)], expected: `«${roundedUp} раз» (нужно` },
-  { file: 'results/node/shapes-real.txt', changes: [[/^(Суммируем x у )(\d+)( объектов)/, '$12000$3']],
-    expected: 'замер идёт по 1000 объектов' },
+  ...[[/^(Суммируем a у )(\d+)( объектов)/, '$12000$3'], [/^(Суммируем )a( у )/, '$1x$2']]
+    .map(change => ({ file: 'results/node/shapes-real.txt', changes: [change],
+      expected: 'в замере складывают значения поля a у ' })),
   { file: slides,
     changes: [onSlide('Почему шаг 8 быстрее в 9 раз, а не в 8', /(чисел \| шаг )(1)( \|)/, nextNumber)],
     expected: lacks('Почему шаг 8 быстрее в 9 раз, а не в 8') },
@@ -1362,10 +1379,6 @@ const cases = [
   { file: slides, changes: [onSlide('Три акта в числах', /(C2 убрал цикл с весом )(0)()/, nextNumber)],
     expected: lacks('Три акта в числах') },
   { file: slides,
-    changes: [onSlide('Константа, которую можно поменять',
-      /(<code>static final<\/code><\/td><td>константа: с весом )(0)()/, nextNumber)],
-    expected: lacks('Константа, которую можно поменять') },
-  { file: slides,
     changes: [onSlide('Вес 0.0 в static final double', /(С весом )(0)( в `static final long`)/, nextNumber)],
     expected: lacks('Вес 0.0 в static final double') },
   { file: slides,
@@ -1379,6 +1392,9 @@ const cases = [
     })),
   { file: 'results/node/stride.txt', changes: [nodeFarStride(1.1)],
     expected: 'время шага 32 превышает время шага 16 более чем в 1,15 раза' },
+  { file: slides,
+    changes: [onSlide('В Java на 100 млн чисел шаг 16 медленнее шага 8', /(из каждых )(\d+)( байт один)/, nextNumber)],
+    expected: lacks('В Java на 100 млн чисел шаг 16 медленнее шага 8') },
   { file: slides,
     changes: [onSlide('На 100 млн чисел шаг 16 медленнее шага 8: что мы знаем',
       /(при чтении раз в )(\d+)( итераци)/, nextNumber)],
@@ -1406,20 +1422,6 @@ const cases = [
   { file: slides,
     changes: [onSlide('Время на 128 байт массива при разных шагах', /(- )(\d+)( чисел: шаг вдвое больше)/, nextNumber)],
     expected: lacks('Время на 128 байт массива при разных шагах') },
-  { file: slides, changes: [onSlide('Итог: процессор', /(на )(\d+)( млн чисел четыре)/, nextNumber)],
-    expected: lacks('Итог: процессор') },
-  { file: slides, changes: [onSlide('Итог: компилятор', /(вес )(0)( в `static final long`)/, nextNumber)],
-    expected: lacks('Итог: компилятор') },
-  { file: slides,
-    changes: [onSlide('Вес 0 в static final: цикла в машинном коде нет', /(после C2, вес )(0)()/, nextNumber)],
-    expected: lacks('Вес 0 в static final: цикла в машинном коде нет') },
-  { file: slides,
-    changes: [onSlide('Вес уже 0, а вызов ещё дорогой', /(меняется каждые )(\d+)( секунды)/, nextNumber)],
-    expected: lacks('Вес уже 0, а вызов ещё дорогой') },
-  { file: slides, changes: [onSlide('Вес уже 0, а вызов ещё дорогой', /(меняется каждые \d+) секунды/, '$1 минуты')],
-    expected: lacks('Вес уже 0, а вызов ещё дорогой') },
-  { file: slides, changes: [onSlide('Вес уже 0, а вызов ещё дорогой', /(как с весом )(\d+)()/, nextNumber)],
-    expected: lacks('Вес уже 0, а вызов ещё дорогой') },
   { file: slides,
     changes: [onSlide('Что HotSpot записал во время медленного окна', /(Через )(\d+)( мс)/, nextNumber)],
     expected: lacks('Что HotSpot записал во время медленного окна') },
@@ -1458,18 +1460,19 @@ const cases = [
   // A line of the slide with «…» against a line of the file
   ...[laterPartChanged, textAfterEnd, textBeforeStart]
     .map(change => ({ file: trace, changes: [change], expected: 'не повторяет results/extra/demo-trace.txt' })),
-  { file: slides, changes: [otherNumber(/(V8 запоминает это для )(\d+)/)],
+  { file: slides, changes: [otherNumber(/(V8 запоминает здесь до )(\d+)/)],
     expected: 'на слайде «Node.js: один цикл, разные формы объектов» не хватает чисел' },
   { file: slides, changes: [otherNumber(/(в линии )(\d+)( байт — это)/)],
     expected: 'на слайде «Большой массив: куда делся выигрыш шага 8?» не хватает чисел' },
   { file: slides, changes: [otherNumber(/(байт — это )(\d+)( чисел)/)],
     expected: 'на слайде «Большой массив: куда делся выигрыш шага 8?» не хватает чисел' },
-  { file: slides, changes: [otherNumber(/(как прочитать `x`: обход в )(\d+(?:,\d)?)/)],
+  { file: slides, changes: [otherNumber(/(как прочитать `x`\. Обход в )(\d+(?:,\d)?)/)],
     expected: 'на слайде «Node.js: один цикл, разные формы объектов» не хватает чисел' },
   { file: 'results/node/constant.txt', changes: [storeTimeLowered],
     expected: 'на слайде «Node.js: зачем V8 считает mix» не хватает чисел' },
-  { file: slides, changes: [otherNumber(/(Проход ускорился: )(\d+,\d+)/)],
+  { file: slides, changes: [otherNumber(/(Время прохода: )(\d+,\d+)/)],
     expected: 'на слайде «Node.js: зачем V8 считает mix» не хватает чисел' },
+  { file: slides, changes: [onSlide(mixSlide, /(как )(32)(-битное целое)/, nextNumber)], expected: lacks(mixSlide) },
   { file: 'results/extra/cache-sizes.txt', changes: [[/(perflevel1\.l1dcachesize: )\d+/, '$116384']],
     expected: 'массив из 4000 чисел помещается в L1' },
   { file: 'results/extra/cache-sizes.txt', changes: [[/(perflevel1\.l2cachesize: )\d+/, '$1131072']],

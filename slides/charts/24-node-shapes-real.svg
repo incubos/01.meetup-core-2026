@@ -1,16 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="446" viewBox="0 144 1600 446" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
 <rect x="0" y="144" width="1600" height="446" fill="#fff"/>
-<text x="60" y="190" font-size="26" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">o = { x: i, y: 1, z: undefined }</text>
+<text x="60" y="190" font-size="26" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">o = { a: i, b: 1, c: undefined }</text>
 <text x="60" y="236" font-size="32" font-weight="400" fill="#64748b" text-anchor="start">все поля заданы сразу</text>
-<rect x="1110" y="160" width="54.35294117647058" height="84" rx="0" fill="#2563d9"/>
-<text x="1180.3529411764705" y="218" font-size="42" font-weight="700" fill="#1f2933" text-anchor="start">0,70 нс</text>
-<text x="60" y="323" font-size="26" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">o = i % 2 ? { x: i, z: undefined } : { x: i, y: 1, z: undefined }</text>
-<text x="60" y="369" font-size="32" font-weight="400" fill="#64748b" text-anchor="start">у каждого второго y нет с самого начала</text>
-<rect x="1110" y="293" width="62.11764705882353" height="84" rx="0" fill="#64707d"/>
-<text x="1188.1176470588234" y="351" font-size="42" font-weight="700" fill="#1f2933" text-anchor="start">0,80 нс</text>
-<text x="60" y="456" font-size="26" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">o = { x: i, y: 1, z: undefined };  if (i % 2) delete o.y</text>
-<text x="60" y="502" font-size="32" font-weight="400" fill="#64748b" text-anchor="start">у каждого второго y удалено</text>
+<rect x="1110" y="160" width="51.61137440758294" height="84" rx="0" fill="#2563d9"/>
+<text x="1177.6113744075828" y="218" font-size="42" font-weight="700" fill="#1f2933" text-anchor="start">0,66 нс</text>
+<text x="60" y="323" font-size="26" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">o = i % 2 ? { a: i, c: undefined } : { a: i, b: 1, c: undefined }</text>
+<text x="60" y="369" font-size="32" font-weight="400" fill="#64748b" text-anchor="start">у каждого второго b нет с самого начала</text>
+<rect x="1110" y="293" width="60.99526066350712" height="84" rx="0" fill="#64707d"/>
+<text x="1186.9952606635072" y="351" font-size="42" font-weight="700" fill="#1f2933" text-anchor="start">0,78 нс</text>
+<text x="60" y="456" font-size="26" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">o = { a: i, b: 1, c: undefined };  if (i % 2) delete o.b</text>
+<text x="60" y="502" font-size="32" font-weight="400" fill="#64748b" text-anchor="start">у каждого второго b удалено</text>
 <rect x="1110" y="426" width="330" height="84" rx="0" fill="#d64545"/>
-<text x="1456" y="484" font-size="42" font-weight="700" fill="#1f2933" text-anchor="start">4,25 нс</text>
-<text x="50" y="574" font-size="32" fill="#64748b">Суммирование полей arr[i].x у 1000 объектов, нс на объект. Node 26, Apple M3</text>
+<text x="1456" y="484" font-size="42" font-weight="700" fill="#1f2933" text-anchor="start">4,22 нс</text>
+<text x="50" y="574" font-size="32" fill="#64748b">Суммирование полей arr[i].a у 1000 объектов, нс на объект. Node 26, Apple M3</text>
 </svg>

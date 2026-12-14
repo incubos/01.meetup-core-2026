@@ -27,6 +27,7 @@ const C = {
   blueBg: '#d6e4fb',
   greenBg: '#d6efe1',
   redBg: '#fad9d7',
+  yellowBg: '#ffe9a8',
 };
 
 // ---------- Measurement results ----------
@@ -474,6 +475,7 @@ function forecastLegend(x, y) {
 
 // Vertical bars with a number above each one. A bar label is a string or a list of lines.
 // The mark field draws the red forecast bar.
+// At askStep the chart shows the label and a question mark. At step it shows the bar.
 function vbars({ bars, digits, unit, x0 = 80, x1 = 1560, top = 230, base, share = 0.6, valueAtBar = false, scale }) {
   // With a shared scale equal values get equal heights in two groups of bars
   const max = scale ?? Math.max(...bars.flatMap(bar => [bar.value, bar.mark ?? 0]));
@@ -489,14 +491,26 @@ function vbars({ bars, digits, unit, x0 = 80, x1 = 1560, top = 230, base, share 
       const barTop = base - height(bar.value);
       const markY = bar.mark === undefined ? barTop : base - height(bar.mark);
       const reach = width * 0.62;
-      return step(
-        bar.step,
-        rect(center - width / 2, barTop, width, height(bar.value), bar.color ?? C.bar),
-        bar.mark === undefined ? [] : line(center - reach, markY, center + reach, markY, C.red, { width: 7 }),
-        text(center, valueTop(barTop, markY) - 18, measured(bar.value, digits, unit),
-          { size: 42, weight: 700, anchor: 'middle' }),
-        [bar.label].flat().map((part, n) => text(center, base + 46 + n * 42, part, { size: 34, anchor: 'middle' })),
-      );
+      const label = [bar.label].flat()
+        .map((part, n) => text(center, base + 46 + n * 42, part, { size: 34, anchor: 'middle' }));
+      const asked = bar.askStep !== undefined;
+      return [
+        asked ? step(
+          bar.askStep,
+          text(center, base - 24, '?', { size: 64, weight: 700, anchor: 'middle', fill: C.muted }),
+          label,
+        ) : [],
+        step(
+          bar.step,
+          // Cover the question mark from the preceding step before drawing the bar
+          asked ? rect(center - 32, base - 82, 64, 80, '#fff') : [],
+          rect(center - width / 2, barTop, width, height(bar.value), bar.color ?? C.bar),
+          bar.mark === undefined ? [] : line(center - reach, markY, center + reach, markY, C.red, { width: 7 }),
+          text(center, valueTop(barTop, markY) - 18, measured(bar.value, digits, unit),
+            { size: 42, weight: 700, anchor: 'middle' }),
+          asked ? [] : label,
+        ),
+      ];
     }),
   ];
 }
@@ -558,6 +572,8 @@ const measured = (value, digits, unit) => (unit ? `${ru(value, digits)} ${unit}`
 
 // A table of three columns: what, explanation, time.
 // Green rows mark calls that do not walk the array, and red rows mark calls that walk it.
+// With ask, the chart shows a yellow row with a question mark until the answer appears.
+// The question appears at askStep or in the first picture if askStep is absent.
 function table({ head, rows, x2 = 690, pitch = 128, gap = 16 }) {
   const y0 = 200;
   return [
@@ -570,11 +586,12 @@ function table({ head, rows, x2 = 690, pitch = 128, gap = 16 }) {
       const middle = y + (pitch - gap) / 2 + 12;
       return [
         // The question stays in the pictures of the later steps, so the row of the answer is opaque and covers it
-        row.ask ? [
-          rect(50, y, 1500, pitch - gap, C.panel, { radius: 14 }),
+        row.ask ? step(
+          row.askStep,
+          rect(50, y, 1500, pitch - gap, C.yellowBg, { radius: 14 }),
           text(76, middle, row.what, { size: 34, weight: 700, mono: true }),
-          text(1524, middle + 4, '?', { size: 46, weight: 700, anchor: 'end', fill: C.muted }),
-        ] : [],
+          text(1524, middle + 4, '?', { size: 46, weight: 700, anchor: 'end' }),
+        ) : [],
         step(
           row.step,
           rect(50, y, 1500, pitch - gap, row.gone ? C.greenBg : C.redBg, { radius: 14 }),
@@ -702,9 +719,10 @@ const charts = {};
 // The diagram of the three floors. It is a chart so its labels can be edited as text.
 charts['01-three-floors'] = () => {
   const floors = [
-    ['Компилятор', ['что останется от исходного кода?'], 'акт 3', C.blueBg, C.blue],
-    ['Процессор', ['что можно выполнять одновременно', 'и что приходится угадывать?'], 'акт 2', '#fdeec4', '#c78a00'],
-    ['Память', ['где лежат данные и сколько их ждать?'], 'акт 1', C.greenBg, C.green],
+    ['Компилятор', ['какой машинный код будет на выходе?'], 'акт 3', C.blueBg, C.blue],
+    ['Процессор', ['что можно выполнять одновременно', 'и где приходится спекулировать?'], 'акт 2', '#fdeec4',
+      '#c78a00'],
+    ['Память', ['где лежат данные и как мы их читаем?'], 'акт 1', C.greenBg, C.green],
   ].map(([title, question, part, fill, accent]) => ({ title, question, part, fill, accent }));
   const floorTop = index => 250 + index * 160;
   return frame(
@@ -954,10 +972,11 @@ charts['30-double-weight'] = () => {
 };
 
 charts['23-java-flags'] = () => {
-  const row = (method, what, why, gone, step) => {
+  const row = (method, what, why, gone, askStep) => {
     const ns = jmh('FlagsBench', method, { size: 1000000 });
     expect('23', (ns < 100) === gone, loopClaim(what, gone), ns);
-    return { what, why, gone, ns, step };
+    const answer = { what, why, gone, ns };
+    return askStep === undefined ? answer : { ...answer, ask: true, askStep, step: askStep + 1 };
   };
   return frame(
     `Флаг выключен, цикл на 1 млн элементов. JMH, ${jdk('FlagsBench')}, ${machine()}`,
@@ -966,71 +985,15 @@ charts['23-java-flags'] = () => {
       x2: 720,
       pitch: 62,
       gap: 10,
+      // The last argument selects the click that reveals the question for each row
       rows: [
         row('staticFinalFlag', 'static final boolean', 'обхода нет', true),
-        row('plainField', 'boolean-поле', 'флаг прочитан один раз: обхода нет', true, 1),
-        row('volatileField', 'volatile boolean', 'чтение на каждом шаге', false, 2),
-        row('mapLookup', 'флаг из ConcurrentHashMap', 'поиск по ключу на каждом шаге', false, 3),
-        row('numericField', 'long-поле с весом 0', 'контроль с весом: обход идёт', false, 4),
+        row('plainField', 'boolean-поле', 'Код C2 читает флаг один раз: обхода нет', true, 1),
+        row('volatileField', 'volatile boolean', 'чтение на каждом шаге', false, 3),
+        row('mapLookup', 'флаг из ConcurrentHashMap', 'поиск по ключу на каждом шаге', false, 5),
+        row('numericField', 'long-поле с весом 0', 'контроль с весом: обход идёт', false, 7),
       ],
     }),
-  );
-};
-
-// For every switch of the weight in the recorded demo the table shows two lines of the JIT log:
-// the old version of scoreDynamic made not entrant and the compilation of a new version.
-// The generator checks that both lines have the same millisecond.
-charts['26-jit-log'] = () => {
-  const event = new RegExp(String.raw`^(\d+)\s+(\d+)\s+(\d)\s+meetup\.jit\.Scoring::scoreDynamic \(\d+ bytes\)`
-    + String.raw`(?:\s+made not entrant: (.+))?$`);
-  const rows = readFileSync('results/live/jit.txt', 'utf8').split('\n')
-    .map(row => row.match(event))
-    .filter(Boolean)
-    .map(([, ms, id, level, closed]) => ({ ms: Number(ms), id: Number(id), level: Number(level), closed }));
-  const pairs = rows
-    .map((row, i) => [row, rows[i + 1]])
-    .filter(([row, next]) => row.closed === 'marked for deoptimization' && next && !next.closed);
-  expect('26', pairs.length === 3, 'в журнале демо три переключения: версия отброшена, затем новая компиляция',
-    pairs.length);
-  expect('26', pairs.every(([closed, fresh]) => closed.level === 4 && fresh.level === 4 && fresh.ms === closed.ms),
-    'после каждого переключения новая компиляция C2 записана в ту же миллисекунду, что и сброс прежней',
-    ...pairs.flat().map(row => row.ms));
-  expect('26', pairs.every(([closed], i) => i === 0 || closed.id === pairs[i - 1][1].id),
-    'отброшена именно та версия, что скомпилирована после прошлого переключения', ...pairs.flat().map(row => row.id));
-  // Each block of the chart starts with a switch of the weight.
-  // The demo prints the new weight, and the time of the switch is the end of the window printed just before it.
-  // The JIT log counts the time from the start of the JVM, and the demo counts it from the start of its loop.
-  // So the generator counts the time of a reset from the first reset and the time of a switch from the first switch.
-  const { switches } = demoRun('live/toggle.txt');
-  const sinceReset = pairs.map(([closed]) => (closed.ms - pairs[0][0].ms) / 1000);
-  const sinceSwitch = pairs.map((pair, i) => switches[i]?.at - switches[0]?.at);
-  expect('26', pairs.every((pair, i) => Math.abs(sinceReset[i] - sinceSwitch[i]) < 0.5),
-    'время каждого сброса версии от первого сброса и время смены веса от первой смены различаются меньше чем'
-      + ' на полсекунды',
-    ...pairs.flatMap((pair, i) => [sinceReset[i], sinceSwitch[i]]));
-  const xs = [60, 330, 600, 800];
-  const [y0, pitch, block] = [200, 64, 190];
-  const line1 = (row, y, fill, color, event, note) => [
-    rect(50, y, 1500, pitch - 10, fill, { radius: 12 }),
-    text(xs[0] + 16, y + 39, row.ms, { size: 34, weight: 700 }),
-    text(xs[1], y + 39, row.id, { size: 34 }),
-    text(xs[2], y + 39, `${row.level} — C2`, { size: 34 }),
-    event ? text(xs[3], y + 39, event, { size: 30, weight: 700, fill: color, mono: true }) : [],
-    text(1524, y + 39, note, { size: 30, anchor: 'end' }),
-  ];
-  return frame(
-    `Журнал -XX:+PrintCompilation в демо, строки метода с циклом. ${machine()}`,
-    ['мс от старта', '№ компиляции', 'уровень', 'что записано'].map(
-      (label, i) => text(xs[i] + (i ? 0 : 16), y0 - 30, label, { size: 30, fill: C.muted }),
-    ),
-    line(50, y0 - 10, 1550, y0 - 10, C.grid, { width: 3 }),
-    pairs.map(([closed, fresh], i) => step(
-      i || undefined,
-      text(60, y0 + 44 + i * block, `${switches[i].at}-я секунда: вес сменили на ${switches[i].weight}`,
-        { size: 32, weight: 700 }),
-      line1(closed, y0 + 60 + i * block, C.redBg, C.red, 'made not entrant', 'старая версия отброшена'),
-      line1(fresh, y0 + 60 + i * block + pitch, C.greenBg, C.green, '', 'новая компиляция'),
-    )),
   );
 };
 
@@ -1515,6 +1478,8 @@ charts['05-live-toggle'] = () => {
   const onlyNanoTime = noLoop > nanoTime * 0.7 && noLoop < nanoTime * 1.3;
   expect('05', onlyNanoTime, 'с весом 0 время вызова отличается от времени одного nanoTime меньше чем на 30 %',
     noLoop, nanoTime);
+  recompilationClaims();
+
   const seconds = Math.ceil(windows.at(-1).end);
   const left = 210;
   const right = 1550;
@@ -1559,6 +1524,38 @@ charts['05-live-toggle'] = () => {
     )),
   );
 };
+
+// At each weight change, HotSpot marks the old scoreDynamic version as not entrant.
+// Check that the log records a new C2 compilation in the same millisecond.
+function recompilationClaims() {
+  const event = new RegExp(String.raw`^(\d+)\s+(\d+)\s+(\d)\s+meetup\.jit\.Scoring::scoreDynamic \(\d+ bytes\)`
+    + String.raw`(?:\s+made not entrant: (.+))?$`);
+  const rows = readFileSync('results/live/jit.txt', 'utf8').split('\n')
+    .map(row => row.match(event))
+    .filter(Boolean)
+    .map(([, ms, id, level, closed]) => ({ ms: Number(ms), id: Number(id), level: Number(level), closed }));
+  const pairs = rows
+    .map((row, i) => [row, rows[i + 1]])
+    .filter(([row, next]) => row.closed === 'marked for deoptimization' && next && !next.closed);
+  expect('05', pairs.length === 3, 'в журнале демо три переключения: версия отброшена, затем новая компиляция',
+    pairs.length);
+  expect('05', pairs.every(([closed, fresh]) => closed.level === 4 && fresh.level === 4 && fresh.ms === closed.ms),
+    'после каждого переключения новая компиляция C2 записана в ту же миллисекунду, что и сброс прежней',
+    ...pairs.flat().map(row => row.ms));
+  expect('05', pairs.every(([closed], i) => i === 0 || closed.id === pairs[i - 1][1].id),
+    'отброшена именно та версия, что скомпилирована после прошлого переключения', ...pairs.flat().map(row => row.id));
+
+  // The demo prints the new weight, and the time of the switch is the end of the window printed just before it.
+  // The JIT log counts the time from the start of the JVM, and the demo counts it from the start of its loop.
+  // So the generator counts the time of a reset from the first reset and the time of a switch from the first switch.
+  const { switches } = demoRun('live/toggle.txt');
+  const sinceReset = pairs.map(([closed]) => (closed.ms - pairs[0][0].ms) / 1000);
+  const sinceSwitch = pairs.map((pair, i) => switches[i]?.at - switches[0]?.at);
+  expect('05', pairs.every((pair, i) => Math.abs(sinceReset[i] - sinceSwitch[i]) < 0.5),
+    'время каждого сброса версии от первого сброса и время смены веса от первой смены различаются меньше чем'
+      + ' на полсекунды',
+    ...pairs.flatMap((pair, i) => [sinceReset[i], sinceSwitch[i]]));
+}
 
 // A pair of bars: random order and sorted order
 function orderPair(values) {
@@ -1958,7 +1955,7 @@ charts['25-step-one-sums'] = () => {
   expect('25', Math.abs(four / eighth - 1) < 0.1,
     'четыре суммы по всем числам и шаг 8 различаются по времени меньше чем на 10 %', four, eighth);
   return frame(
-    `Проход по long[] на 100 млн чисел. Все варианты за один запуск. ${machine()}`,
+    `Проход по long[] на 100 млн чисел. Проба make probe-cache, ${machine()}`,
     hbars({
       digits: 1,
       unit: 'мс',
@@ -2297,6 +2294,7 @@ charts['19-node-shapes'] = () => {
   const base = 475;
   // The left and the right bound of the area of the control bars
   const control = [940, 1500];
+  const [askFour, askFive, askEight] = [1, 3, 5];
   return frame(
     `Сумма полей arr[i].x у 1000 объектов, время на объект. ${nodeVersion()}, ${machine()}`,
     vbars({
@@ -2309,31 +2307,31 @@ charts['19-node-shapes'] = () => {
       scale,
       bars: [
         { label: one.label, value: one.ns, color: C.blue },
-        { label: four.label, value: four.ns, color: C.dark, step: 1 },
-        { label: five.label, value: five.ns, color: C.red, step: 2 },
-        { label: eight.label, value: eight.ns, color: C.red, step: 3 },
+        { label: four.label, value: four.ns, color: C.dark, askStep: askFour, step: askFour + 1 },
+        { label: five.label, value: five.ns, color: C.red, askStep: askFive, step: askFive + 1 },
+        { label: eight.label, value: eight.ns, color: C.red, askStep: askEight, step: askEight + 1 },
       ],
     }),
-    // The shapes of the objects appear with their bar
+    // The chart shows the first shape on opening and reveals the other shapes with their questions
     text(940, 250, 'Объекты в массиве:', { size: 38 }),
     text(940, 312, '{ x, y }', { size: 44, weight: 700, mono: true, fill: C.blue }),
     step(
-      1,
+      askFour,
       text(1240, 312, '{ y, x }', { size: 44, weight: 700, mono: true }),
       text(940, 368, '{ x, z }', { size: 44, weight: 700, mono: true }),
       text(1240, 368, '{ z, x }', { size: 44, weight: 700, mono: true }),
       text(940, 526, 'Другой порядок или набор полей —', { size: 32, fill: C.muted }),
       text(940, 564, 'другая форма', { size: 32, fill: C.muted }),
     ),
-    step(2, text(940, 424, '{ a, x }', { size: 44, weight: 700, mono: true, fill: C.red })),
+    step(askFive, text(940, 424, '{ a, x }', { size: 44, weight: 700, mono: true, fill: C.red })),
     step(
-      3,
+      askEight,
       text(1240, 424, '{ x, a }', { size: 44, weight: 700, mono: true, fill: C.red }),
       text(940, 480, '{ b, x }', { size: 44, weight: 700, mono: true, fill: C.red }),
       text(1240, 480, '{ x, b }', { size: 44, weight: 700, mono: true, fill: C.red }),
     ),
     step(
-      4,
+      askEight + 2,
       // The bars of the control take the place of the shapes
       rect(900, 200, 700, 376, '#fff'),
       vbars({
@@ -2349,8 +2347,10 @@ charts['19-node-shapes'] = () => {
           { label: '6 форм', value: raised[1], color: C.red },
         ],
       }),
-      text((control[0] + control[1]) / 2, base + 90, 'контроль: порог подняли до 5 флагом V8',
+      text((control[0] + control[1]) / 2, base + 90, `контроль: порог подняли до ${LIMIT_FLAG.split('=')[1]} флагом`,
         { size: 32, anchor: 'middle', fill: C.muted }),
+      text((control[0] + control[1]) / 2, base + 130, LIMIT_FLAG,
+        { size: 30, anchor: 'middle', fill: C.muted, mono: true }),
     ),
   );
 };
@@ -2384,34 +2384,35 @@ charts['24-node-shapes-real'] = () => {
   const [whole, without, deleted] = values.map(hundredths);
   expect('24', deleted * 2 > whole * 3, 'после delete время обхода выросло более чем в 1,5 раза', values[2], values[0]);
   expect('24', deleted * 2 > without * 3,
-    'время обхода после delete превышает 150 % времени обхода массива, где половину объектов создали без y',
+    'время обхода после delete превышает 150 % времени обхода массива, где половину объектов создали без b',
     values[2], values[1]);
 
-  // Two variants leave every second object without y
+  // Two variants leave every second object without b
   const half = REAL_SAMPLE / 2;
   const header = lines('node/shapes-real.txt')[0];
-  expect('24', header.startsWith(`Суммируем x у ${REAL_SAMPLE} объектов`), `замер идёт по ${REAL_SAMPLE} объектов`,
+  expect('24', header.startsWith(`Суммируем a у ${REAL_SAMPLE} объектов`),
+    `в замере складывают значения поля a у ${REAL_SAMPLE} объектов`,
     header);
 
   const counts = variants.map(dictionaryCounts);
   expectMeasuredNode('24', lines('extra/howto-node-dictionary.txt')[0],
     'режим словаря проверен той же версией Node.js, что и замеры');
   expect('24', counts.join('; ') === `0,0,0; 0,0,${half}; ${half},${half},${half}`,
-    `в режиме словаря все ${half} объектов после delete и только они. В первом варианте y есть у всех объектов,`
-      + ` а в каждом из двух последних y нет у ${half}`,
+    `в режиме словаря все ${half} объектов после delete и только они. В первом варианте b есть у всех объектов,`
+      + ` а в каждом из двух последних b нет у ${half}`,
     ...variants.map((label, i) =>
-      `${label}: в режиме словаря ${counts[i][0]}, из них без y ${counts[i][1]}, всего без y ${counts[i][2]}`));
+      `${label}: в режиме словаря ${counts[i][0]}, из них без b ${counts[i][1]}, всего без b ${counts[i][2]}`));
 
   const width = i => 330 * values[i] / Math.max(...values);
   return frame(
-    `Суммирование полей arr[i].x у ${REAL_SAMPLE} объектов, нс на объект. ${nodeVersion()}, ${machine()}`,
+    `Суммирование полей arr[i].a у ${REAL_SAMPLE} объектов, нс на объект. ${nodeVersion()}, ${machine()}`,
     // Every row has the code that makes the objects, what the code does and the time per object.
     // The first row is on the first picture, and each of the other two rows appears at its own click.
     [
-      ['o = { x: i, y: 1, z: undefined }', 'все поля заданы сразу', C.blue],
-      ['o = i % 2 ? { x: i, z: undefined } : { x: i, y: 1, z: undefined }', 'у каждого второго y нет с самого начала',
+      ['o = { a: i, b: 1, c: undefined }', 'все поля заданы сразу', C.blue],
+      ['o = i % 2 ? { a: i, c: undefined } : { a: i, b: 1, c: undefined }', 'у каждого второго b нет с самого начала',
         C.dark],
-      ['o = { x: i, y: 1, z: undefined };  if (i % 2) delete o.y', 'у каждого второго y удалено', C.red],
+      ['o = { a: i, b: 1, c: undefined };  if (i % 2) delete o.b', 'у каждого второго b удалено', C.red],
     ].map(([code, what, color], i) => {
       const y = 160 + i * 133;
       return step(
@@ -2425,10 +2426,9 @@ charts['24-node-shapes-real'] = () => {
   );
 };
 
-// Three counts of a variant from the record of node/howto-dictionary.js: objects in the dictionary mode,
-// dictionary-mode objects without y and all objects without y
+// Reads the three counts that node/howto-dictionary.js prints for this variant
 const dictionaryCounts = variant => recordCounts(
-  'extra/howto-node-dictionary.txt', variant, `в режиме словаря N из ${REAL_SAMPLE}, из них без y N, всего без y N`);
+  'extra/howto-node-dictionary.txt', variant, `в режиме словаря N из ${REAL_SAMPLE}, из них без b N, всего без b N`);
 
 charts['20-node-branch'] = () => {
   const java = [false, true].map(sorted => branchBench('sumIfLarge', sorted) / 1e6);
@@ -2691,7 +2691,6 @@ function slideLines() {
     .map(name => periodRow('step of 128 bytes and one read every 64 iterations from another array', name).ms);
 
   const q4 = ['SORTED', 'ALLOCATION'].map(order => short(list('sumIfLargeBranchy', order, big) / 1e6));
-  const serialGc = ['SORTED', 'SORTED_THEN_YOUNG_GC'].map(order => short(list('sum', order, big) / 1e6));
 
   const longSize = Number(lines('extra/howto-jol.txt').join('\n').match(/^Instance size: (\d+) bytes$/m)?.[1]);
   expect('slides', longSize > 0, 'в выводе JOL есть размер объекта Long', longSize);
@@ -2706,9 +2705,6 @@ function slideLines() {
     gcRun('ALLOCATION'), gcRun('SORTED'), gcRun('SORTED_THEN_YOUNG_GC'));
 
   const demo = demoRun('live/toggle.txt');
-  // The period of the weight switches from the first line of the demo and the nonzero weight from its windows
-  const switchPeriod = Number(demo.rows[0].match(/ переключается каждые (\d+) с$/)?.[1]);
-  const switchedWeight = Math.max(...demo.windows.map(window => window.weight));
   const lagging = slowWindows(demo.windows)[0];
   const slowEnd = lagging?.end ?? 0;
   expect('slides', slowEnd === 9.5, 'в демо медленное окно заканчивается на отметке 9,5 с', slowEnd);
@@ -2827,9 +2823,6 @@ function slideLines() {
   expectMeasuredNode('slides', toplevelRows[0],
     'версия Node.js в записи make node-toplevel совпадает с версией основного замера');
 
-  const span = times => (best(times) === worst(times) ? `${ru(best(times) / 100, 2)} нс`
-    : `${ru(best(times) / 100, 2)}–${ru(worst(times) / 100, 2)} нс`);
-
   const numbered = [
     on('Шаг 1 и шаг 8 на маленьком массиве'),
     `Шаг 8: чисел в 8 раз меньше, идёт ${q5} быстрее`,
@@ -2856,7 +2849,7 @@ function slideLines() {
     on('Node.js: поле нужно не всем объектам'),
     '**Вывод.** После `delete` обход'
       + ` ${times(realShapesNs('поле удалено через delete') / realShapesNs('поле не задано сразу'))}`
-      + ' дольше, чем если те же объекты сразу создать без `y`.'
+      + ' дольше, чем если те же объекты сразу создать без `b`.'
       + '<br>Если поле не понадобится, создавайте объект сразу без него.',
     on('Сколько ждать одно чтение: кэш и память'),
     `**Вывод.** Одно чтение из памяти — как ${memoryReadInCacheReads()} чтений из кэша L1.`,
@@ -2864,21 +2857,9 @@ function slideLines() {
     `**Загадка.** Шаг 1 ждёт из памяти те же линии, что и шаг 8.<br>Почему он ${q6} медленнее?<br>Ответ в акте 2.`,
     on('Как увидеть: размер объекта (Java)'),
     `**Итог.** \`long\` в массиве: 8 байт.<br>Объект \`Long\`: ${longBytes} и ещё ссылка на него.`,
-    on('Итог: память'),
-    `- **Сортировка переставила только ссылки,** и обход списка стал ${times(q3)} медленнее`,
-    on('Итог: память'),
-    `- **Молодая сборка мусора переложила объекты:** обход ${serialGc.join(' → ')} мс`
-      + ' (Serial GC, молодое поколение 2 ГБ)',
-    on('Итог: память'),
-    '- **Данные идут в кэш целыми линиями:** шаг 8 читает в 8 раз меньше чисел, но те же линии',
-    on('Итог: процессор'),
-    '- **Процессор угадывает переход:** в Node.js `if` остался переходом, и сортировка ускорила цикл'
-      + ` ${times(nodeBranch[0] / nodeBranch[1])}`,
     on('Список с if до и после сортировки'),
     `**Вывод.** Только сортировка: ${q4[1]} → ${q4[0]} мс.`
       + `<br>Сортировка и сборка мусора: ${q4[1]} → ${ru(collectedBranchy, 1)} мс.`,
-    on('Итог: процессор'),
-    `- **Объекты вразброс дороже непредсказуемого \`if\`:** ${q4[0]} мс против ${q4[1]}`,
     // The picture of an act, the ratio and what was changed stand in one column
     on('Три акта в числах'),
     `<span class="part memory"></span>\n\n**${multiplier(q3)} медленнее**\n\nотсортировали список объектов`,
@@ -2889,8 +2870,6 @@ function slideLines() {
     '<span class="part compiler"></span>\n\n**O(n) → O(1)**\n\nC2 убрал цикл с весом 0',
     on('Проверим по машинному коду'),
     'Вес 0 в `static final`: машинный код метода после C2.',
-    on('Константа, которую можно поменять'),
-    'константа: с весом 0 цикла нет\nконстанта: с весом 0 цикла нет',
     on('Вес 0.0 в static final double'),
     '**Вопрос залу.** С весом 0 в `static final long` C2 убрал цикл. А с весом `0.0` в `static final double`?',
     // The slide compares two strides of node/stride.js and gives each of them in bytes of an Int32Array
@@ -2901,10 +2880,6 @@ function slideLines() {
       + ` ${NODE_FAR_STRIDE * Int32Array.BYTES_PER_ELEMENT} байт — это шаг ${NODE_FAR_STRIDE},`
       + ` а ${NODE_NEAR_STRIDE * Int32Array.BYTES_PER_ELEMENT} байта — шаг ${NODE_NEAR_STRIDE}.`,
     on('Вес уже 0, а вызов ещё дорогой'),
-    `- Демо \`make demo\`: вес в \`MutableCallSite\` меняется каждые ${switchPeriod}`
-      + ` ${plural(switchPeriod, 'секунду', 'секунды', 'секунд')}`,
-    on('Вес уже 0, а вызов ещё дорогой'),
-    `**Второе выключение: ещё полсекунды медленно, как с весом ${switchedWeight}**`,
     on('Что HotSpot записал во время медленного окна'),
     `**Через ${Math.round((slowTrace.fresh - slowTrace.dropped) * 1000)} мс после сброса новый код C2 установлен:**`,
     on('Что изменится, если переставить сложение и XOR?'),
@@ -2951,27 +2926,16 @@ function slideLines() {
     'JEP 500',
     on('Node.js: маска вместо умножения'),
     '32-битная маска',
-    on('Node.js: где стоит цикл проходов'),
-    [
-      '| Цикл проходов | Одна форма | Пять форм |',
-      '|---|---|---|',
-      ...['на верхнем уровне скрипта', 'там же с флагом `--no-use-osr`', 'в функции'].map((place, at) =>
-        `| ${place} | ${span(toplevel.get(1)[at])} | ${span(toplevel.get(5)[at])} |`),
-    ].join('\n'),
     on('Node.js: а что сделает V8?'),
     `Тот же сценарий: прогрев без ${trapped}, вызов \`score(${trapped})\` и снова много вызовов.`,
     on('Как увидеть: размер линии кэша'),
     `- **macOS:** \`sysctl hw.cachelinesize\`, на этом M3 — ${lineBytes} байт: это линия кэша L2`,
     on('Время на 128 байт массива при разных шагах'),
     `- ${CACHE_LONGS} чисел: шаг вдвое больше — и сложений, и времени примерно вдвое меньше`,
-    on('Итог: процессор'),
-    `- **Сложения ждут друг друга:** на ${MEMORY_LONGS / 1e6} млн чисел четыре независимые суммы вдвое быстрее одной`,
-    on('Итог: компилятор'),
-    '- **C2 выбросил работу:** вес 0 в `static final long` или в поле `record`',
-    on('Вес 0 в static final: цикла в машинном коде нет'),
-    '- Метод `scoreStatic` после C2, вес 0: проверки массива и возврат результата',
+    on('В Java на 100 млн чисел шаг 16 медленнее шага 8'),
+    stepSixteenLine,
     on('На 100 млн чисел шаг 16 медленнее шага 8: что мы знаем'),
-    `${stepSixteenLine}\n**Что помогает.** Изредка читать и вторую ${LINE_BYTES / 2}-байтную половину`
+    `**Что помогает.** Изредка читать и вторую ${LINE_BYTES / 2}-байтную половину`
       + ` тех же ${LINE_BYTES} байт:<br>${ru(probe[0], 1)} → ${ru(probe[1], 1)} мс`
       + ` при одном таком чтении на ${spaced(extraPeriod)} ${plural(extraPeriod, 'итерацию', 'итерации', 'итераций')}`
       + ` и ${ru(probe[2], 1)} мс при чтении раз в ${shortPeriod}`
@@ -2983,25 +2947,23 @@ function slideLines() {
       + ` против ${ru(otherArray[1], 1)} мс без него`,
     on(`G1 по умолчанию перенёс ${movedShare} % объектов списка`),
     // Two neighbours of the list may lie next to each other in memory in the order of the list or in the reverse order
-    `- По умолчанию после сборки вплотную лежат ${ru((layout.collected.after + layout.collected.ahead) / 1e6, 1)} млн`
-      + ` пар соседних по списку объектов: до сборки таких пар было ${layout.sort.after + layout.sort.ahead}`,
+    '- Проба сравнивает адреса соседних по списку объектов: после сборки по умолчанию вплотную лежат'
+      + ` ${ru((layout.collected.after + layout.collected.ahead) / 1e6, 1)} млн пар,`
+      + ` а до сборки таких пар было ${layout.sort.after + layout.sort.ahead}`,
     on('Сколько цепочек чтений идёт одновременно'),
     `- 32 цепочки читают ${times(chains[0] / chains[CHAIN_COUNTS.indexOf(32)])} быстрее одной,`
       + ' а 48 — почти с той же скоростью',
     ...branchSlideLines(),
-    ...listBranchSlideLines(),
-    ...frameStateSlideLines(),
-    ...overlapSlideLines(),
+    ...overlapSlideLines(q5),
     // The first N in the record of the states marks the megamorphic load site,
     // and its index is the number of shapes before it
     on('Node.js: один цикл, разные формы объектов'),
-    `- Где лежит \`x\`, зависит от формы. V8 запоминает это для ${cacheStates(8).indexOf('N')} форм:`
-      + ' таков его порог.',
-    on('Node.js: один цикл, разные формы объектов'),
-    `- С пятой формой V8 ищет в общей таблице, как прочитать \`x\`: обход ${times(shapesNs(5) / shapesNs(4))} дольше,`
-      + ' чем с четырьмя',
+    `- По умолчанию V8 запоминает здесь до ${cacheStates(8).indexOf('N')} форм. С пятой он ищет в общей таблице,`
+      + ` как прочитать \`x\`. Обход ${times(shapesNs(5) / shapesNs(4))} дольше, чем с четырьмя формами.`,
     on('Node.js: зачем V8 считает mix'),
-    `- Проход ускорился: ${ru(nodeZero, 2)} → ${ru(storeAfterZero, 2)} мс.`
+    'TurboFan хранит счётчик `i` как 32-битное целое',
+    on('Node.js: зачем V8 считает mix'),
+    `- Время прохода: ${ru(nodeZero, 2)} → ${ru(storeAfterZero, 2)} мс.`
       + ' Чтения элемента и умножений в цикле больше нет.',
   ];
   return { answers, numbered };
@@ -3032,8 +2994,9 @@ function toplevelSeries(rows) {
   return series;
 }
 
-// Checks what the slides and the documents say about the passes of make probe-overlap
-function overlapSlideLines() {
+// Checks what the slides and the documents say about the passes of make probe-overlap.
+// fasterInJmh is the speedup from stride 1 to stride 8 in JMH, formatted for the slide.
+function overlapSlideLines(fasterInJmh) {
   const passes = overlapPasses();
   const title = lines('extra/overlap-probe.txt')[0];
   expect('overlap', title.startsWith(`Array of ${CACHE_LONGS} longs`),
@@ -3070,6 +3033,8 @@ function overlapSlideLines() {
     on('Почему шаг 8 быстрее в 9 раз, а не в 8'),
     `- Независимый проход короче сцепленного на ${least === most ? least : `${least}–${most}`} нс`
       + ` при шагах ${OVERLAP_STEPS.slice(0, -1).join(', ')} и ${OVERLAP_STEPS.at(-1)}`,
+    on('Почему шаг 8 быстрее в 9 раз, а не в 8'),
+    `В JMH проходы тоже независимы. Шаг 8 быстрее ${fasterInJmh}, а не в 8.`,
   ];
 }
 
@@ -3114,7 +3079,27 @@ function noteLines() {
       + ` различаются меньше чем на ${WEIGHT_11_MAX_DELTA_PERCENT} %.`,
     `Мы не знаем, связана ли прибавка в ${slower} % с различиями в листингах.`
       + ' Разбор листингов и замеров — в RESEARCH.md.',
+    ...listBranchNoteLines(),
+    frameStateNoteLine(),
   ];
+}
+
+// Formats the three sumIfLarge timings with default C2 settings for the speaker notes
+function listBranchNoteLines() {
+  const [inOrder, sorted, collected] = ['ALLOCATION', 'SORTED', 'SORTED_THEN_YOUNG_GC']
+    .map(order => short(localityMs('sumIfLarge', order)));
+  return [
+    `Если спросят, что будет без флага: с настройками C2 по умолчанию обход занял ${inOrder} мс в порядке добавления,`,
+    `${sorted} мс после сортировки и ${collected} мс после сортировки и сборки мусора.`,
+  ];
+}
+
+// Formats the two bytecode offsets for the speaker notes. v8Claims checks the recorded instructions and values.
+function frameStateNoteLine() {
+  const [kept, dropped] = ['literalZero', 'zeroAndStore']
+    .map(name => [...new Set(frameStates(name).map(check => check.offset))].join(' и '));
+  return `В байткоде literalZero команда BitwiseAndSmi стоит по смещению ${kept}, а в zeroAndStore команда Inc —`
+    + ` по смещению ${dropped}.`;
 }
 
 // Results from the output of a probe in results: group title -> name of the loop -> time of a pass in milliseconds
@@ -3505,7 +3490,7 @@ function checkedBranchCounts() {
   return counts;
 }
 
-// The conclusion of the bonus slide about cycles: a loop with cmov against a loop with a predictable branch
+// The conclusion of the slide about cycles: a loop with cmov against a loop with a predictable branch
 function cmovCost(counts) {
   const cycles = variant => ru(counts(variant).cycles, 1);
   expect('probe', cycles('cmov-random') === cycles('cmov-sorted'),
@@ -3516,7 +3501,7 @@ function cmovCost(counts) {
 }
 
 // Computes the cycles per misprediction for the slide about the branch predictor
-// and the mispredictions and cycles per element for the bonus slide with the counts
+// and the mispredictions and cycles per element for the slide with the counts
 function branchSlideLines() {
   const counts = branchCounts();
   const row = (loop, order, variant) => {
@@ -3545,38 +3530,6 @@ function branchSlideLines() {
     ].join('\n'),
     on('Цикл с переходом и цикл с cmov в тактах'),
     cmovCost(counts),
-  ];
-}
-
-// Returns the texts whose numbers the bonus slide about the list with a condition must show.
-// The slide also compares times in words, so the function checks these two comparisons against the record.
-function listBranchSlideLines() {
-  const orders = ['ALLOCATION', 'SORTED', 'SORTED_THEN_YOUNG_GC'];
-  const [plain, branchy] = ['sumIfLarge', 'sumIfLargeBranchy']
-    .map(method => orders.map(order => localityMs(method, order)));
-  expect('slides', Math.abs(plain[1] / branchy[1] - 1) < 0.1,
-    'после сортировки времена обхода списка с if по умолчанию и с запретом cmov различаются меньше чем на 10 %',
-    `по умолчанию ${ru(plain[1], 1)} мс`, `с запретом cmov ${ru(branchy[1], 1)} мс`);
-  expect('slides', branchy[2] < plain[2],
-    'после сортировки и молодой сборки обход списка с запретом cmov быстрее, чем по умолчанию',
-    `с запретом cmov ${ru(branchy[2], 2)} мс`, `по умолчанию ${ru(plain[2], 2)} мс`);
-
-  return [
-    on('Список с if: без флага и с ConditionalMoveLimit=0'),
-    `| Список на ${LIST_SIZE / 1e6} млн объектов |`,
-    ...orders.map((order, i) => `| ${short(plain[i])} мс | ${short(branchy[i])} мс |`),
-    `- В порядке добавления \`if\` непредсказуем: с флагом обход ${times(branchy[0] / plain[0])} дольше`,
-  ];
-}
-
-// Returns the texts whose bytecode offsets the bonus slide about the frame states of V8 must show.
-// v8Claims() checks the instructions at these offsets and the values of the frame states.
-function frameStateSlideLines() {
-  const [kept, dropped] = ['literalZero', 'zeroAndStore']
-    .map(name => [...new Set(frameStates(name).map(check => check.offset))].join(' и '));
-  return [
-    on('Node.js: откуда продолжит интерпретатор'),
-    `- В записи V8 это \`BitwiseAndSmi\` (смещение ${kept}) и \`Inc\` (смещение ${dropped})`,
   ];
 }
 
@@ -4202,6 +4155,15 @@ function v8Claims() {
     limitShown, flag?.[0] ?? `адрес чтения байта не разобран: ${byteLoad.args}`);
   expect('v8', literal.elements === param.elements && literal.multiplications === param.multiplications,
     'в основных циклах literalZero и fromParam одинаковые числа чтений и умножений', literal.elements, param.elements);
+
+  // The node-asm recipe sets MASK to zero for fromConst
+  const constant = main('from-const')?.body ?? [];
+  const command = row => (row ? `+0x${row.at.toString(16)} — ${row.op} ${row.args}` : 'команды нет');
+  const differing = Array.from({ length: Math.max(constant.length, literal.body.length) }, (_, at) => at)
+    .find(at => command(constant[at]) !== command(literal.body[at]));
+  expect('v8', differing === undefined,
+    'в основных циклах fromConst и literalZero совпадают все инструкции и их операнды',
+    `fromConst: ${command(constant[differing])}`, `literalZero: ${command(literal.body[differing])}`);
 
   // Like emptyLoop, zeroAndStore has no multiplications in its loops and no loads but the read of a byte
   const storing = loops('zero-and-store');

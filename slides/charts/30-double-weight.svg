@@ -8,9 +8,9 @@
 <text x="76" y="274" font-size="34" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">static final long</text>
 <text x="690" y="274" font-size="34" font-weight="400" fill="#1f2933" text-anchor="start">обхода нет</text>
 <text x="1524" y="278" font-size="46" font-weight="700" fill="#1f9458" text-anchor="end">0,5 нс</text>
-<rect x="50" y="334" width="1500" height="112" rx="14" fill="#eef1f6"/>
+<rect x="50" y="334" width="1500" height="112" rx="14" fill="#ffe9a8"/>
 <text x="76" y="402" font-size="34" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">static final double</text>
-<text x="1524" y="406" font-size="46" font-weight="700" fill="#64748b" text-anchor="end">?</text>
+<text x="1524" y="406" font-size="46" font-weight="700" fill="#1f2933" text-anchor="end">?</text>
 <rect x="50" y="334" width="1500" height="112" rx="14" fill="#fad9d7"/>
 <text x="76" y="402" font-size="34" font-weight="700" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">static final double</text>
 <text x="690" y="402" font-size="34" font-weight="400" fill="#1f2933" text-anchor="start">обход идёт</text>
