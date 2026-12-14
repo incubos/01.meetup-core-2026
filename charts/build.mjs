@@ -153,6 +153,8 @@ const SERIES_SPREAD_PERCENT = 15;
 const NODE_SPREAD = 0.25;
 // The time in the slow window differs from the line through two other records by less than this share
 const DEMO_FIT = 0.05;
+const WEIGHT_3_MIN_SLOWDOWN_PERCENT = 10;
+const WEIGHT_11_MAX_DELTA_PERCENT = 2;
 
 // Time of one benchmark call in nanoseconds from the given result file. A noisy measurement never reaches a chart.
 function jmhIn(path, bench, method, params = {}) {
@@ -846,8 +848,13 @@ charts['10-memory-layout'] = () => {
   );
 };
 
+// Array sizes in the main TogglesBench measurement
+const TOGGLE_SIZES = [1000, 100000, 10000000];
+// Array size in the table of the weight-3 slide
+const WEIGHT_TABLE_SIZE = 10000000;
+
 charts['02-toggle-time-vs-size'] = () => {
-  const sizes = [1000, 100000, 10000000];
+  const sizes = TOGGLE_SIZES;
   const field = sizes.map(size => jmh('TogglesBench', 'beanField', { weight: 0, size }));
   const constant = sizes.map(size => jmh('TogglesBench', 'staticFinal', { weight: 0, size }));
   const flat = Math.max(...constant) < 10 && Math.max(...constant) < Math.min(...constant) * 2;
@@ -2786,10 +2793,17 @@ function slideLines() {
   // Nanoseconds per element for each loop over 100 million longs
   const sumTimes = sums().large;
 
-  const weighed = (method, weight) => jmh('TogglesBench', method, { weight, size: big });
+  const weighed = (method, weight) => jmh('TogglesBench', method, { weight, size: WEIGHT_TABLE_SIZE });
   const staticWithWeight3Ms = weighed('staticFinal', 3) / 1e6;
   expect('slides', staticWithWeight3Ms > 1, 'с весом 3 вызов со static final на 10 млн элементов дольше 1 мс',
     staticWithWeight3Ms);
+
+  const slowdowns = TOGGLE_SIZES.map(size => staticTimeChangePercent('jmh/TogglesBench.json', { weight: 3, size }));
+  expect('slides', slowdowns.every(percent => percent > WEIGHT_3_MIN_SLOWDOWN_PERCENT),
+    'в основном замере с весом 3 время обхода с полем static final превышает время с полем объекта более чем на'
+      + ` ${WEIGHT_3_MIN_SLOWDOWN_PERCENT} % при каждом размере массива`,
+    ...TOGGLE_SIZES.map((size, at) =>
+      `${size} элементов: изменение времени относительно поля объекта ${precise(slowdowns[at])} %`));
 
   const toplevelRows = lines('extra/v8-toplevel.txt');
   const toplevel = toplevelSeries(toplevelRows);
@@ -3077,6 +3091,12 @@ function overlapPasses() {
   return passes;
 }
 
+// Percentage change in TogglesBench time from beanField to staticFinal
+function staticTimeChangePercent(path, params) {
+  const time = method => jmhIn(path, 'TogglesBench', method, params);
+  return 100 * (time('staticFinal') / time('beanField') - 1);
+}
+
 // Lines of the speaker notes with hand-written numbers: the generator looks for each whole line in slides.md
 function noteLines() {
   const pass = order => jmh('LocalityBench', 'sum', { size: 10000, order });
@@ -3084,9 +3104,16 @@ function noteLines() {
   const longer = ru(pass('SORTED') / pass('ALLOCATION'), 1);
   // How many of the sampled objects of Node.js stay in the large young generation after the sort
   const [, [young]] = nodeYoung();
+  const slower = Math.round(
+    staticTimeChangePercent('jmh/TogglesBench.json', { weight: 3, size: WEIGHT_TABLE_SIZE }));
   return [
     `Если спросят про объём: на списке из 10 тыс. объектов сортировка замедлила обход только в ${longer} раза,`,
     `а с большим молодым поколением их там ${young} из ${YOUNG_SAMPLE / 1000} тысяч.`,
+    `В этом замере вызов со static final на ${slower} % дольше вызова с полем объекта.`,
+    'С весом 11 `scoreStatic` использует `madd`, как и `score`, а в контрольном замере времена двух вызовов'
+      + ` различаются меньше чем на ${WEIGHT_11_MAX_DELTA_PERCENT} %.`,
+    `Мы не знаем, связана ли прибавка в ${slower} % с различиями в листингах.`
+      + ' Разбор листингов и замеров — в RESEARCH.md.',
   ];
 }
 
@@ -3598,12 +3625,26 @@ function lastDigits(value, digits) {
   return Math.round(Number((value * 10 ** digits).toPrecision(15)));
 }
 
+// Compares beanField and staticFinal times for each weight in the control run from make measure-weights
+function weightClaims() {
+  const [three, eleven] = [3, 11].map(weight => staticTimeChangePercent('extra/ToggleWeights.json', { weight }));
+  expect('slides', three > WEIGHT_3_MIN_SLOWDOWN_PERCENT,
+    'в контрольном замере с весом 3 время обхода с полем static final превышает время с полем объекта более чем на'
+      + ` ${WEIGHT_3_MIN_SLOWDOWN_PERCENT} %`,
+    `изменение времени относительно поля объекта: ${precise(three)} %`);
+  expect('slides', Math.abs(eleven) < WEIGHT_11_MAX_DELTA_PERCENT,
+    `в контрольном замере с весом 11 разница времён обхода составляет менее ${WEIGHT_11_MAX_DELTA_PERCENT} % от`
+      + ' времени с полем объекта',
+    `изменение времени относительно поля объекта: ${precise(eleven)} %`);
+}
+
 // Checks the claims of the slides and of RESEARCH.md that rest on the records of results/extra
 function extraClaims() {
   probeClaims();
   cacheClaims();
   missClaims();
   checkedBranchCounts();
+  weightClaims();
   sumClaims('extra/asm-sums-log.txt', 'в запуске с листингами');
   const { eighth } = fullPasses();
   const eighthJmh = jmh('StrideBench', 'stride8', { size: MEMORY_LONGS }) / 1e6;
@@ -4221,6 +4262,16 @@ function frameStates(name) {
   });
 }
 
+// The main loop handles two elements per iteration, so it has more mul instructions than the tail loop.
+// The outer loop has the same count but its backward jump comes later, so scoringLoop keeps the inner loop.
+function scoringLoop(rows) {
+  const multiplications = body => body.filter(row => row.op === 'mul').length;
+  return rows
+    .filter(row => /^b\.\w+$/.test(row.op) && row.target < row.at)
+    .map(row => rows.filter(inside => inside.at >= row.target && inside.at <= row.at))
+    .reduce((main, body) => (multiplications(body) > multiplications(main) ? body : main), []);
+}
+
 // Claims about the machine code that the slides explain in words
 function asmClaims() {
   const backward = row => JUMP.test(row.op) && row.target !== null && row.target < row.at;
@@ -4235,6 +4286,20 @@ function asmClaims() {
   const looped = instructions('score');
   expect('asm', looped.some(row => row.op === 'mul') && looped.some(row => row.op === 'b.lt' && backward(row)),
     'в score цикл с умножением остался');
+
+  // In score and in the weight-11 version of scoreStatic, madd multiplies by the weight and adds to the sum.
+  // With weight 3, scoreStatic computes the product with a shifted add and updates the sum with a separate add.
+  const [withParameter, withThree, withEleven] =
+    [looped, instructions('score-static-weight3'), instructions('score-static-weight11')].map(scoringLoop);
+  const madds = body => body.filter(row => row.op === 'madd').length;
+  const shiftedAdds = withThree.filter(row => row.op === 'add' && /^x\d+, (x\d+), \1, lsl #1$/.test(row.args)).length;
+  expect('asm', madds(withParameter) === 2, 'в основном цикле score две инструкции madd', madds(withParameter));
+  expect('asm', madds(withThree) === 0 && shiftedAdds === 2,
+    'в основном цикле scoreStatic с весом 3 нет madd, а add с одним регистром в обоих входных операндах и lsl #1'
+      + ' встречается дважды',
+    `найдено madd: ${madds(withThree)}, add указанного вида: ${shiftedAdds}`);
+  expect('asm', madds(withEleven) === 2, 'в основном цикле scoreStatic с весом 11 две инструкции madd',
+    madds(withEleven));
 
   // Whether a jump leads past the return of the method, to a call of the trap blob of the JVM
   const leadsToTrap = (name, rows, jump) => {

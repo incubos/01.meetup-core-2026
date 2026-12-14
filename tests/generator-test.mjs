@@ -369,6 +369,70 @@ const retimed = (benchmark, params, change) => {
   return named([benchmark, ...Object.values(params), change.name].filter(Boolean).join(' '), retime);
 };
 
+// Sets staticFinal time to a multiple of beanField time for the same TogglesBench parameters.
+// If multiple is a function, it receives the ratio of staticFinal time to beanField time from the record.
+// Without one of the two rows the text stays as it is, and the test reports a stale case.
+const staticTimeAtFieldMultiple = (params, multiple) => {
+  const retime = text => {
+    const rows = JSON.parse(text);
+    const metric = method => rows.find(row => row.benchmark.endsWith(`.${method}`)
+      && Object.entries(params).every(([name, value]) => row.params[name] === value))?.primaryMetric;
+    const [field, constant] = [metric('beanField'), metric('staticFinal')];
+    if (!field || !constant) return text;
+    scale(constant, field.score * (typeof multiple === 'function' ? multiple(constant.score / field.score) : multiple));
+    return JSON.stringify(rows, null, 4);
+  };
+
+  const measured = Object.entries(params).map(([name, value]) => `${name} ${value}`).join(', ');
+  return named(`staticFinal time = ${multiple.name ?? multiple} × beanField time (${measured})`, retime);
+};
+// Adds 0.6 percentage points to the rounded increase in staticFinal time over beanField time
+const nextPercentMultiplier = named('multiplier for next whole percent',
+  recorded => 1 + (Math.round(100 * (recorded - 1)) + 0.6) / 100);
+
+const slowerInMainRun = 'в основном замере с весом 3 время обхода с полем static final превышает время с полем'
+  + ' объекта более чем на 10 % при каждом размере массива';
+const slowerWithThree = 'в контрольном замере с весом 3 время обхода с полем static final превышает время с полем'
+  + ' объекта более чем на 10 %';
+const closeWithEleven = 'в контрольном замере с весом 11 разница времён обхода составляет менее 2 % от времени с'
+  + ' полем объекта';
+
+const rewritten = (name, pattern, replacement) => named(name, text => text.replace(pattern, replacement));
+// In the score and scoreStatic listings under test, a counter increment by two marks the main loop
+const NEXT = '\\n\\+0x[0-9a-f]+: ';
+const STEP = `${NEXT}add w\\d+, w\\d+, #2`;
+// Replaces the madd after the counter increment with mul
+const oneMadd = rewritten('main loop with one madd',
+  new RegExp(`(${STEP}${NEXT})madd (x\\d+, x\\d+, x\\d+), x\\d+`), '$1mul $2');
+// Replaces the last mul before the counter increment with madd
+const threeMadds = rewritten('main loop with three madd',
+  new RegExp(`mul (x\\d+, x\\d+, x\\d+)(${NEXT}lsr[^\\n]+${NEXT}eor[^\\n]+${STEP})`), 'madd $1, x0$2');
+// In the weight-3 listing, two adjacent adds with lsl #1 mark the main loop
+const SECOND_ADD = `${NEXT}add x\\d+, (x\\d+), \\4, lsl #1`;
+const shiftByTwo = rewritten('weight 3: first shifted add uses two-bit shift',
+  new RegExp(`(add x\\d+, (x\\d+), \\2, lsl #)1(${SECOND_ADD})`),
+  (match, before, register, rest) => `${before}2${rest}`);
+// Uses the second add's source register as the shifted operand of the first add
+const otherShifted = rewritten('weight 3: first shifted add uses distinct source registers',
+  new RegExp(`(add x\\d+, (x\\d+), )\\2(, lsl #1${SECOND_ADD})`), '$1$4$3');
+const subtractInsteadOfShiftedAdd = rewritten('weight 3: sub replaces first shifted add',
+  new RegExp(`add (x\\d+, (x\\d+), \\2, lsl #1${NEXT}add x\\d+, (x\\d+), \\3, lsl #1)`), 'sub $1');
+const separateDestination = rewritten('weight 3: shifted add with separate destination register',
+  new RegExp(`add x\\d+(, (x\\d+), \\2, lsl #1${NEXT}add x\\d+, (x\\d+), \\3, lsl #1)`), 'add x9$1');
+// Both changes replace the sum update before the counter increment
+const thirdShifted = rewritten('weight 3: third shifted add in main loop',
+  new RegExp(`add (x\\d+), x\\d+, x\\d+(${STEP})`), 'add $1, $1, $1, lsl #1$2');
+const maddInsteadOfSumAdd = rewritten('weight 3: madd replaces sum update',
+  new RegExp(`add (x\\d+), (x\\d+), (x\\d+)(${STEP})`), 'madd $1, $2, $3, $1$4');
+// Turns the forward jump before the main loop into a jump back to the first mul of the method
+const earlierLoop = rewritten('loop with fewer mul before main loop',
+  new RegExp(`(\\+(0x[0-9a-f]+): mul [^]*?${NEXT}cmp w\\d+, #1${NEXT}b\\.le #\\+)0x[0-9a-f]+`), '$1$2');
+const withThree = 'в основном цикле scoreStatic с весом 3 нет madd, а add с одним регистром в обоих входных'
+  + ' операндах и lsl #1 встречается дважды';
+// Replaces the safepoint poll in the outer loop with an add that shifts its own source by one bit
+const shiftedInOuterLoop = rewritten('weight 3: extra shifted add in outer loop',
+  new RegExp(`ldr wzr, \\[(x\\d+)\\]([^\\n]*${NEXT}cmp[^\\n]+${NEXT}b\\.lt)`), 'add $1, $1, $1, lsl #1$2');
+
 const slower = time => time * 1.4;
 // Moves the last event of the interpreter in the timeline of make demo-trace to a time after the last binding
 const lastEventAfter = seconds => named(`last event ${seconds} s after binding`, text => {
@@ -584,6 +648,7 @@ const millions = Math.round(score('TogglesBench', 'beanField', weightless)
 // A change is a pair of a text or a pattern and its replacement or a function of the whole text.
 // A case may start from a fixed copy of the file and pass arguments to the generator.
 // The generator must report the expected text. It must pass when the expected text is null.
+// If a case sets times, the test requires that many occurrences of expected in the generator's error output
 const cases = [
   { file: 'results/node/constant.txt', changes: [steady(after(/(литерал 0 в коде +)[\d.]+/, '99.00'))],
     expected: 'с нулём в коде проход быстрее, чем с параметром' },
@@ -1144,6 +1209,45 @@ const cases = [
   { file: 'results/jmh/TogglesBench.json',
     changes: [retimed('staticFinal', { weight: '3', size: '10000000' }, fiftyNanoseconds)],
     expected: 'с весом 3 вызов со static final на 10 млн элементов дольше 1 мс». Значения: 0,00005' },
+  ...['1000', '100000', '10000000'].map(size => ({ file: 'results/jmh/TogglesBench.json',
+    changes: [staticTimeAtFieldMultiple({ weight: '3', size }, 1.095)],
+    expected: `${size} элементов: изменение времени относительно поля объекта 9,5 %` })),
+  { file: 'results/jmh/TogglesBench.json',
+    changes: [staticTimeAtFieldMultiple({ weight: '3', size: '1000' }, 0.85)], expected: slowerInMainRun },
+  { file: 'results/jmh/TogglesBench.json',
+    changes: [staticTimeAtFieldMultiple({ weight: '3', size: '1000' }, 1.105)], expected: null },
+  // Changes the measured time to give a different rounded percentage.
+  // The generator must report that both expected note lines are missing.
+  { file: 'results/jmh/TogglesBench.json',
+    changes: [staticTimeAtFieldMultiple({ weight: '3', size: '10000000' }, nextPercentMultiplier)],
+    expected: noted, times: 2 },
+  ...[[1.095, '9,5'], [0.85, '-15']].map(([multiple, percent]) => ({ file: 'results/extra/ToggleWeights.json',
+    changes: [staticTimeAtFieldMultiple({ weight: '3' }, multiple)],
+    expected: `${slowerWithThree}». Значения: изменение времени относительно поля объекта: ${percent} %` })),
+  { file: 'results/extra/ToggleWeights.json', changes: [staticTimeAtFieldMultiple({ weight: '3' }, 1.105)],
+    expected: null },
+  ...[[1.025, '2,5'], [0.975, '-2,5']].map(([multiple, percent]) => ({ file: 'results/extra/ToggleWeights.json',
+    changes: [staticTimeAtFieldMultiple({ weight: '11' }, multiple)],
+    expected: `${closeWithEleven}». Значения: изменение времени относительно поля объекта: ${percent} %` })),
+  ...[1.015, 0.985].map(multiple => ({ file: 'results/extra/ToggleWeights.json',
+    changes: [staticTimeAtFieldMultiple({ weight: '11' }, multiple)], expected: null })),
+  ...[[oneMadd, 1], [threeMadds, 3]].map(([change, found]) => ({ file: 'results/extra/asm-score.s', changes: [change],
+    expected: `в основном цикле score две инструкции madd». Значения: ${found}` })),
+  { file: 'results/extra/asm-score.s', changes: [earlierLoop], expected: null },
+  ...[[oneMadd, 1], [threeMadds, 3]].map(([change, found]) => ({ file: 'results/extra/asm-score-static-weight11.s',
+    changes: [change], expected: `в основном цикле scoreStatic с весом 11 две инструкции madd». Значения: ${found}` })),
+  // Each change comes with the numbers of madd and of shifted adds that it leaves in the main loop
+  ...[[shiftByTwo, 0, 1], [otherShifted, 0, 1], [subtractInsteadOfShiftedAdd, 0, 1], [thirdShifted, 0, 3],
+    [maddInsteadOfSumAdd, 1, 2]].map(([change, madds, adds]) => ({ file: 'results/extra/asm-score-static-weight3.s',
+    changes: [change], expected: `${withThree}». Значения: найдено madd: ${madds}, add указанного вида: ${adds}` })),
+  ...[shiftedInOuterLoop, separateDestination]
+    .map(change => ({ file: 'results/extra/asm-score-static-weight3.s', changes: [change], expected: null })),
+  { file: slides, changes: [otherNumber(/(В этом замере вызов со static final на )(\d+)/, { notes: true })],
+    expected: noted },
+  { file: slides,
+    changes: [otherNumber(/(времена двух вызовов различаются меньше чем на )(\d+)/, { notes: true })],
+    expected: noted },
+  { file: slides, changes: [otherNumber(/(связана ли прибавка в )(\d+)/, { notes: true })], expected: noted },
   { file: slides, changes: [otherNumber(/(<p class="riddle"[^>]*>Добавили )(\d+)/)],
     expected: 'на слайде «Чего мы пока не знаем» не хватает чисел' },
   { file: slides, changes: [otherNumber(/(Проход стал короче на )(\d+)/)],
@@ -1484,7 +1588,7 @@ try {
   const clean = run([]);
   if (clean.status !== 0) throw new Error(`The copy fails before any change: ${clean.errors.slice(0, 500)}`);
 
-  for (const { file, fixture, changes, expected, once, args = [], intact } of selected) {
+  for (const { file, fixture, changes, expected, once, times, args = [], intact } of selected) {
     const path = join(copy, file);
     // A case may create a file, which its cleanup removes
     const original = existsSync(path) ? readFileSync(path, 'utf8') : null;
@@ -1524,9 +1628,11 @@ try {
     const problems = [
       ...untouched ? [] : [`the file ${intact} is written`],
       ...output.status === code ? [] : [`the exit code ${output.status}, expected ${code}`],
-      ...expected === null || output.errors.includes(expected) ? [] : [`no «${expected}»`],
+      ...expected === null || times !== undefined || output.errors.includes(expected) ? [] : [`no «${expected}»`],
       // The check with includes() above reports a missing message
       ...!once || reports < 2 ? [] : [`«${expected}» is reported ${reports} times, expected once`],
+      ...times === undefined || reports === times ? []
+        : [`Expected ${times} reports containing «${expected}» but found ${reports}`],
     ];
     const reported = problems.length === 0;
     failed += reported ? 0 : 1;
