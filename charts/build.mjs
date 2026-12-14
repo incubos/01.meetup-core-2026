@@ -2620,12 +2620,16 @@ function voteAnswers() {
   ];
 }
 
+// Each question title maps to the option lines parsed by voteOptions()
+const votedQuestions = new Map();
+
 // The letter and the text of every option of the slide with the given title
 function voteOptions(title) {
   const rows = slidesWithoutComments().split('\n');
   const found = slideRanges().map(([start, end]) => rows.slice(start, end)).filter(slide => slide.includes(title));
   if (found.length !== 1) throw new Error(`Слайдов с заголовком «${title}»: ${found.length}`);
-  const options = found[0].filter(row => /^\s*[-*] /.test(row)).map(row => {
+  const listed = found[0].filter(row => /^\s*[-*] /.test(row));
+  const options = listed.map(row => {
     const option = row.match(/^- \*\*([A-D])\*\* (.+)$/);
     if (!option) throw new Error(`На слайде «${title}» строка списка не вариант ответа: «${row}»`);
     return { letter: option[1], text: option[2] };
@@ -2634,6 +2638,7 @@ function voteOptions(title) {
   if (new Set(options.map(option => option.letter)).size !== options.length) {
     throw new Error(`На слайде «${title}» буквы вариантов повторяются`);
   }
+  votedQuestions.set(title.replace(/^## /, ''), listed);
   return options;
 }
 
@@ -2897,6 +2902,15 @@ function slideLines() {
     '- Условия: Serial GC, молодое поколение 2 ГБ, пауза сборки в замер не входит',
     on('Тот же вес в static final: насколько быстрее?'),
     `Массив на ${big / 1e6} млн.`,
+    on('Фича выключена: вес 0 в обычном поле'),
+    on('Вызываем score(42)'),
+    'Перед именем метода указан уровень компиляции: 4 у C2 и 3 у C1',
+    on('Как увидеть: что скомпилировано и отброшено (Java)'),
+    '**Уровень:** 3 — C1, 4 — C2',
+    on('Что JIT считает константой'),
+    'JEP 500',
+    on('Node.js: маска вместо умножения'),
+    '32-битная маска',
     on('Node.js: а что сделает V8?'),
     `Тот же сценарий: прогрев без ${trapped}, вызов \`score(${trapped})\` и снова много вызовов.`,
     on('Как увидеть: размер линии кэша'),
@@ -4325,14 +4339,19 @@ function afterFence(open, row) {
   return fence[0] === open[0] && fence.length >= open.length ? null : open;
 }
 
-// Lines of slides.md that a viewer sees: outside comments and code blocks
-function visibleLines() {
+// Returns lines outside fenced code blocks. The first row must lie outside an open block.
+function outsideCode(rows) {
   let open = null;
-  return slidesWithoutComments().split('\n').filter(row => {
+  return rows.filter(row => {
     const before = open;
     open = afterFence(open, row);
     return before === null && open === null;
   });
+}
+
+// Lines of slides.md outside HTML comments and fenced code blocks
+function visibleLines() {
+  return outsideCode(slidesWithoutComments().split('\n'));
 }
 
 // The units that numbersOf() reads after a number. It handles the percent sign separately.
@@ -4345,11 +4364,13 @@ const UNIT = 'нс|мкс|мс|секунд(?:а|у|ы)?|раза?|байт(?:а
 // A hyphen between digits counts as the dash of a range.
 // A unit on the next line does not belong to the number, because Marp shows that line break.
 // Code spans and style blocks are skipped. A name such as L1 and a version such as 26.15.0 give no numbers.
+// A decimal point between digits counts as a decimal comma.
 function numbersOf(text) {
   const plain = text
     .replace(/<style[\s\S]*?<\/style>|`[^`]*`/g, '\n')
     .replace(/<\/?(?:mark|strong|b|em|i)(?:\s[^<>]*)?>|\*/g, '')
     .replace(/<\/?[a-z][^<>]*>|\|/gi, '\n')
+    .replace(/(\d)\.(\d)/g, '$1,$2')
     .replace(/[\t\p{Zs}]+/gu, ' ')
     .replace(/(?<=\d)-(?=\d)/g, '–');
 
@@ -4361,13 +4382,30 @@ function numbersOf(text) {
     `${sign}${digits.replaceAll(' ', '')}${percent ? ' %' : unit ? ` ${unit}` : ''}`);
 }
 
-// Returns the numbers that occur in the texts more often than on the slide, each with both counts
-function lackingNumbers(texts, slide) {
+// Returns the expected and actual counts for missing and extra numbers
+function differingNumbers(texts, slide) {
   const count = numbers => numbers.reduce((counts, each) => counts.set(each, (counts.get(each) ?? 0) + 1), new Map());
+  const asked = count(texts.flatMap(numbersOf));
   const shown = count(numbersOf(slide));
-  return new Map([...count(texts.flatMap(numbersOf))]
-    .map(([number, asked]) => [number, { asked, shown: shown.get(number) ?? 0 }])
-    .filter(([, counts]) => counts.shown < counts.asked));
+  return new Map([...asked.keys(), ...shown.keys()]
+    .map(number => [number, { asked: asked.get(number) ?? 0, shown: shown.get(number) ?? 0 }])
+    .filter(([, counts]) => counts.asked !== counts.shown));
+}
+
+function countedText(slide) {
+  const options = votedQuestions.get(slide.title) ?? [];
+  return slide.text.split('\n').filter(row => !options.includes(row)).join('\n')
+    .replace(/<div class="run">[\s\S]*?<\/div>|<pre>[\s\S]*?<\/pre>|`[^`]*`/g, '\n')
+    .replace(/\]\([^)\n]*\)/g, ']')
+    .replace(/https?:\/\/[^\s<"']+/g, '')
+    .replace(/^\d+[.)] /gm, '')
+    .replace(/^# Акт \d+\. /m, '# ');
+}
+
+// Returns one string per slide without front matter, HTML comments or fenced code blocks
+function visibleSlides() {
+  const rows = slidesWithoutComments().split('\n');
+  return slideRanges().map(([start, end]) => outsideCode(rows.slice(start, end)).join('\n'));
 }
 
 // Compares the address in <desc> of slides/qr.svg with the line «Код и слайды: …»,
@@ -4484,9 +4522,8 @@ if (!wanted.length) {
       const part = piece.split('\n');
       return visible.some((_, at) => part.every((line, i) => visible[at + i] === line));
     };
-    // The slides with their titles: a line of three dashes separates the slides.
-    // The title is the key of a slide, so its numbers do not count as numbers of the text.
-    const slides = visible.join('\n').split(/^---$/m)
+    // The generator identifies a slide by its title and counts numbers only in its body
+    const slides = visibleSlides()
       .map(slide => ({ title: slide.match(/^## (.+)$/m)?.[1], text: slide.replace(/^## .+$/m, '') }));
 
     const written = readFileSync('slides/slides.md', 'utf8').split('\n');
@@ -4519,25 +4556,46 @@ if (!wanted.length) {
       wanted.get(title).push(item);
     }
 
-    for (const [heading, texts] of wanted) {
-      const titled = slides.filter(slide => slide.title === heading);
-      if (titled.length !== 1) {
+    for (const heading of wanted.keys()) {
+      const titled = slides.filter(slide => slide.title === heading).length;
+      if (titled !== 1) {
         failed++;
-        console.error(`ОШИБКА   слайдов с заголовком «${heading}»: ${titled.length}, нужен один`);
-        continue;
+        console.error(`ОШИБКА   слайдов с заголовком «${heading}»: ${titled}, нужен один`);
+      }
+    }
+
+    const answered = new Set(answers.map(answer => answer.split('\n')[0].replace(/^## /, '')));
+    for (const slide of slides) {
+      const named = wanted.has(slide.title) || votedQuestions.has(slide.title) || answered.has(slide.title);
+      if (!named && numbersOf(slide.title ?? '').length > 0) {
+        failed++;
+        console.error(`ОШИБКА   генератору неизвестен заголовок с числом «${slide.title}».`
+          + ' Добавьте его в numbered вызовом on()');
       }
 
-      // The hint with the commands and the HTML listings of a slide are left out,
-      // so a number in them does not stand in for a number of its text
-      const lacking = lackingNumbers(texts,
-        titled[0].text.replace(/<div class="run">[\s\S]*?<\/div>|<pre>[\s\S]*?<\/pre>/g, ''));
-      if (lacking.size === 0) continue;
+      // A slide without a ## title has no key, so the message shows its first line with text
+      const name = slide.title === undefined
+        ? `с первой строкой «${slide.text.split('\n').find(row => row.trim())}»` : `«${slide.title}»`;
+      const texts = wanted.get(slide.title) ?? [];
+      const differing = differingNumbers(texts, countedText(slide));
+      const listed = numbers => [...numbers]
+        .map(([number, { asked, shown }]) => `«${number}» (нужно ${asked}, есть ${shown})`).join(', ');
 
-      failed++;
-      const numbers = [...lacking].map(([number, { asked, shown }]) => `«${number}» (нужно ${asked}, есть ${shown})`);
-      const sources = texts.filter(text => numbersOf(text).some(number => lacking.has(number)));
-      console.error(`ОШИБКА   на слайде «${heading}» не хватает чисел: ${numbers.join(', ')}.`
-        + ` Тексты генератора:${sources.map(text => `\n  ${text}`).join('')}`);
+      const lacking = new Map([...differing].filter(([, { asked, shown }]) => shown < asked));
+      if (lacking.size > 0) {
+        failed++;
+        const sources = texts.filter(text => numbersOf(text).some(number => lacking.has(number)));
+        console.error(`ОШИБКА   на слайде ${name} не хватает чисел: ${listed(lacking)}.`
+          + ` Тексты генератора:${sources.map(text => `\n  ${text}`).join('')}`);
+      }
+
+      const extra = new Map([...differing].filter(([, { asked, shown }]) => shown > asked));
+      if (extra.size > 0) {
+        failed++;
+        console.error(`ОШИБКА   на слайде ${name} лишние числа: ${listed(extra)}.`
+          + ' Уберите их или добавьте тексты с ними в список numbered функции slideLines() под on() с заголовком'
+          + ' этого слайда. Слайду без заголовка ## сначала дайте заголовок');
+      }
     }
   } catch (error) {
     failed++;

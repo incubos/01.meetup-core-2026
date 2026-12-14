@@ -155,6 +155,49 @@ const noBreakSpacesInNumbers = named('no-break spaces inside numbers',
 const listSlide = 'Список с if: без флага и с ConditionalMoveLimit=0';
 const frameSlide = 'Node.js: откуда продолжит интерпретатор';
 const lacks = title => `на слайде «${title}» не хватает чисел`;
+const counted = (number, { asked, shown }) => `«${number}» (нужно ${asked}, есть ${shown})`;
+// A number that the generator does not expect and the slide shows once
+const added = number => counted(number, { asked: 0, shown: 1 });
+const extraOn = (title, ...numbers) => `на слайде «${title}» лишние числа: ${numbers.join(', ')}.`;
+// Matches a whole heading line and treats punctuation in the title literally
+const heading = title => new RegExp(`^## ${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'm');
+// Adds a line under the title of a slide
+const lineOn = (title, line) => onSlide(title, heading(title), named(`+ «${line}»`, found => `${found}\n\n${line}`));
+// The generator lists mixSlide and staticQuestion in numbered but omits takeaway
+const takeaway = 'Что унести с собой';
+const mixSlide = 'Node.js: зачем V8 считает mix';
+const staticQuestion = 'Тот же вес в static final: насколько быстрее?';
+// The generator names plainQuestion and answerSlide in voteAnswers() but not in numbered
+const plainQuestion = 'Тот же код на 100 млн чисел: насколько быстрее?';
+const answerSlide = 'Вес 0: static final и обычное поле';
+const afterAnswer = line => onSlide(answerSlide, /<div class="answer">[^<]*<\/div>/, `$&\n\n${line}`);
+// The generator expects the time after the arrow to appear once on mixSlide
+const mixTime = shownOn(mixSlide).match(/→ ([\d,]+ мс)/)?.[1];
+const mixTimeInNs = mixTime?.replace(' мс', ' нс');
+// If mixTime is missing, mixTimeOn leaves the slide intact so the test reports a stale case
+const mixTimeOn = (title, time = mixTime) =>
+  (time === undefined ? named('no time after the arrow on the slide about mix', text => text)
+    : lineOn(title, `Проверка: ${time}`));
+const mixTimeReplaced = onSlide(mixSlide, /(→ )[\d,]+ мс/, named('783 мс', (match, arrow) => `${arrow}783 мс`));
+const onTwoSlides = [lineOn(takeaway, 'Проверка: 791 мс'), lineOn(mixSlide, 'Проверка: 792 мс')];
+// The case copies an option with a number from staticQuestion to takeaway
+const staticOption = shownOn(staticQuestion).match(/^- \*\*[A-D]\*\* .*\d+ раза?.*$/m)?.[0];
+const optionOnTakeaway = staticOption === undefined
+  ? named(`no option with a number on «${staticQuestion}»`, text => text) : lineOn(takeaway, staticOption);
+// The path of this picture holds a number, which must not get into the message
+const pictureSlide = 'Осталась одна загадка';
+const afterPicture = text => onSlide(pictureSlide, /!\[\]\(charts\/14-stride-100m\.svg\)/, `$&${text}`);
+// The first line of the slide that opens the first act
+const actHeading = withoutComments(slideText).match(/^# Акт 1\. .+$/m)?.[0];
+// Appends a time if the heading for the first act occurs once outside HTML comments
+const actWith = time => named(`first act: + «${time}»`, text => (
+  matchCount(/^# Акт 1\. .+$/m, withoutComments(text)) === 1
+    ? outsideComments(piece => piece.replace(/^# Акт 1\. .+$/m, `$& и ${time}`))(text) : text));
+// The heading of the first slide, and a change that adds a line with a year under it
+const talkHeading = withoutComments(slideText).match(/^# .+$/m)?.[0];
+const yearOnFirstSlide = named('first slide: + «2026 год»', text => (
+  matchCount(/^# .+$/m, withoutComments(text)) > 0
+    ? outsideComments(piece => piece.replace(/^# .+$/m, `$&\n\n2026 год`))(text) : text));
 // The title of the bonus slide about G1 holds a measured share, so the cases take the title from the slides.
 // Without such a slide the cases name the start of the title that they looked for.
 const g1Title = slideText.match(/^## (G1 по умолчанию перенёс [^\n]+)$/m)?.[1] ?? 'G1 по умолчанию перенёс …';
@@ -764,6 +807,86 @@ const cases = [
   { file: 'results/jmh/LocalityBench.json', changes: [retimed('sum', { order: 'SORTED', size: '10000' }, slower)],
     expected: noted },
   { file: 'slides/slides.md', changes: [otherNotedRatio], expected: noted },
+  // The generator flags extra numbers on slides with and without entries in numbered
+  { file: slides, changes: [lineOn(takeaway, 'Проверка: 771 мс')], expected: extraOn(takeaway, added('771 мс')) },
+  { file: slides, changes: [lineOn(mixSlide, 'Проверка: 772 мс')], expected: extraOn(mixSlide, added('772 мс')) },
+  // The generator lists distinct values separately and reports how many times each occurs
+  { file: slides, changes: [lineOn(takeaway, 'Проверка: 773 мс и 774 нс')],
+    expected: extraOn(takeaway, added('773 мс'), added('774 нс')) },
+  { file: slides, changes: [lineOn(takeaway, 'Проверка: 775 мс и 775 мс')],
+    expected: extraOn(takeaway, counted('775 мс', { asked: 0, shown: 2 })) },
+  // The generator rejects a repeated time, the time on another slide and the time with another unit
+  { file: slides, changes: [mixTimeOn(mixSlide)],
+    expected: extraOn(mixSlide, counted(mixTime, { asked: 1, shown: 2 })) },
+  { file: slides, changes: [mixTimeOn(takeaway)], expected: extraOn(takeaway, added(mixTime)) },
+  { file: slides, changes: [mixTimeOn(mixSlide, mixTimeInNs)], expected: extraOn(mixSlide, added(mixTimeInNs)) },
+  // The generator reports the old time as missing and the new time as extra
+  { file: slides, changes: [mixTimeReplaced],
+    expected: `${lacks(mixSlide)}: ${counted(mixTime, { asked: 1, shown: 0 })}.` },
+  { file: slides, changes: [mixTimeReplaced], expected: extraOn(mixSlide, added('783 мс')) },
+  // The generator reports every slide with an extra number
+  { file: slides, changes: onTwoSlides, expected: extraOn(takeaway, added('791 мс')) },
+  { file: slides, changes: onTwoSlides, expected: extraOn(mixSlide, added('792 мс')) },
+  // The generator flags extra numbers in a poll question and in an option copied to another slide
+  { file: slides, changes: [lineOn(staticQuestion, 'Проверка: 776 мс')],
+    expected: extraOn(staticQuestion, added('776 мс')) },
+  { file: slides, changes: [optionOnTakeaway],
+    expected: extraOn(takeaway, added(staticOption?.match(/\d+ раза?/)?.[0])) },
+  // The generator checks a question and an answer from different polls. Neither slide appears in numbered.
+  { file: slides, changes: [lineOn(plainQuestion, 'Проверка: 793 мс')],
+    expected: extraOn(plainQuestion, added('793 мс')) },
+  { file: slides, changes: [afterAnswer('Проверка: 794 мс')], expected: extraOn(answerSlide, added('794 мс')) },
+  // The generator accepts a different factor for option C when D remains the sole match
+  { file: slides, changes: [onSlide(staticQuestion, /(\*\*C\*\* В )(\d+)( раз)/, nextNumber)], expected: null },
+  // The generator skips list markers, link targets and addresses but counts numbers beside them
+  { file: slides, changes: [onSlide(mixSlide, /^(1\) )/m, '$1(из 777) ')], expected: extraOn(mixSlide, added('777')) },
+  { file: slides, changes: [lineOn(takeaway, '10. Проверка')], expected: null },
+  { file: slides, changes: [afterPicture(' 778 мс')], expected: extraOn(pictureSlide, added('778 мс')) },
+  { file: slides, changes: [afterPicture(' проверка')], expected: null },
+  { file: slides, changes: [lineOn(takeaway, '[Java](results/2024/a.txt) — 796 мс, [Node.js](results/2025/b.txt)')],
+    expected: extraOn(takeaway, added('796 мс')) },
+  { file: slides, changes: [lineOn(takeaway, '[Запись](results/run.txt "Результаты 2024")')], expected: null },
+  { file: slides, changes: [lineOn(takeaway, '[779 мс](results/run.txt)')],
+    expected: extraOn(takeaway, added('779 мс')) },
+  { file: slides, changes: [lineOn(takeaway, 'См. https://example.org/v2 и 781 мс')],
+    expected: extraOn(takeaway, added('781 мс')) },
+  { file: slides, changes: [lineOn(takeaway, 'См. https://example.org/2024/ и https://example.org/2025/')],
+    expected: null },
+  { file: slides, changes: [lineOn(takeaway, 'См. http://example.org/2024/')], expected: null },
+  { file: slides, changes: [lineOn(takeaway, '<a href="https://example.org/">782 мс</a>')],
+    expected: extraOn(takeaway, added('782 мс')) },
+  { file: slides, changes: [lineOn(takeaway, "<a href='https://example.org/'>795 мс</a>")],
+    expected: extraOn(takeaway, added('795 мс')) },
+  { file: slides, changes: [lineOn(takeaway, 'https://example.org/<br>784 мс')],
+    expected: extraOn(takeaway, added('784 мс')) },
+  // A link target ends with its line, and an address in inline code does not hide the number after it
+  { file: slides, changes: [lineOn(takeaway, '[Запись](results/run.txt\n(780 мс)')],
+    expected: extraOn(takeaway, added('780 мс')) },
+  { file: slides, changes: [lineOn(takeaway, 'Адрес `https://example.org/`: 785 мс на `fetch`')],
+    expected: extraOn(takeaway, added('785 мс')) },
+  // The generator accepts either decimal separator and ignores version numbers with three parts
+  { file: slides, changes: [lineOn(takeaway, '2.5 мс и 0.42 мс')],
+    expected: extraOn(takeaway, added('2,5 мс'), added('0,42 мс')) },
+  { file: 'charts/build.mjs', changes: [["    'JEP 500',\n", "    'JEP 500.5',\n"]],
+    expected: `${lacks('Что JIT считает константой')}: ${counted('500,5', { asked: 1, shown: 0 })}.` },
+  { file: slides, changes: [lineOn(takeaway, 'Node 26.15.0')], expected: null },
+  // The generator ignores a number inside a template literal in a fenced code block
+  { file: slides, changes: [lineOn(takeaway, '```js\nconst s = `786 мс`;\n```')], expected: null },
+  // The generator ignores a number in the front matter
+  { file: slides, changes: [['\nmarp: true\n', '\nmarp: true\ndescription: 2026\n']], expected: null },
+  // The generator checks the first slide
+  { file: slides, changes: [yearOnFirstSlide],
+    expected: `на слайде с первой строкой «${talkHeading}» лишние числа: ${added('2026')}.` },
+  // The generator rejects an unknown numeric heading and an extra measurement after the act number
+  { file: slides, changes: [onSlide(takeaway, heading(takeaway), '$&: 787 мс')],
+    expected: `неизвестен заголовок с числом «${takeaway}: 787 мс»` },
+  { file: slides, changes: [onSlide(takeaway, heading(takeaway), '$&: 0.5 мс')],
+    expected: `неизвестен заголовок с числом «${takeaway}: 0.5 мс»` },
+  { file: slides, changes: [actWith('788 мс')],
+    expected: `на слайде с первой строкой «${actHeading} и 788 мс» лишние числа: ${added('788 мс')}.` },
+  // A numeric heading does not hide an extra number in the body of its slide
+  { file: slides, changes: [lineOn(takeaway, 'Проверка: 790 мс'), onSlide(takeaway, heading(takeaway), '$&: 789 мс')],
+    expected: `лишние числа: ${added('790 мс')}.` },
   // The table of the list with a condition: its size, every time of its three rows and the ratio
   { file: slides, changes: [onSlide(listSlide, /(Список на )(\d+)( млн)/, nextNumber)], expected: lacks(listSlide) },
   { file: slides, changes: [onSlide(listSlide, /(добавления \| [\d,]*)(\d)( мс \|)/, nextDigit)],
@@ -1019,6 +1142,8 @@ const cases = [
   })),
   { file: slides, changes: [['## Три акта в числах\n', '## Три акта\n']],
     expected: 'слайдов с заголовком «Три акта в числах»: 0, нужен один', once: true },
+  // When a slide is renamed, the generator reports extra numbers under its new title
+  { file: slides, changes: [['## Три акта в числах\n', '## Три акта\n']], expected: '«Три акта» лишние числа: ' },
   { file: slides, changes: [['## Что унести с собой\n', '## Три акта в числах\n']],
     expected: 'слайдов с заголовком «Три акта в числах»: 2, нужен один' },
   // The condition of the riddle: the period, the distance and the two times of the pass
