@@ -435,6 +435,9 @@ const shiftedInOuterLoop = rewritten('weight 3: extra shifted add in outer loop'
 
 const UNKNOWN_SLIDE = 'Такого слайда нет';
 const quoteUnknownSlide = named('quote unknown slide title', text => `${text}\nСлайд «${UNKNOWN_SLIDE}».\n`);
+// The first quote names an existing slide so the case can check rejection of the second quote
+const quoteUnknownSecondSlide = named('quote unknown second slide title on two lines',
+  text => `${text}\nСлайды «${talkHeading.replace(/^# /, '')}» и «${UNKNOWN_SLIDE.replace(' ', '\n')}».\n`);
 
 const slower = time => time * 1.4;
 // Moves the last event of the interpreter in the timeline of make demo-trace to a time after the last binding
@@ -694,8 +697,8 @@ const cases = [
     changes: [['ldr w29, [x1, #0x10]', 'ldr w29, [x1, #16]']], expected: null },
   { file: 'README.md', changes: [['разные формы объектов»', 'равные формы объектов»']],
     expected: 'Документы называют слайды, которых нет' },
-  ...['AUTHORING.md'].map(file =>
-    ({ file, changes: [quoteUnknownSlide], expected: UNKNOWN_SLIDE })),
+  ...['AUTHORING.md', 'ANSWERS.md'].map(file => ({ file, changes: [quoteUnknownSlide], expected: UNKNOWN_SLIDE })),
+  { file: 'ANSWERS.md', changes: [quoteUnknownSecondSlide], expected: UNKNOWN_SLIDE },
   { file: slides, changes: [otherNumber(/(\| cmov \(по умолчанию\) \| случайные \| меньше 0,001 \| )(\d,\d)/)],
     expected: 'на слайде «Цикл с переходом и цикл с cmov в тактах» не хватает чисел' },
   { file: slides, changes: [['- **B** Примерно в 4 раза\n- **C** Примерно в 2 раза',

@@ -3700,14 +3700,15 @@ function extraClaims() {
 
 // Checks the slide titles that the documents quote.
 // The quotations are in the command table of README.md and after the word «слайд» in the documents.
-// A quotation with an ellipsis must begin the heading of a slide, and any other quotation must be a whole heading.
+// The generator strips a trailing ellipsis and checks the remaining text against the start of the title.
+// It checks other quotes against the full title.
 function titleClaims() {
   const titles = visibleLines()
     .filter(line => /^##? /.test(line))
     .map(line => line.replace(/^##? /, ''));
   const rows = readFileSync('README.md', 'utf8').split('\n').filter(line => line.startsWith('| `make'));
   const inTable = rows.flatMap(row => [...row.split('|')[2].matchAll(/«([^»]+)»/g)].map(match => match[1]));
-  const documents = ['README.md', 'RESEARCH.md', 'GLOSSARY.md', 'OPEN-QUESTIONS.md', 'AUTHORING.md'];
+  const documents = ['README.md', 'RESEARCH.md', 'GLOSSARY.md', 'OPEN-QUESTIONS.md', 'AUTHORING.md', 'ANSWERS.md'];
   const inText = documents.flatMap(file => passages(file))
     .flatMap(passage => [...passage.matchAll(/(?<![\p{L}])[Сс]лайд\p{L}* «([^»]+)»(?: и «([^»]+)»)?/gu)])
     .flatMap(match => match.slice(1).filter(Boolean));
