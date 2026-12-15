@@ -1508,7 +1508,7 @@ section p, section ul { margin: 8px 0; }
 
 </div>
 
-<div class="run">make bench BENCH=TogglesBench JMH="-p size=10000000 -p weight=0,3,5,7,9,11,13"</div>
+<div class="run">make bench BENCH='TogglesBench.(beanField|staticFinal)' JMH="-p size=10000000 -p weight=0,3,5,7,9,11,13"</div>
 
 <!--
 Клики: вопрос залу, строка с весом 3, пояснение про `mix`, сравнение шести весов, вывод.
