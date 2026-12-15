@@ -155,7 +155,16 @@ const NODE_SPREAD = 0.25;
 // The time in the slow window differs from the line through two other records by less than this share
 const DEMO_FIT = 0.05;
 const WEIGHT_3_MIN_SLOWDOWN_PERCENT = 10;
-const WEIGHT_11_MAX_DELTA_PERCENT = 2;
+// For each weight in make measure-weights, product names the instruction that completes the multiplication.
+// The main loop must contain two shifted adds, two lsl/sub pairs or two madd instructions.
+const WEIGHTS = [
+  { weight: 3, product: 'add' }, { weight: 5, product: 'add' }, { weight: 7, product: 'sub' },
+  { weight: 9, product: 'add' }, { weight: 11, product: 'madd' }, { weight: 13, product: 'madd' },
+];
+const SHIFT_WEIGHTS = WEIGHTS.filter(each => each.product !== 'madd').map(each => each.weight);
+const MADD_WEIGHTS = WEIGHTS.filter(each => each.product === 'madd').map(each => each.weight);
+// For weights in MADD_WEIGHTS, the call times of staticFinal and beanField must differ by less than this percentage
+const MADD_MAX_DELTA_PERCENT = 2;
 
 // Time of one benchmark call in nanoseconds from the given result file. A noisy measurement never reaches a chart.
 function jmhIn(path, bench, method, params = {}) {
@@ -2965,9 +2974,9 @@ function slideLines() {
     on('Контроль: тот же код с весом 3'),
     '- С весом 3 результат `mix` нужен: цикл остался и со `static final`',
     on('Контроль: тот же код с весом 3'),
-    `- С весом 3 вызов со \`static final\` занял на ${weight3SlowdownPercent()} % больше времени. В отдельном запуске`
-      + ' C2 заменил умножение на 3 сдвигом и сложением.<br>С весом 11 умножение осталось — и времена различаются'
-      + ` меньше чем на ${WEIGHT_11_MAX_DELTA_PERCENT} %.`,
+    `- С весами ${inARow(SHIFT_WEIGHTS)} C2 заменяет умножение сдвигом со сложением или вычитанием — и вызов со`
+      + ` \`static final\` на ${increaseRange()} % дольше.<br>С весами ${inARow(MADD_WEIGHTS)} умножение остаётся — и`
+      + ` времена различаются меньше чем на ${MADD_MAX_DELTA_PERCENT} %.`,
     on('Контроль: тот же код с весом 3'),
     [
       '| Вес, массив на 10 млн | Обычное поле | `static final` |',
@@ -3034,6 +3043,18 @@ function slideLines() {
       + ' Чтения элемента и умножений в цикле больше нет.',
   ];
   return { answers, numbered };
+}
+
+// Returns the range of percentage increases in call time for SHIFT_WEIGHTS, rounded to whole numbers
+function increaseRange() {
+  const increases = SHIFT_WEIGHTS.map(weight => controlTimeChangePercent(weight));
+  expect('slides', increases.every(increase => increase > 0),
+    `в контрольном замере с весами ${inARow(SHIFT_WEIGHTS)} обход со static final занимает больше времени, чем с полем`
+      + ' объекта',
+    ...SHIFT_WEIGHTS.map((weight, at) => `вес ${weight}: изменение времени ${precise(increases[at])} %`));
+
+  const rounded = increases.map(increase => lastDigits(increase, 0));
+  return `${Math.min(...rounded)}–${Math.max(...rounded)}`;
 }
 
 // Spread is the difference between the worst and best times as a percentage of the best time
@@ -3141,15 +3162,15 @@ function noteLines() {
     `Если спросят про объём: на списке из 10 тыс. объектов сортировка замедлила обход только в ${longer} раза,`,
     `а с большим молодым поколением их там ${young} из ${YOUNG_SAMPLE / 1000} тысяч.`,
     `В этом замере вызов со static final на ${slower} % дольше вызова с полем объекта.`,
-    'С весом 11 `scoreStatic` использует `madd`, как и `score`, а в контрольном замере времена двух вызовов'
-      + ` различаются меньше чем на ${WEIGHT_11_MAX_DELTA_PERCENT} %.`,
-    `Мы не знаем, связана ли прибавка в ${slower} % с различиями в листингах.`
-      + ' Разбор листингов и замеров — в RESEARCH.md.',
+    `С весами ${inARow(MADD_WEIGHTS)} в обоих циклах есть \`madd\`. В контрольном замере времена двух вызовов`
+      + ` различаются меньше чем на ${MADD_MAX_DELTA_PERCENT} %.`,
     ...listBranchNoteLines(),
     frameStateNoteLine(),
     ...movedNoteLines(),
   ];
 }
+
+const inARow = values => `${values.slice(0, -1).join(', ')} и ${values.at(-1)}`;
 
 // Compare the call times of staticFinal and beanField at weight 3 for the array size shown on the slide
 function weight3SlowdownPercent() {
@@ -3666,18 +3687,19 @@ function lastDigits(value, digits) {
   return Math.round(Number((value * 10 ** digits).toPrecision(15)));
 }
 
-// Compares beanField and staticFinal times for each weight in the control run from make measure-weights
+// Compares beanField and staticFinal times for weights in MADD_WEIGHTS.
+// For SHIFT_WEIGHTS the generator compares the endpoints of the measured range with the numbers on the slide.
 function weightClaims() {
-  const [three, eleven] = [3, 11].map(weight => staticTimeChangePercent('extra/ToggleWeights.json', { weight }));
-  expect('slides', three > WEIGHT_3_MIN_SLOWDOWN_PERCENT,
-    'в контрольном замере с весом 3 время обхода с полем static final превышает время с полем объекта более чем на'
-      + ` ${WEIGHT_3_MIN_SLOWDOWN_PERCENT} %`,
-    `изменение времени относительно поля объекта: ${precise(three)} %`);
-  expect('slides', Math.abs(eleven) < WEIGHT_11_MAX_DELTA_PERCENT,
-    `в контрольном замере с весом 11 разница времён обхода составляет менее ${WEIGHT_11_MAX_DELTA_PERCENT} % от`
-      + ' времени с полем объекта',
-    `изменение времени относительно поля объекта: ${precise(eleven)} %`);
+  for (const weight of MADD_WEIGHTS) {
+    const change = controlTimeChangePercent(weight);
+    expect('slides', Math.abs(change) < MADD_MAX_DELTA_PERCENT,
+      `в контрольном замере с весом ${weight} времена обхода со static final и с полем объекта различаются меньше чем`
+        + ` на ${MADD_MAX_DELTA_PERCENT} %`,
+      `изменение времени относительно поля объекта: ${precise(change)} %`);
+  }
 }
+
+const controlTimeChangePercent = weight => staticTimeChangePercent('extra/ToggleWeights.json', { weight });
 
 // Checks the claims of the slides and of RESEARCH.md that rest on the records of results/extra
 function extraClaims() {
@@ -4395,19 +4417,40 @@ function asmClaims() {
   expect('asm', looped.some(row => row.op === 'mul') && looped.some(row => row.op === 'b.lt' && backward(row)),
     'в score цикл с умножением остался');
 
-  // In score and in the weight-11 version of scoreStatic, madd multiplies by the weight and adds to the sum.
-  // With weight 3, scoreStatic computes the product with a shifted add and updates the sum with a separate add.
-  const [withParameter, withThree, withEleven] =
-    [looped, instructions('score-static-weight3'), instructions('score-static-weight11')].map(scoringLoop);
+  // In score and in scoreStatic for weights in MADD_WEIGHTS, madd multiplies by the weight and adds to the sum
   const madds = body => body.filter(row => row.op === 'madd').length;
-  const shiftedAdds = withThree.filter(row => row.op === 'add' && /^x\d+, (x\d+), \1, lsl #1$/.test(row.args)).length;
+  const withParameter = scoringLoop(looped);
   expect('asm', madds(withParameter) === 2, 'в основном цикле score две инструкции madd', madds(withParameter));
-  expect('asm', madds(withThree) === 0 && shiftedAdds === 2,
-    'в основном цикле scoreStatic с весом 3 нет madd, а add с одним регистром в обоих входных операндах и lsl #1'
-      + ' встречается дважды',
-    `найдено madd: ${madds(withThree)}, add указанного вида: ${shiftedAdds}`);
-  expect('asm', madds(withEleven) === 2, 'в основном цикле scoreStatic с весом 11 две инструкции madd',
-    madds(withEleven));
+
+  for (const { weight, product } of WEIGHTS) {
+    const body = scoringLoop(instructions(`score-static-weight${weight}`));
+    if (product === 'add') {
+      // For x + (x << shift), both source operands of add must name the register that holds x
+      const shift = Math.log2(weight - 1);
+      const shifted = new RegExp(`^x\\d+, (x\\d+), \\1, lsl #${shift}$`);
+      const shiftedAdds = body.filter(row => row.op === 'add' && shifted.test(row.args)).length;
+      expect('asm', madds(body) === 0 && shiftedAdds === 2,
+        `в основном цикле scoreStatic с весом ${weight} нет madd, а add с одним регистром в обоих входных операндах и`
+          + ` lsl #${shift} встречается дважды`,
+        `найдено madd: ${madds(body)}, add указанного вида: ${shiftedAdds}`);
+    } else if (product === 'sub') {
+      // The lsl and sub instructions compute (x << shift) - x
+      const shift = Math.log2(weight + 1);
+      const shifting = new RegExp(`^(x\\d+), (x\\d+), #${shift}$`);
+      const shiftedSubs = body.filter(row => {
+        const [, shifted, value] = row.op === 'lsl' ? row.args.match(shifting) ?? [] : [];
+        return shifted !== undefined && shifted !== value && body.some(next => next.at > row.at && next.op === 'sub'
+          && new RegExp(`^x\\d+, ${shifted}, ${value}$`).test(next.args));
+      }).length;
+      expect('asm', madds(body) === 0 && shiftedSubs === 2,
+        `в основном цикле scoreStatic с весом ${weight} нет madd. В двух парах инструкций lsl #${shift} пишет результат`
+          + ' в другой регистр, а sub вычитает исходное значение из результата сдвига',
+        `найдено madd: ${madds(body)}, пар указанного вида: ${shiftedSubs}`);
+    } else {
+      expect('asm', madds(body) === 2, `в основном цикле scoreStatic с весом ${weight} две инструкции madd`,
+        madds(body));
+    }
+  }
 
   // Whether a jump leads past the return of the method, to a call of the trap blob of the JVM
   const leadsToTrap = (name, rows, jump) => {

@@ -454,10 +454,8 @@ const nextPercentMultiplier = named('multiplier for next whole percent',
 
 const slowerInMainRun = 'в основном замере с весом 3 время обхода с полем static final превышает время с полем'
   + ' объекта более чем на 10 % при каждом размере массива';
-const slowerWithThree = 'в контрольном замере с весом 3 время обхода с полем static final превышает время с полем'
-  + ' объекта более чем на 10 %';
-const closeWithEleven = 'в контрольном замере с весом 11 разница времён обхода составляет менее 2 % от времени с'
-  + ' полем объекта';
+const unconfirmedTimes = 'slides: замер не подтверждает';
+const unconfirmedListing = 'asm: замер не подтверждает';
 
 const rewritten = (name, pattern, replacement) => named(name, text => text.replace(pattern, replacement));
 // In the score and scoreStatic listings under test, a counter increment by two marks the main loop
@@ -469,31 +467,115 @@ const oneMadd = rewritten('main loop with one madd',
 // Replaces the last mul before the counter increment with madd
 const threeMadds = rewritten('main loop with three madd',
   new RegExp(`mul (x\\d+, x\\d+, x\\d+)(${NEXT}lsr[^\\n]+${NEXT}eor[^\\n]+${STEP})`), 'madd $1, x0$2');
-// In the weight-3 listing, two adjacent adds with lsl #1 mark the main loop
-const SECOND_ADD = `${NEXT}add x\\d+, (x\\d+), \\4, lsl #1`;
-const shiftByTwo = rewritten('weight 3: first shifted add uses two-bit shift',
-  new RegExp(`(add x\\d+, (x\\d+), \\2, lsl #)1(${SECOND_ADD})`),
-  (match, before, register, rest) => `${before}2${rest}`);
-// Uses the second add's source register as the shifted operand of the first add
-const otherShifted = rewritten('weight 3: first shifted add uses distinct source registers',
-  new RegExp(`(add x\\d+, (x\\d+), )\\2(, lsl #1${SECOND_ADD})`), '$1$4$3');
-const subtractInsteadOfShiftedAdd = rewritten('weight 3: sub replaces first shifted add',
-  new RegExp(`add (x\\d+, (x\\d+), \\2, lsl #1${NEXT}add x\\d+, (x\\d+), \\3, lsl #1)`), 'sub $1');
-const separateDestination = rewritten('weight 3: shifted add with separate destination register',
-  new RegExp(`add x\\d+(, (x\\d+), \\2, lsl #1${NEXT}add x\\d+, (x\\d+), \\3, lsl #1)`), 'add x9$1');
-// Both changes replace the sum update before the counter increment
-const thirdShifted = rewritten('weight 3: third shifted add in main loop',
-  new RegExp(`add (x\\d+), x\\d+, x\\d+(${STEP})`), 'add $1, $1, $1, lsl #1$2');
-const maddInsteadOfSumAdd = rewritten('weight 3: madd replaces sum update',
+// Replaces the sum update before the counter increment with madd
+const maddInsteadOfSumAdd = rewritten('madd replaces sum update',
   new RegExp(`add (x\\d+), (x\\d+), (x\\d+)(${STEP})`), 'madd $1, $2, $3, $1$4');
+const ADD_WEIGHTS = ['3', '5', '9'];
+const SHIFT_WEIGHTS = [...ADD_WEIGHTS, '7'];
+const MADD_WEIGHTS = ['11', '13'];
+// A shifted add computes x + (x << shift), so the weight is 2 ** shift + 1
+const addShift = weight => Math.log2(weight - 1);
+// Distinguish add from madd and lsl #1 from lsl #10 in the generator's error messages
+const mnemonic = name => `(?<![a-z])${name}(?![a-z])`;
+const shiftBy = bits => `lsl #${bits}(?!\\d)`;
+// Matches the weight, the instructions and their counts in a scoreStatic error message
+const loopCounts = (weight, instructions, counts) =>
+  new RegExp(`scoreStatic\\D*${weight}\\D.*${instructions}.*». Значения: .*?(?<![\\d,-])${counts}$`);
+// Two consecutive shifted adds mark the main loop.
+// Each case gives a change and the expected counts of madd and shifted add instructions.
+const shiftedAddChanges = shift => {
+  const second = `${NEXT}add x\\d+, (x\\d+), \\4, lsl #${shift}`;
+  const pair = `, (x\\d+), \\2, lsl #${shift}${NEXT}add x\\d+, (x\\d+), \\3, lsl #${shift}`;
+  return [
+    [rewritten('main loop: first add with lsl shifts one extra bit',
+      new RegExp(`(add x\\d+, (x\\d+), \\2, lsl #)${shift}(${second})`),
+      (match, before, register, rest) => `${before}${shift + 1}${rest}`), 0, 1],
+    // Uses the second add's source register as the shifted operand of the first add
+    [rewritten('main loop: first shifted add reads two registers',
+      new RegExp(`(add x\\d+, (x\\d+), )\\2(, lsl #${shift}${second})`), '$1$4$3'), 0, 1],
+    [rewritten('main loop: sub replaces first shifted add', new RegExp(`add (x\\d+${pair})`), 'sub $1'), 0, 1],
+    [rewritten('main loop: lsr replaces first lsl in add',
+      new RegExp(`(add x\\d+, (x\\d+), \\2, )lsl( #${shift}${second})`), '$1lsr$3'), 0, 1],
+    // Replaces the sum update before the counter increment
+    [rewritten('third shifted add in main loop',
+      new RegExp(`add (x\\d+), x\\d+, x\\d+(${STEP})`), `add $1, $1, $1, lsl #${shift}$2`), 0, 3],
+    [maddInsteadOfSumAdd, 1, 2],
+  ];
+};
+// The generator accepts a separate destination register and ignores shifted adds outside the main loop
+const acceptedShiftedAddChanges = shift => [
+  rewritten('shifted add with separate destination register', new RegExp(
+    `add x\\d+(, (x\\d+), \\2, lsl #${shift}${NEXT}add x\\d+, (x\\d+), \\3, lsl #${shift})`), 'add x9$1'),
+  rewritten('extra shifted add in outer loop',
+    new RegExp(`ldr wzr, \\[(x\\d+)\\]([^\\n]*${NEXT}cmp[^\\n]+${NEXT}b\\.lt)`), `add $1, $1, $1, lsl #${shift}$2`),
+];
+// For weight 7, lsl and sub compute the product of the result of mix and the weight.
+// Two consecutive pairs mark the main loop, and SECOND_PAIR matches the start of the second pair.
+const SECOND_PAIR = `${NEXT}lsl x\\d+, x\\d+, #3${NEXT}sub `;
+// The callback receives the destination and source of lsl and the destination of sub.
+// It returns new operands for both instructions in the first pair of the main loop.
+const firstPair = (name, operands) => rewritten(`main loop: ${name}`,
+  new RegExp(`lsl (x\\d+), (x\\d+), #3(${NEXT})sub (x\\d+), \\1, \\2(?=${SECOND_PAIR})`),
+  (match, shifted, value, next, result) => {
+    const [lsl, sub] = operands(shifted, value, result);
+    return `lsl ${lsl}${next}sub ${sub}`;
+  });
+// Each case gives one change and the expected counts of madd instructions and lsl/sub pairs in the main loop
+const shiftedSubChanges = [
+  [firstPair('first lsl shifts by two bits',
+    (shifted, value, result) => [`${shifted}, ${value}, #2`, `${result}, ${shifted}, ${value}`]), 0, 1],
+  [firstPair('first lsl overwrites its source',
+    (shifted, value, result) => [`${value}, ${value}, #3`, `${result}, ${value}, ${value}`]), 0, 1],
+  [firstPair('first sub reverses operands',
+    (shifted, value, result) => [`${shifted}, ${value}, #3`, `${result}, ${value}, ${shifted}`]), 0, 1],
+  [firstPair('first sub reads x9 as input 1',
+    (shifted, value, result) => [`${shifted}, ${value}, #3`, `${result}, x9, ${value}`]), 0, 1],
+  [firstPair('first sub reads x9 as input 2',
+    (shifted, value, result) => [`${shifted}, ${value}, #3`, `${result}, ${shifted}, x9`]), 0, 1],
+  [rewritten('main loop: lsr replaces first lsl',
+    new RegExp(`lsl( x\\d+, x\\d+, #3${NEXT}sub [^\\n]+${SECOND_PAIR})`), 'lsr$1'), 0, 1],
+  [rewritten('main loop: add replaces first sub',
+    new RegExp(`(lsl x\\d+, x\\d+, #3${NEXT})sub( [^\\n]+${SECOND_PAIR})`), '$1add$2'), 0, 1],
+  [rewritten('main loop: first sub precedes its lsl',
+    new RegExp(`(lsl x\\d+, x\\d+, #3)(${NEXT})(sub [^\\n]+)(${SECOND_PAIR})`), '$3$2$1$4'), 0, 1],
+  [maddInsteadOfSumAdd, 1, 2],
+  // The generator must count the pair even with the counter increment between lsl and sub
+  [rewritten('third lsl and sub around counter increment',
+    new RegExp(`add (x\\d+), x\\d+, x\\d+(${STEP}${NEXT})add x\\d+, \\1, x\\d+`), 'lsl x9, $1, #3$2sub $1, x9, $1'),
+    0, 3],
+];
+const acceptedSubResults = [
+  firstPair('first sub writes to separate register x9',
+    (shifted, value) => [`${shifted}, ${value}, #3`, `x9, ${shifted}, ${value}`]),
+  firstPair('first sub overwrites lsl result',
+    (shifted, value) => [`${shifted}, ${value}, #3`, `${shifted}, ${shifted}, ${value}`]),
+];
 // Turns the forward jump before the main loop into a jump back to the first mul of the method
 const earlierLoop = rewritten('loop with fewer mul before main loop',
   new RegExp(`(\\+(0x[0-9a-f]+): mul [^]*?${NEXT}cmp w\\d+, #1${NEXT}b\\.le #\\+)0x[0-9a-f]+`), '$1$2');
-const withThree = 'в основном цикле scoreStatic с весом 3 нет madd, а add с одним регистром в обоих входных'
-  + ' операндах и lsl #1 встречается дважды';
-// Replaces the safepoint poll in the outer loop with an add that shifts its own source by one bit
-const shiftedInOuterLoop = rewritten('weight 3: extra shifted add in outer loop',
-  new RegExp(`ldr wzr, \\[(x\\d+)\\]([^\\n]*${NEXT}cmp[^\\n]+${NEXT}b\\.lt)`), 'add $1, $1, $1, lsl #1$2');
+const weights = 'results/extra/ToggleWeights.json';
+const controlRows = JSON.parse(readFileSync(join(root, weights), 'utf8'));
+const controlTime = (method, weight) => controlRows
+  .find(row => row.benchmark.endsWith(`.${method}`) && row.params.weight === weight)?.primaryMetric.score;
+// For each weight in SHIFT_WEIGHTS, compare staticFinal with beanField and round the increase to a whole percent
+const increases = SHIFT_WEIGHTS
+  .map(weight => Math.round(100 * (controlTime('staticFinal', weight) / controlTime('beanField', weight) - 1)));
+const [leastIncrease, greatestIncrease] = [Math.min(...increases), Math.max(...increases)];
+// Start with a whole number so adding 0.46 tests rounding down even when leastIncrease is odd
+const halfOfLeast = Math.floor(leastIncrease / 2);
+// Pick a percentage above all increases for SHIFT_WEIGHTS and one below them. Include weight 3 from the main run.
+const aboveBoth = () => Math.max(weight3Percent, greatestIncrease) + 2;
+const belowBoth = () => Math.min(halfOfLeast, weight3Percent - 1);
+const weightSlide = 'Контроль: тот же код с весом 3';
+// A number can occur on the slide fewer times than expected even if it already appears as a weight
+const lackingOnWeightSlide = number => new RegExp(`на слайде «${weightSlide}» не хватает чисел:.*«${number}»`);
+// The percentage is relative to the time of beanField for the same weight
+const controlTimeAtPercent = (weight, percent) => staticTimeAtFieldMultiple({ weight }, 1 + percent / 100);
+// Matches the weight and percentage when staticFinal takes no more time than beanField
+const longerWith = (weight, percent) => new RegExp(`». Значения: .*(?<!\\d)${weight}: [^,]*?(?<![\\d,-])${percent} %`);
+// Matches the weight and percentage when the difference reaches the limit for MADD_WEIGHTS
+const closeTimes = (weight, percent) => new RegExp(
+  `(?<!\\d)${weight}(?!\\d).*». Значения: [^,]*?(?<![\\d,-])${String(percent).replace('.', ',')} %$`);
 
 const UNKNOWN_SLIDE = 'Такого слайда нет';
 const quoteUnknownSlide = named('quote unknown slide title', text => `${text}\nСлайд «${UNKNOWN_SLIDE}».\n`);
@@ -759,7 +841,7 @@ const score = (file, benchmark, params) => JSON.parse(readFileSync(join(root, `r
 const weight3Ratio = score('TogglesBench', 'staticFinal', { weight: '3', size: '10000000' })
   / score('TogglesBench', 'beanField', { weight: '3', size: '10000000' });
 const weight3Percent = Math.round(100 * (weight3Ratio - 1));
-// Reduce the time of beanField so the increase is 1.46 percentage points above the rounded value on the slide.
+// Reduce the time of beanField so the increase is 1.46 percentage points above the rounded value in the notes.
 // Rounding to tenths first would add two points instead of one.
 const fasterField = named('staticFinal increase rounds down',
   time => time * weight3Ratio / (1 + (weight3Percent + 1.46) / 100));
@@ -782,8 +864,7 @@ const millions = Math.round(score('TogglesBench', 'beanField', weightless)
 // A change is a pair of a text or a pattern and its replacement or a function of the whole text.
 // A case may start from a fixed copy of the file and pass arguments to the generator.
 // The generator must report the expected text. It must pass when the expected text is null.
-// If a case sets times, the test requires that many occurrences of expected in the generator's error output.
-// If a case sets line, one line of that output must match the pattern.
+// If a case sets line, one line of the generator's error output must match the pattern.
 const cases = [
   { file: 'results/node/constant.txt', changes: [steady(after(/(литерал 0 в коде +)[\d.]+/, '99.00'))],
     expected: 'с нулём в коде проход быстрее, чем с параметром' },
@@ -1418,49 +1499,70 @@ const cases = [
     changes: [staticTimeAtFieldMultiple({ weight: '3', size: '1000' }, 0.85)], expected: slowerInMainRun },
   { file: 'results/jmh/TogglesBench.json',
     changes: [staticTimeAtFieldMultiple({ weight: '3', size: '1000' }, 1.105)], expected: null },
-  // Changes the measured time to give a different rounded percentage.
-  // The generator must report that both expected note lines are missing.
   { file: 'results/jmh/TogglesBench.json',
     changes: [staticTimeAtFieldMultiple({ weight: '3', size: '10000000' }, nextPercentMultiplier)],
-    expected: noted, times: 2 },
-  // The generator must report a missing percentage increase on the slide for weight 3
-  { file: 'results/jmh/TogglesBench.json',
-    changes: [staticTimeAtFieldMultiple({ weight: '3', size: '10000000' }, nextPercentMultiplier)],
-    expected: counted(`${weight3Percent + 1} %`, { asked: 1, shown: 0 }) },
-  // Reducing the time of beanField at weight 3 must increase the percentage shown on the slide
+    expected: noted, line: notedWith(weight3Percent + 1) },
   { file: 'results/jmh/TogglesBench.json',
     changes: [retimed('beanField', { weight: '3', size: '10000000' }, fasterField)],
-    expected: counted(`${weight3Percent + 1} %`, { asked: 1, shown: 0 }) },
+    expected: noted, line: notedWith(weight3Percent + 1) },
   // Changing the time for 100 thousand elements must leave the percentage for 10 million elements unchanged
   { file: 'results/jmh/TogglesBench.json',
     changes: [staticTimeAtFieldMultiple({ weight: '3', size: '100000' }, nextPercentMultiplier)], expected: null },
-  ...[[1.095, '9,5'], [0.85, '-15']].map(([multiple, percent]) => ({ file: 'results/extra/ToggleWeights.json',
-    changes: [staticTimeAtFieldMultiple({ weight: '3' }, multiple)],
-    expected: `${slowerWithThree}». Значения: изменение времени относительно поля объекта: ${percent} %` })),
-  { file: 'results/extra/ToggleWeights.json', changes: [staticTimeAtFieldMultiple({ weight: '3' }, 1.105)],
-    expected: null },
-  ...[[1.025, '2,5'], [0.975, '-2,5']].map(([multiple, percent]) => ({ file: 'results/extra/ToggleWeights.json',
-    changes: [staticTimeAtFieldMultiple({ weight: '11' }, multiple)],
-    expected: `${closeWithEleven}». Значения: изменение времени относительно поля объекта: ${percent} %` })),
-  ...[1.015, 0.985].map(multiple => ({ file: 'results/extra/ToggleWeights.json',
-    changes: [staticTimeAtFieldMultiple({ weight: '11' }, multiple)], expected: null })),
+  // Each weight in SHIFT_WEIGHTS can set either endpoint of the range.
+  // Adding 1.46 points to the rounded maximum should raise it by one point. Rounding to tenths first would add two.
+  // Adding 0.6 points to the maximum should raise it by one point. Math.floor would leave the maximum unchanged.
+  // The generator should round halfOfLeast + 0.46 down to halfOfLeast. Math.ceil would add one point.
+  ...[...SHIFT_WEIGHTS.map(weight => [weight, 1.46]), [SHIFT_WEIGHTS[0], 0.6]].map(([weight, above]) => ({
+    file: weights, changes: [controlTimeAtPercent(weight, greatestIncrease + above)],
+    expected: lacks(weightSlide), line: lackingOnWeightSlide(`${greatestIncrease + 1} %`) })),
+  ...SHIFT_WEIGHTS.map(weight => ({ file: weights, changes: [controlTimeAtPercent(weight, halfOfLeast + 0.46)],
+    expected: lacks(weightSlide), line: lackingOnWeightSlide(halfOfLeast) })),
+  // The increase in the main run must not extend either end of the range for SHIFT_WEIGHTS
+  { file: weights, changes: SHIFT_WEIGHTS.map(weight => controlTimeAtPercent(weight, aboveBoth() + 0.2)),
+    expected: lacks(weightSlide), line: lackingOnWeightSlide(aboveBoth()) },
+  { file: weights, changes: SHIFT_WEIGHTS.map(weight => controlTimeAtPercent(weight, belowBoth() + 0.46)),
+    expected: lacks(weightSlide), line: lackingOnWeightSlide(`${belowBoth()} %`) },
+  // The slide says staticFinal takes longer than beanField for each weight in SHIFT_WEIGHTS.
+  // A 0.4% increase meets that condition but rounds to 0% in the range.
+  ...[...SHIFT_WEIGHTS.map(weight => [weight, -15]), [SHIFT_WEIGHTS[0], 0]].map(([weight, percent]) => ({
+    file: weights, changes: [controlTimeAtPercent(weight, percent)],
+    expected: unconfirmedTimes, line: longerWith(weight, percent) })),
+  { file: weights, changes: [controlTimeAtPercent(SHIFT_WEIGHTS[0], 0.4)],
+    expected: lacks(weightSlide), line: lackingOnWeightSlide(0) },
+  // Both weights get an increase above 2% and an increase below 2%.
+  // A 1.99% increase would reach the limit if the generator rounded to tenths before comparing.
+  ...[...MADD_WEIGHTS.map(weight => [weight, 2.5]), [MADD_WEIGHTS[0], -2.5]].map(([weight, percent]) => ({
+    file: weights, changes: [controlTimeAtPercent(weight, percent)],
+    expected: unconfirmedTimes, line: closeTimes(weight, percent) })),
+  ...[...MADD_WEIGHTS.map(weight => [weight, 1.5]), [MADD_WEIGHTS[0], -1.5], [MADD_WEIGHTS[0], 1.99]]
+    .map(([weight, percent]) => ({ file: weights, changes: [controlTimeAtPercent(weight, percent)], expected: null })),
   ...[[oneMadd, 1], [threeMadds, 3]].map(([change, found]) => ({ file: 'results/extra/asm-score.s', changes: [change],
     expected: `в основном цикле score две инструкции madd». Значения: ${found}` })),
   { file: 'results/extra/asm-score.s', changes: [earlierLoop], expected: null },
-  ...[[oneMadd, 1], [threeMadds, 3]].map(([change, found]) => ({ file: 'results/extra/asm-score-static-weight11.s',
-    changes: [change], expected: `в основном цикле scoreStatic с весом 11 две инструкции madd». Значения: ${found}` })),
-  // Each change comes with the numbers of madd and of shifted adds that it leaves in the main loop
-  ...[[shiftByTwo, 0, 1], [otherShifted, 0, 1], [subtractInsteadOfShiftedAdd, 0, 1], [thirdShifted, 0, 3],
-    [maddInsteadOfSumAdd, 1, 2]].map(([change, madds, adds]) => ({ file: 'results/extra/asm-score-static-weight3.s',
-    changes: [change], expected: `${withThree}». Значения: найдено madd: ${madds}, add указанного вида: ${adds}` })),
-  ...[shiftedInOuterLoop, separateDestination]
-    .map(change => ({ file: 'results/extra/asm-score-static-weight3.s', changes: [change], expected: null })),
+  // For each way to multiply, the test tries all changes on one weight and one change on each remaining weight
+  ...[[MADD_WEIGHTS[0], oneMadd, 1], [MADD_WEIGHTS[0], threeMadds, 3],
+    ...MADD_WEIGHTS.slice(1).map(weight => [weight, oneMadd, 1])].map(([weight, change, found]) => ({
+    file: `results/extra/asm-score-static-weight${weight}.s`, changes: [change],
+    expected: unconfirmedListing, line: loopCounts(weight, mnemonic('madd'), found) })),
+  ...ADD_WEIGHTS.flatMap((weight, at) => shiftedAddChanges(addShift(weight)).slice(0, at === 0 ? undefined : 1)
+    .map(([change, madds, adds]) => ({
+      file: `results/extra/asm-score-static-weight${weight}.s`, changes: [change],
+      expected: unconfirmedListing,
+      line: loopCounts(weight, `${mnemonic('add')}.*${shiftBy(addShift(weight))}`, `madd: ${madds}, add[^:]*: ${adds}`),
+    }))),
+  ...acceptedShiftedAddChanges(addShift(ADD_WEIGHTS[0])).map(change => ({
+    file: `results/extra/asm-score-static-weight${ADD_WEIGHTS[0]}.s`, changes: [change], expected: null })),
+  ...shiftedSubChanges.map(([change, madds, pairs]) => ({
+    file: 'results/extra/asm-score-static-weight7.s', changes: [change],
+    expected: unconfirmedListing,
+    line: loopCounts(7, `${shiftBy(3)}.*${mnemonic('sub')}`, `madd: ${madds}, пар[^:]*: ${pairs}`) })),
+  ...acceptedSubResults
+    .map(change => ({ file: 'results/extra/asm-score-static-weight7.s', changes: [change], expected: null })),
   { file: slides, changes: [otherNumber(/(В этом замере вызов со static final на )(\d+)/, { notes: true })],
     expected: noted },
-  { file: slides,
-    changes: [otherNumber(/(времена двух вызовов различаются меньше чем на )(\d+)/, { notes: true })],
-    expected: noted },
-  { file: slides, changes: [otherNumber(/(связана ли прибавка в )(\d+)/, { notes: true })], expected: noted },
+  ...[/(С весами )(\d+)(?= и \d+ в обоих циклах)/, /(С весами \d+ и )(\d+)(?= в обоих циклах)/,
+    /(времена двух вызовов различаются меньше чем на )(\d+)/]
+    .map(pattern => ({ file: slides, changes: [otherNumber(pattern, { notes: true })], expected: noted })),
   { file: slides, changes: [otherNumber(/(<p class="riddle"[^>]*>Добавили )(\d+)/)],
     expected: 'на слайде «Чего мы пока не знаем» не хватает чисел' },
   { file: slides, changes: [otherNumber(/(Проход стал короче на )(\d+)/)],
@@ -1588,10 +1690,11 @@ const cases = [
   { file: slides,
     changes: [onSlide('Контроль: тот же код с весом 3', /(<tr data-marpit-fragment><td>)(3)(<\/td>)/, nextNumber)],
     expected: lacks('Контроль: тот же код с весом 3') },
-  { file: slides, changes: [onSlide('Контроль: тот же код с весом 3', /(на )(\d+)( % больше времени)/, nextNumber)],
-    expected: lacks('Контроль: тот же код с весом 3') },
-  { file: slides, changes: [onSlide('Контроль: тот же код с весом 3', /(С весом )(11)( умножение)/, nextNumber)],
-    expected: lacks('Контроль: тот же код с весом 3') },
+  ...[/(С весами )(3)(, 5, 7 и 9)/, /(С весами 3, )(5)(, 7 и 9)/, /(С весами 3, 5, )(7)( и 9)/,
+    /(С весами 3, 5, 7 и )(9)( C2)/, /(final` на )(\d+)(–\d+ % дольше)/, /(final` на \d+–)(\d+)( % дольше)/,
+    /(С весами )(11)( и 13 умножение)/, /(С весами 11 и )(13)( умножение)/]
+    .map(pattern => ({ file: slides, changes: [onSlide(weightSlide, pattern, nextNumber)],
+      expected: lacks(weightSlide) })),
   { file: slides, changes: [onSlide('Контроль: тот же код с весом 3', /(меньше чем на )(\d+)( %\.)/, nextNumber)],
     expected: lacks('Контроль: тот же код с весом 3') },
   { file: slides, changes: [onSlide('Проверим по машинному коду', /(Вес )(0)( в `static final`)/, nextNumber)],
@@ -1818,7 +1921,7 @@ try {
   const clean = run([]);
   if (clean.status !== 0) throw new Error(`The copy fails before any change: ${clean.errors.slice(0, 500)}`);
 
-  for (const { file, fixture, changes, expected, line, once, times, args = [], intact } of selected) {
+  for (const { file, fixture, changes, expected, line, once, args = [], intact } of selected) {
     const path = join(copy, file);
     // A case may create a file, which its cleanup removes
     const original = existsSync(path) ? readFileSync(path, 'utf8') : null;
@@ -1858,11 +1961,9 @@ try {
     const problems = [
       ...untouched ? [] : [`the file ${intact} is written`],
       ...output.status === code ? [] : [`the exit code ${output.status}, expected ${code}`],
-      ...expected === null || times !== undefined || output.errors.includes(expected) ? [] : [`no «${expected}»`],
+      ...expected === null || output.errors.includes(expected) ? [] : [`no «${expected}»`],
       // The check with includes() above reports a missing message
       ...!once || reports < 2 ? [] : [`«${expected}» is reported ${reports} times, expected once`],
-      ...times === undefined || reports === times ? []
-        : [`Expected ${times} reports containing «${expected}» but found ${reports}`],
       ...line === undefined || output.errors.split('\n').some(row => line.test(row)) ? [] : [`No line matches ${line}`],
     ];
     const reported = problems.length === 0;

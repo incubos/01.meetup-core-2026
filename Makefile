@@ -324,10 +324,10 @@ measure-vector-sums: $(JAR) results/machine.txt ## Обычные и векто�
 	sed -E 's#("jvm" : )"[^"]*"#\1"java"#' $(NEW)/VectorSums.json > $(NEW)/VectorSums.json.tmp; \
 	mv $(NEW)/VectorSums.json.tmp results/extra/VectorSums.json
 
-measure-weights: $(JAR) results/machine.txt ## Время обхода с весами 3 и 11: поле объекта или поле static final
+measure-weights: $(JAR) results/machine.txt ## Время обхода с шестью весами: поле объекта или поле static final
 	@mkdir -p $(NEW) results/extra
-	@set -e; "$(JAVA)" -jar $(JAR) -foe true 'TogglesBench.(beanField|staticFinal)' -p weight=3,11 -p size=10000000 \
-		-rf json -rff $(NEW)/ToggleWeights.json; \
+	@set -e; "$(JAVA)" -jar $(JAR) -foe true 'TogglesBench.(beanField|staticFinal)' -p weight=3,5,7,9,11,13 \
+		-p size=10000000 -rf json -rff $(NEW)/ToggleWeights.json; \
 	sed -E 's#("jvm" : )"[^"]*"#\1"java"#' $(NEW)/ToggleWeights.json > $(NEW)/ToggleWeights.json.tmp; \
 	mv $(NEW)/ToggleWeights.json.tmp results/extra/ToggleWeights.json
 
@@ -419,7 +419,11 @@ asm: $(JAR) ## Все части: машинный код циклов и лов
 	@mkdir -p build/asm results/extra
 	$(call static_listing,0)
 	$(call static_listing,3)
+	$(call static_listing,5)
+	$(call static_listing,7)
+	$(call static_listing,9)
 	$(call static_listing,11)
+	$(call static_listing,13)
 	$(call listing,-Dfeature.weight=0,$(SCORING),meetup.jit.AsmScoring,Scoring::score,score)
 	$(call listing,-Xbatch,meetup.jit.AsmGuard::score,meetup.jit.AsmGuard,AsmGuard::score,guard,FIRST=1)
 	$(call listing,-Dfeature.weight=0 $(NOINLINE),$(TRUST),meetup.jit.AsmTrust,TrustBench::staticFinalDouble,trust-double)
