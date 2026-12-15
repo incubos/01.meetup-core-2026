@@ -533,8 +533,8 @@ node-constant: ## Компилятор, Node: цикл остаётся даже
 # The log of the optimizations is made by a separate run with OSR.
 # The log has no addresses and no times, and the order of its lines depends on the concurrent compilation.
 # The listings are for ARM64: the tool counts 4 bytes for an instruction.
-# Two more runs, one for each of two loops, write the graphs of TurboFan into build/v8,
-# and tools/v8-frame-states.mjs prints what the frame states of the overflow checks hold.
+# Node writes TurboFan traces for literalZero and zeroAndStore to build/v8.
+# The script tools/v8-frame-states.mjs summarizes the frame states of DeoptimizeIf nodes.
 # Each run of node/shapes.js prints the machine code for passes with one, four or five object shapes.
 # The recipe moves the files from build/v8 to results/extra/ at its end, so a failed step keeps the earlier records.
 node-asm: ## Компилятор, Node: машинный код циклов V8, журнал оптимизаций и состояния кадра в results/extra/

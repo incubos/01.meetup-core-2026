@@ -1,14 +1,59 @@
 literalZero, граф V8.TFTurboshaftSpecialRPOScheduling
+  1 × проверка Smi: i < data.length
+      откат к байткоду 4: GetNamedProperty a0, [0:"length"], FBV[0]
+      значения состояния кадра: Constant ×3, Parameter ×3
+  1 × проверка WrongMap: i < data.length
+      откат к байткоду 4: GetNamedProperty a0, [0:"length"], FBV[0]
+      значения состояния кадра: Constant ×3, Parameter ×3
+  1 × проверка LostPrecision: i < data.length
+      откат к байткоду 4: GetNamedProperty a0, [0:"length"], FBV[0]
+      значения состояния кадра: Constant ×3, Parameter ×3
+  1 × проверка OutOfBounds: data[i]
+      откат к байткоду 4: GetNamedProperty a0, [0:"length"], FBV[0]
+      значения состояния кадра: Constant ×3, Parameter ×3
+  1 × проверка OutOfBounds: data[i]
+      откат к байткоду 4: GetNamedProperty a0, [0:"length"], FBV[0]
+      значения состояния кадра: Constant ×2, Parameter ×3, Phi
   1 × проверка переполнения i++
       откат к байткоду 27: BitwiseAndSmi [0], FBV[3]
       значения состояния кадра: Constant ×2, Parameter ×3, Phi, BitwiseXor от Mul и ShiftRightLogical
+  3 × проверка OutOfBounds: data[i]
+      откат к байткоду 4: GetNamedProperty a0, [0:"length"], FBV[0]
+      значения состояния кадра: Constant ×2, Parameter ×3, Projection
   3 × проверка переполнения i++
       откат к байткоду 27: BitwiseAndSmi [0], FBV[3]
       значения состояния кадра: Constant ×2, Parameter ×3, Projection, BitwiseXor от Mul и ShiftRightLogical
 zeroAndStore, граф V8.TFTurboshaftSpecialRPOScheduling
+  1 × проверка Smi: i < data.length
+      откат к байткоду 4: GetNamedProperty a0, [0:"length"], FBV[0]
+      значения состояния кадра: Constant ×3, Parameter ×4
+  1 × проверка WrongMap: i < data.length
+      откат к байткоду 4: GetNamedProperty a0, [0:"length"], FBV[0]
+      значения состояния кадра: Constant ×3, Parameter ×4
+  1 × проверка LostPrecision: i < data.length
+      откат к байткоду 4: GetNamedProperty a0, [0:"length"], FBV[0]
+      значения состояния кадра: Constant ×3, Parameter ×4
+  1 × проверка OutOfBounds: data[i]
+      откат к байткоду 4: GetNamedProperty a0, [0:"length"], FBV[0]
+      значения состояния кадра: Constant ×3, Parameter ×4
+  1 × проверка Smi: out[0] = 1
+      откат к байткоду 27: BitwiseAndSmi [0], FBV[3]
+      значения состояния кадра: Constant ×3, Parameter ×4, BitwiseXor от Mul и ShiftRightLogical
+  1 × проверка WrongMap: out[0] = 1
+      откат к байткоду 27: BitwiseAndSmi [0], FBV[3]
+      значения состояния кадра: Constant ×3, Parameter ×4, BitwiseXor от Mul и ShiftRightLogical
+  1 × проверка OutOfBounds: out[0] = 1
+      откат к байткоду 27: BitwiseAndSmi [0], FBV[3]
+      значения состояния кадра: Constant ×3, Parameter ×4, BitwiseXor от Mul и ShiftRightLogical
+  1 × проверка OutOfBounds: data[i]
+      откат к байткоду 4: GetNamedProperty a0, [0:"length"], FBV[0]
+      значения состояния кадра: Constant ×2, Parameter ×4, Phi
   1 × проверка переполнения i++
       откат к байткоду 47: Inc FBV[10]
       значения состояния кадра: Constant ×2, Parameter ×4, Phi
+  3 × проверка OutOfBounds: data[i]
+      откат к байткоду 4: GetNamedProperty a0, [0:"length"], FBV[0]
+      значения состояния кадра: Constant ×2, Parameter ×4, Projection
   3 × проверка переполнения i++
       откат к байткоду 47: Inc FBV[10]
       значения состояния кадра: Constant ×2, Parameter ×4, Projection

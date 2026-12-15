@@ -1,13 +1,13 @@
 #!/usr/bin/env node
-// Prints what V8 keeps for the overflow checks in the code that TurboFan made for one function.
-// When such a check fails, V8 leaves this code and continues the function from one instruction of its bytecode.
-// The frame state of the check names that instruction and the values that V8 needs to continue.
+// Prints the frame states of DeoptimizeIf nodes in the last Turboshaft graph of one function.
+// If a check fails, V8 resumes execution at the bytecode offset in the frame state.
+// The frame state also holds the values that V8 needs to continue.
 //
 // The first argument is the trace that Node wrote for the function with --trace-turbo.
 // The second one is the output of Node with --print-bytecode for the same function.
 // The script reads the last graph of the trace, so it sees what the optimizations of the graph have left.
-// For every overflow check it prints the source text at the position of the check, the instruction to continue from
-// and the operations that computed the values of the frame state.
+// For each node the script prints the bytecode instruction and the operations that produced the frame values.
+// The script reads each reason from the graph. For Overflow it checks that the source increments a counter.
 // Checks with the same printed text go into one entry with their count in front.
 
 // Usage: tools/v8-frame-states.mjs <trace.json> <bytecode.txt>
@@ -63,9 +63,30 @@ const counts = items => {
   return result;
 };
 
+// The reason for a check precedes FeedbackSource in its list of properties
+const reason = id => properties.get(id).match(/(\w+), FeedbackSource\(/)?.[1];
+
+// Returns the trimmed source text between the nearest semicolons or parentheses around the position
+const sourceAround = position => {
+  const text = trace.function.sourceText;
+  const edge = /[;()]/;
+  let from = position;
+  while (from > 0 && !edge.test(text[from - 1])) from--;
+  let to = position;
+  while (to < text.length && !edge.test(text[to])) to++;
+  return text.slice(from, to).trim();
+};
+
 const entries = [];
+let overflows = 0;
 for (const check of graph.nodes) {
-  if (check.title !== 'DeoptimizeIf' || !/\bOverflow\b/.test(properties.get(check.id))) continue;
+  if (check.title !== 'DeoptimizeIf') continue;
+  const why = reason(check.id);
+  if (!why) {
+    fail(`У проверки #${check.id} ожидалось имя причины перед FeedbackSource.`
+      + ` Свойства проверки: ${properties.get(check.id)}`);
+  }
+
   const state = inputs.get(check.id).find(id => operations.get(id).title === 'FrameState');
   if (state === undefined) fail(`у проверки #${check.id} нет состояния кадра`);
   const frame = properties.get(state).match(/UNOPTIMIZED_FRAME, (\d+), .*<SharedFunctionInfo (\w+)>/);
@@ -74,18 +95,21 @@ for (const check of graph.nodes) {
   if (frame[2] !== name) fail(`состояние кадра #${state} относится к функции ${frame[2]}, а трасса снята для ${name}`);
   if (!bytecode.has(offset)) fail(`в байткоде функции ${name} из ${bytecodePath} нет смещения ${offset}`);
 
-  // The position of an increment points at its operator, so the text starts at the one-letter name before it
-  const position = check.sourcePosition.scriptOffset - trace.function.startPosition;
-  const source = trace.function.sourceText.slice(position - 1, position + 2);
-  if (!/^[a-z]\+\+$/.test(source)) fail(`проверка #${check.id} стоит не на увеличении счётчика: ${source}`);
+  const source = sourceAround(check.sourcePosition.scriptOffset - trace.function.startPosition);
+  let title = `проверка ${why}: ${source}`;
+  if (why === 'Overflow') {
+    if (!/^[a-z]\+\+$/.test(source)) fail(`проверка #${check.id} стоит не на увеличении счётчика: ${source}`);
+    title = `проверка переполнения ${source}`;
+    overflows++;
+  }
 
   const values = [...counts(inputs.get(state).map(value))]
     .map(([item, count]) => count > 1 ? `${item} ×${count}` : item);
-  entries.push(`проверка переполнения ${source}`
+  entries.push(title
     + `\n      откат к байткоду ${offset}: ${bytecode.get(offset)}`
     + `\n      значения состояния кадра: ${values.join(', ')}`);
 }
-if (!entries.length) fail('в графе нет проверок переполнения');
+if (!overflows) fail('в графе нет проверок переполнения');
 
 console.log(`${name}, граф ${trace.phases[at].name}`);
 for (const [entry, count] of counts(entries)) console.log(`  ${count} × ${entry}`);

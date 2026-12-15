@@ -85,8 +85,9 @@
   `results/extra/asm-overlap-sum8.s`.
 - В `node/constant.js` новый цикл: `s ^= mix(data[i]) & 0` с записью в другой массив. `make node-constant` печатает
   его время, а `make node-asm` снимает его листинг в `results/extra/asm-v8-zero-and-store.s`.
-- `make node-asm` записывает в `results/extra/v8-frame-states.txt`, что V8 хранит для проверок переполнения `i++`
-  в двух циклах. Запись делает скрипт `tools/v8-frame-states.mjs` по графу TurboFan (`--trace-turbo`).
+- `make node-asm` записывает в `results/extra/v8-frame-states.txt` сводку проверок для `literalZero` и `zeroAndStore`.
+  Из графа TurboFan скрипт берёт причину проверки, её место в исходном тексте, смещение в байткоде и значения
+  состояния кадра. Команду по этому смещению он находит в выводе `--print-bytecode`.
 - `make charts` проверяет записи `steady.txt`, `overlap-probe.txt` и `v8-frame-states.txt` и листинг
   `asm-v8-zero-and-store.s` в `results/extra/`: без них команда завершается с ошибкой. Лучшие времена 32 и 48 цепочек
   чтений должны различаться меньше чем на 2 % вместо 1 %.
@@ -383,4 +384,7 @@
   static final: насколько быстрее?» — слова `static final`
 - Со слайда «Как увидеть: промахи кэша» убран пункт о двух запусках. Слайд «Что унести с собой» называет порядок
   действий: профилировать, оптимизировать, перемерить.
+- В заметках к слайду «Node.js: зачем V8 считает mix» объяснено, почему чтение элемента и умножения остались перед
+  циклом. По сводке `results/extra/v8-frame-states.txt` перед записью `out[0] = 1` в `zeroAndStore` стоят проверки
+  `Smi`, `WrongMap` и `OutOfBounds`, и в состоянии кадра каждой есть результат `mix`.
 - В основной части 52 слайда
