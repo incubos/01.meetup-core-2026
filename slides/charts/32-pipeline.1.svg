@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="448" viewBox="0 104 1600 448" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+<rect x="0" y="104" width="1600" height="448" fill="#fff"/>
+<text x="50" y="150" font-size="30" font-weight="400" fill="#64748b" text-anchor="start">такт</text>
+<text x="525" y="150" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">1</text>
+<text x="685" y="150" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">2</text>
+<text x="845" y="150" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">3</text>
+<text x="1005" y="150" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">4</text>
+<text x="1165" y="150" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">5</text>
+<text x="1325" y="150" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">6</text>
+<text x="1485" y="150" font-size="30" font-weight="400" fill="#64748b" text-anchor="middle">7</text>
+<text x="50" y="215" font-size="30" font-weight="400" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">cmp   x11, x8</text>
+<rect x="450" y="176" width="150" height="56" rx="8" fill="#d6e4fb" stroke="#d8dde3" stroke-width="2"/>
+<text x="525" y="213" font-size="25" font-weight="700" fill="#1f2933" text-anchor="middle">взять</text>
+<rect x="610" y="176" width="150" height="56" rx="8" fill="#eef1f6" stroke="#d8dde3" stroke-width="2"/>
+<text x="685" y="213" font-size="25" font-weight="700" fill="#1f2933" text-anchor="middle">разобрать</text>
+<rect x="770" y="176" width="150" height="56" rx="8" fill="#ffe9a8" stroke="#d8dde3" stroke-width="2"/>
+<text x="845" y="213" font-size="25" font-weight="700" fill="#1f2933" text-anchor="middle">выполнить</text>
+<text x="50" y="291" font-size="30" font-weight="400" fill="#1f2933" text-anchor="start" font-family="Menlo, 'DejaVu Sans Mono', monospace">b.lt  дальше</text>
+<rect x="610" y="252" width="150" height="56" rx="8" fill="#d6e4fb" stroke="#d8dde3" stroke-width="2"/>
+<text x="685" y="289" font-size="25" font-weight="700" fill="#1f2933" text-anchor="middle">взять</text>
+<rect x="770" y="252" width="150" height="56" rx="8" fill="#eef1f6" stroke="#d8dde3" stroke-width="2"/>
+<text x="845" y="289" font-size="25" font-weight="700" fill="#1f2933" text-anchor="middle">разобрать</text>
+<rect x="930" y="252" width="150" height="56" rx="8" fill="#ffe9a8" stroke="#d8dde3" stroke-width="2"/>
+<text x="1005" y="289" font-size="25" font-weight="700" fill="#1f2933" text-anchor="middle">выполнить</text>
+
+</svg>

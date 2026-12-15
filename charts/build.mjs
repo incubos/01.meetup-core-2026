@@ -1010,7 +1010,7 @@ charts['27-g1-young'] = () => {
     runs.map(([title, run, shown], i) => {
       const y = 170 + i * 256;
       const share = run.collected.moved / run.objects;
-      const percent = Math.round(100 * share);
+      const percent = movedPercent(run);
       const before = run.afterFill - run.beforeFill;
       const earlier = before
         ? `пока список заполняли, G1 сам провёл ${before} ${plural(before, 'сборку', 'сборки', 'сборок')} мусора`
@@ -1183,6 +1183,9 @@ function gcLayoutClaims() {
     'к первому снимку адресов у G1 по умолчанию сборок не больше, чем при заполнении списка,'
       + ' а у Serial с 256 МБ проходит ещё одна',
     runs.g1.fill.collections, runs.g1.afterFill, runs.serialSmall.fill.collections, runs.serialSmall.afterFill);
+  expect('gc', runs.g1.collected.pass > runs.g1Large.collected.pass,
+    'у G1 обход после сборки дольше при размере молодого поколения по умолчанию, чем при 2 ГБ',
+    runs.g1.collected.pass, runs.g1Large.collected.pass);
   const { serialLarge, g1Large } = runs;
   expect('gc', serialLarge.collected.after === serialLarge.pairs && serialLarge.collected.ahead === 0,
     'после сборки Serial с молодым поколением 2 ГБ у всех пар соседних элементов второй объект лежит'
@@ -1644,6 +1647,75 @@ charts['08-branch-predictor'] = () => {
     missed(425, 'branch-sorted', C.green),
     text(50, 510, 'квадрат — элемент', { size: 32 }),
     legend(400, 510, [[C.blue, 'условие истинно'], [C.bar, 'ложно']], { step: 360 }),
+  );
+};
+
+// Each row follows one instruction through a three-stage pipeline. Each column represents one cycle.
+charts['32-pipeline'] = () => {
+  const stages = [['взять', C.blueBg], ['разобрать', C.panel], ['выполнить', C.yellowBg]];
+  const [x0, pitch, width, height] = [450, 160, 150, 56];
+  const rows = { compare: 0, branch: 1, guessed: 2, discarded: 3, correct: 4 };
+
+  // The processor fetches the predicted instruction one cycle after it fetches the branch.
+  // If the prediction is wrong, it fetches the branch target one cycle after the branch executes.
+  const branchFetched = 2;
+  const nextFetched = branchFetched + 1;
+  const outcomeKnown = branchFetched + stages.length - 1;
+  const correctFetched = outcomeKnown + 1;
+  const lost = correctFetched - nextFetched;
+  const cycles = correctFetched + stages.length - 1;
+
+  const top = row => 176 + row * 76;
+  const left = cycle => x0 + (cycle - 1) * pitch;
+  const label = (row, code) => text(50, top(row) + 39, code, { size: 30, mono: true });
+  const cell = (row, cycle, name, fill, { stroke = C.grid, thick = 2, ink = C.ink } = {}) => [
+    rect(left(cycle), top(row), width, height, fill, { radius: 8, stroke, thick }),
+    text(left(cycle) + width / 2, top(row) + 37, name, { size: 25, weight: 700, anchor: 'middle', fill: ink }),
+  ];
+  // The processor fetches the instruction in the cycle given by `first` and completes one stage per cycle
+  const passes = (row, first, look) => stages.map(([name, fill], stage) => cell(row, first + stage, name, fill, look));
+  // If the prediction is wrong, the processor discards the instruction fetched in cycle 3 at the end of cycle 4
+  const discarded = (row, first) => stages.slice(0, outcomeKnown - first + 1).map(([name], stage) => [
+    cell(row, first + stage, name, C.redBg, { stroke: C.red, thick: 4, ink: C.muted }),
+    line(left(first + stage) + 14, top(row) + height / 2, left(first + stage) + width - 14, top(row) + height / 2,
+      C.red, { width: 4 }),
+  ]);
+  const tag = (row, cycle, content, fill) =>
+    text(left(cycle) + 22, top(row) + 39, content, { size: 32, weight: 700, fill });
+
+  return frame(
+    // No measurement source: the diagram illustrates a three-stage pipeline
+    '',
+    text(50, 150, 'такт', { size: 30, fill: C.muted }),
+    Array.from({ length: cycles }, (_, at) =>
+      text(left(at + 1) + width / 2, 150, at + 1, { size: 30, fill: C.muted, anchor: 'middle' })),
+    label(rows.compare, 'cmp   x11, x8'),
+    passes(rows.compare, branchFetched - 1),
+    label(rows.branch, 'b.lt  дальше'),
+    passes(rows.branch, branchFetched),
+    step(
+      1,
+      rect(left(outcomeKnown), top(rows.branch), width, height, 'none', { radius: 8, stroke: C.ink, thick: 6 }),
+      tag(rows.branch, outcomeKnown + 1, '← здесь известен исход', C.ink),
+      cell(rows.guessed, nextFetched, '?', '#fff', { stroke: C.red, thick: 4, ink: C.red }),
+    ),
+    step(
+      2,
+      label(rows.guessed, 'add   x0, x0, x11'),
+      passes(rows.guessed, nextFetched, { stroke: C.green, thick: 4 }),
+      tag(rows.guessed, nextFetched + stages.length, 'угадал', C.green),
+    ),
+    step(
+      3,
+      label(rows.discarded, 'add   x0, x0, x11'),
+      discarded(rows.discarded, nextFetched),
+      tag(rows.discarded, outcomeKnown + 1, 'не угадал: выбросил', C.red),
+      label(rows.correct, 'дальше: …'),
+      passes(rows.correct, correctFetched),
+      text(left(correctFetched) - 22, top(rows.correct) + 39,
+        `верная инструкция, на ${lost} ${plural(lost, 'такт', 'такта', 'тактов')} позже`,
+        { size: 30, fill: C.muted, anchor: 'end' }),
+    ),
   );
 };
 
@@ -2698,8 +2770,6 @@ function slideLines() {
 
   const gcRun = order => jmhIn('extra/GcDefault.json', 'LocalityBench', 'sum', { size: big, order }) / 1e6;
   const afterGc = gcRun('SORTED_THEN_YOUNG_GC');
-  const layout = gcLayout('g1');
-  const movedShare = Math.round(100 * layout.collected.moved / layout.objects);
   expect('slides', afterGc < gcRun('SORTED') && afterGc > gcRun('ALLOCATION') * 2,
     'с G1 обход после сборки быстрее, чем после сортировки, но более чем вдвое дольше, чем в порядке добавления',
     gcRun('ALLOCATION'), gcRun('SORTED'), gcRun('SORTED_THEN_YOUNG_GC'));
@@ -2895,6 +2965,10 @@ function slideLines() {
     on('Контроль: тот же код с весом 3'),
     '- С весом 3 результат `mix` нужен: цикл остался и со `static final`',
     on('Контроль: тот же код с весом 3'),
+    `- С весом 3 вызов со \`static final\` занял на ${weight3SlowdownPercent()} % больше времени. В отдельном запуске`
+      + ' C2 заменил умножение на 3 сдвигом и сложением.<br>С весом 11 умножение осталось — и времена различаются'
+      + ` меньше чем на ${WEIGHT_11_MAX_DELTA_PERCENT} %.`,
+    on('Контроль: тот же код с весом 3'),
     [
       '| Вес, массив на 10 млн | Обычное поле | `static final` |',
       '|---|---|---|',
@@ -2911,9 +2985,9 @@ function slideLines() {
       + ` ${Math.round(settled(100 * (1 - probe[1] / probe[0])))} %.<br>Почему?</p>`,
     `Раз в ${spaced(extraPeriod)} ${plural(extraPeriod, 'итерацию', 'итерации', 'итераций')} читали ещё один`
       + ` \`long\` на ${NEIGHBOUR_BYTES} байта дальше: ${ru(probe[0], 1)} → ${ru(probe[1], 1)} мс.`,
-    on('Тот же список после молодой сборки мусора'),
+    on('Куда сборка мусора перенесла объекты'),
     `**Вывод.** После сборки все ${serial.objects / 1e6} млн объектов лежат в порядке списка.`,
-    on('Тот же список после молодой сборки мусора'),
+    on('Куда сборка мусора перенесла объекты'),
     '- Условия: Serial GC, молодое поколение 2 ГБ, пауза сборки в замер не входит',
     on('Тот же вес в static final: насколько быстрее?'),
     `Массив на ${big / 1e6} млн.`,
@@ -2924,8 +2998,6 @@ function slideLines() {
     '**Уровень:** 3 — C1, 4 — C2',
     on('Что JIT считает константой'),
     'JEP 500',
-    on('Node.js: маска вместо умножения'),
-    '32-битная маска',
     on('Node.js: а что сделает V8?'),
     `Тот же сценарий: прогрев без ${trapped}, вызов \`score(${trapped})\` и снова много вызовов.`,
     on('Как увидеть: размер линии кэша'),
@@ -2945,11 +3017,6 @@ function slideLines() {
       + ` и со значениями, похожими на адреса, — ${fillTimes} мс`
       + `\n- ускоряет любой дополнительный доступ к памяти: с чтением из другого массива — ${ru(otherArray[0], 1)} мс`
       + ` против ${ru(otherArray[1], 1)} мс без него`,
-    on(`G1 по умолчанию перенёс ${movedShare} % объектов списка`),
-    // Two neighbours of the list may lie next to each other in memory in the order of the list or in the reverse order
-    '- Проба сравнивает адреса соседних по списку объектов: после сборки по умолчанию вплотную лежат'
-      + ` ${ru((layout.collected.after + layout.collected.ahead) / 1e6, 1)} млн пар,`
-      + ` а до сборки таких пар было ${layout.sort.after + layout.sort.ahead}`,
     on('Сколько цепочек чтений идёт одновременно'),
     `- 32 цепочки читают ${times(chains[0] / chains[CHAIN_COUNTS.indexOf(32)])} быстрее одной,`
       + ' а 48 — почти с той же скоростью',
@@ -3069,8 +3136,7 @@ function noteLines() {
   const longer = ru(pass('SORTED') / pass('ALLOCATION'), 1);
   // How many of the sampled objects of Node.js stay in the large young generation after the sort
   const [, [young]] = nodeYoung();
-  const slower = Math.round(
-    staticTimeChangePercent('jmh/TogglesBench.json', { weight: 3, size: WEIGHT_TABLE_SIZE }));
+  const slower = weight3SlowdownPercent();
   return [
     `Если спросят про объём: на списке из 10 тыс. объектов сортировка замедлила обход только в ${longer} раза,`,
     `а с большим молодым поколением их там ${young} из ${YOUNG_SAMPLE / 1000} тысяч.`,
@@ -3081,8 +3147,30 @@ function noteLines() {
       + ' Разбор листингов и замеров — в RESEARCH.md.',
     ...listBranchNoteLines(),
     frameStateNoteLine(),
+    ...movedNoteLines(),
   ];
 }
+
+// Compare the call times of staticFinal and beanField at weight 3 for the array size shown on the slide
+function weight3SlowdownPercent() {
+  return lastDigits(staticTimeChangePercent('jmh/TogglesBench.json', { weight: 3, size: WEIGHT_TABLE_SIZE }), 0);
+}
+
+// For adjacent objects, `after` counts pairs in list order and `ahead` counts pairs in reverse order
+function movedNoteLines() {
+  const run = gcLayout('g1');
+  const { sort, collected } = run;
+  return [
+    `Сборка, которую мы вызвали после сортировки, перенесла только ${movedPercent(run)} % объектов списка.`,
+    `После сборки у ${ru(collected.ahead / 1e6, 1)} млн пар соседних элементов списка второй объект лежит вплотную`
+      + ' перед первым.',
+    `До сборки в ${sort.after + sort.ahead} парах соседи по списку лежали вплотную: в ${sort.ahead} второй объект шёл`
+      + ` перед первым, в ${sort.after} — за ним.`,
+  ];
+}
+
+// Round the percentage of list objects moved by the forced collection to the nearest integer
+const movedPercent = run => lastDigits(100 * run.collected.moved / run.objects, 0);
 
 // Formats the three sumIfLarge timings with default C2 settings for the speaker notes
 function listBranchNoteLines() {

@@ -223,17 +223,79 @@ const talkHeading = withoutComments(slideText).match(/^# .+$/m)?.[0];
 const yearOnFirstSlide = named('first slide: + «2026 год»', text => (
   matchCount(/^# .+$/m, withoutComments(text)) > 0
     ? outsideComments(piece => piece.replace(/^# .+$/m, `$&\n\n2026 год`))(text) : text));
-// The title of the bonus slide about G1 holds a measured share, so the cases take the title from the slides.
-// Without such a slide the cases name the start of the title that they looked for.
-const g1Title = slideText.match(/^## (G1 по умолчанию перенёс [^\n]+)$/m)?.[1] ?? 'G1 по умолчанию перенёс …';
 // Increments the bytecode offset for each occurrence of the named instruction in the recorded frame states
 const offsetMoved = command => named(`offset of ${command} + 1`,
   text => text.replace(new RegExp(`(откат к байткоду )(\\d+)(: ${command})`, 'g'), nextNumber));
-// Adds half a million pairs to the counter «next after» of the row after the forced collection.
-// The run is the one of G1 with the default young generation, and the row is the fifth line after its JVM arguments.
-const pairsAfterNeighbour = named('G1: next after + 500000', text => text.replace(
-  /(JVM arguments: -XX:\+UseG1GC -Xms3g -Xmx3g -Xlog:[^\n]*\n(?:[^\n]*\n){4}[^\n]*next after +)(\d+)/,
-  (match, before, count) => before + (Number(count) + 500000)));
+const gcLayout = 'results/extra/gc-layout.txt';
+// After the JVM arguments, skip three lines to reach the row after sorting or four to reach the row after GC.
+// Omit `young` to select the default young generation.
+const g1Row = (lines, young = '') =>
+  `(JVM arguments: -XX:\\+UseG1GC -Xms3g -Xmx3g${young} -Xlog:[^\\n]*\\n(?:[^\\n]*\\n){${lines}}[^\\n]*`;
+const g1Lines = stage => (stage === 'sort' ? 3 : 4);
+// Capture the prefix and value of one counter in the G1 run with the default young generation
+const g1Counter = (stage, column) => new RegExp(`${g1Row(g1Lines(stage))}${column} +)(\\d+)`);
+const g1Count = (name, stage, column, count) => named(`G1 after ${stage}: ${column} ${name}`,
+  text => text.replace(g1Counter(stage, column), (match, before, recorded) => before + count(Number(recorded))));
+const gcRecord = readFileSync(join(root, gcLayout), 'utf8');
+// Returns NaN if the requested counter is missing from the G1 run with the default young generation
+const g1Recorded = (stage, column) => Number(gcRecord.match(g1Counter(stage, column))?.[2]);
+const g1Objects = Number(gcRecord.match(new RegExp(
+  // Skip the JOL line to reach the object count
+  `${g1Row(1)}objects )(\\d+)`))?.[2]);
+const [pairsAfter, pairsAhead] = ['next after', 'next before'].map(column => g1Recorded('sort', column));
+// Format the pair count in millions to one decimal place, rounding ties up
+const inMillions = count => {
+  const tenths = Math.round(count / 1e5);
+  return `${Math.floor(tenths / 10)},${tenths % 10}`;
+};
+// The recorded number of pairs in reverse order after GC, in tenths of a million
+const pairTenths = Math.round(g1Recorded('GC', 'next before') / 1e5);
+// The first count catches truncation.
+// The second catches rounding up and rounding to hundredths of a million before tenths.
+// For the third count, division by a million gives a value below the exact midpoint, so toFixed rounds down.
+const pairCounts = [
+  (pairTenths + 5) * 1e5 + 60000,
+  (pairTenths + 1) * 1e5 + 46000,
+  [1, 2, 3, 4, 5, 6, 7, 8, 9].map(more => (pairTenths + more) * 1e5 + 50000)
+    .find(count => (count / 1e6).toFixed(1) !== inMillions(count).replace(',', '.')),
+];
+// The percentage of moved objects in the record, rounded as in the notes
+const movedPercent = Math.round(100 * g1Recorded('GC', 'moved') / g1Objects);
+// Subtract `below` percentage points from the rounded share, then convert the result to an object count
+const movedCount = below => () => Math.ceil((movedPercent - below) * g1Objects / 100);
+// Choose a percentage that rounds to a different value from the one in the notes.
+// For both shares, dividing moved by objects before multiplying by 100 gives a value below the exact midpoint.
+const tiedShare = [56.5, 28.5].find(share => Math.round(share) !== movedPercent);
+// Match complete numbers in the given order. Treat a comma between digits as a decimal separator.
+const notedWith = (...numbers) =>
+  new RegExp(`${noted}:.*?${numbers.map(number => `(?<!\\d|\\d,)${number}(?!\\d|,\\d)`).join('.*?')}`);
+// A time in milliseconds as the generator reads it: with a decimal point or a decimal comma
+const MS = '\\d+[.,]\\d+';
+// In the G1 row after GC, capture the prefix and the traversal time in milliseconds
+const g1PassPattern = (young = '') => new RegExp(`${g1Row(g1Lines('GC'), young)}pass +)(${MS})`);
+const g1Pass = (text, young) => text.match(g1PassPattern(young))?.[2];
+const g1EqualPasses = named('G1: equal pass times after GC', text => {
+  const large = g1Pass(text, ' -Xmn2g');
+  return large === undefined ? text : text.replace(g1PassPattern(), (match, before) => before + large);
+});
+const g1LargeAtDefault = more => named(`G1 pass after GC: 2 GB young generation vs default (+${more} ms)`, text => {
+  const plain = g1Pass(text);
+  if (plain === undefined) return text;
+  const comma = plain.includes(',');
+  const large = (decimal(plain) + more).toFixed(2);
+  return text.replace(
+    g1PassPattern(' -Xmn2g'),
+    (match, before) => before + (comma ? large.replace('.', ',') : large));
+});
+const unconfirmed = 'gc: замер не подтверждает';
+// Reads the recorded traversal time in milliseconds after a young G1 collection
+const recordedPass = young => {
+  const time = g1Pass(gcRecord, young);
+  return time === undefined ? NaN : decimal(time);
+};
+// Matches the reported traversal times in this order: the default young generation, then 2 GB
+const passOrderWith = (plain, large) =>
+  new RegExp(`${unconfirmed}.*G1.*». Значения: ${sixDigits(plain)}, ${sixDigits(large)}$`);
 const noSpacesInNumbers = named('no spaces inside numbers',
   outsideComments(text => text.replace(/(?<=\d) (?=\d{3}(?!\d))/g, '')));
 const hyphensInRanges = named('hyphens in ranges of numbers',
@@ -386,9 +448,9 @@ const staticTimeAtFieldMultiple = (params, multiple) => {
   const measured = Object.entries(params).map(([name, value]) => `${name} ${value}`).join(', ');
   return named(`staticFinal time = ${multiple.name ?? multiple} × beanField time (${measured})`, retime);
 };
-// Adds 0.6 percentage points to the rounded increase in staticFinal time over beanField time
+// Adds half a percentage point to the rounded increase in staticFinal time over beanField time. The tie rounds up.
 const nextPercentMultiplier = named('multiplier for next whole percent',
-  recorded => 1 + (Math.round(100 * (recorded - 1)) + 0.6) / 100);
+  recorded => 1 + (Math.round(100 * (recorded - 1)) + 0.5) / 100);
 
 const slowerInMainRun = 'в основном замере с весом 3 время обхода с полем static final превышает время с полем'
   + ' объекта более чем на 10 % при каждом размере массива';
@@ -691,7 +753,16 @@ const fasterInCache = text => {
 // Reads the time per call from a record of results/jmh: the row of the benchmark with the given parameters
 const score = (file, benchmark, params) => JSON.parse(readFileSync(join(root, `results/jmh/${file}.json`), 'utf8'))
   .find(row => row.benchmark.endsWith(`.${benchmark}`)
-    && Object.entries(params).every(([name, value]) => row.params[name] === value)).primaryMetric.score;
+    && Object.entries(params).every(([name, value]) => row.params[name] === value))?.primaryMetric.score;
+
+// Compare the call times of staticFinal and beanField at weight 3 for the array size shown on the slide
+const weight3Ratio = score('TogglesBench', 'staticFinal', { weight: '3', size: '10000000' })
+  / score('TogglesBench', 'beanField', { weight: '3', size: '10000000' });
+const weight3Percent = Math.round(100 * (weight3Ratio - 1));
+// Reduce the time of beanField so the increase is 1.46 percentage points above the rounded value on the slide.
+// Rounding to tenths first would add two points instead of one.
+const fasterField = named('staticFinal increase rounds down',
+  time => time * weight3Ratio / (1 + (weight3Percent + 1.46) / 100));
 
 // Sets the time of stride1 for the size to its time without the flag multiplied by the factor
 const strideAgainstMain = (size, factor) =>
@@ -711,7 +782,8 @@ const millions = Math.round(score('TogglesBench', 'beanField', weightless)
 // A change is a pair of a text or a pattern and its replacement or a function of the whole text.
 // A case may start from a fixed copy of the file and pass arguments to the generator.
 // The generator must report the expected text. It must pass when the expected text is null.
-// If a case sets times, the test requires that many occurrences of expected in the generator's error output
+// If a case sets times, the test requires that many occurrences of expected in the generator's error output.
+// If a case sets line, one line of that output must match the pattern.
 const cases = [
   { file: 'results/node/constant.txt', changes: [steady(after(/(литерал 0 в коде +)[\d.]+/, '99.00'))],
     expected: 'с нулём в коде проход быстрее, чем с параметром' },
@@ -1071,7 +1143,7 @@ const cases = [
   ...['ALLOCATION', 'SORTED', 'SORTED_THEN_YOUNG_GC'].map(order => ({ file: 'results/jmh/LocalityBench.json',
     changes: [retimed('sumIfLarge', { order, size: '10000000' }, slower)], expected: noted })),
   ...[/(по умолчанию обход занял )(\d+(?:,\d+)?)/, /^()(\d+(?:,\d+)?)(?= мс после сортировки и )/m,
-    /(мс после сортировки и )(\d+(?:,\d+)?)/]
+    /(мс после сортировки и )(\d+(?:,\d+)?)(?= мс после сортировки и сборки мусора)/]
     .map(pattern => ({ file: slides, changes: [otherNumber(pattern, { notes: true })], expected: noted })),
   // Each case changes one bytecode offset of the frame states in the speaker notes or in the record
   ...[/(команда BitwiseAndSmi стоит по смещению )(\d+)/, /(команда Inc — по смещению )(\d+)/]
@@ -1351,6 +1423,17 @@ const cases = [
   { file: 'results/jmh/TogglesBench.json',
     changes: [staticTimeAtFieldMultiple({ weight: '3', size: '10000000' }, nextPercentMultiplier)],
     expected: noted, times: 2 },
+  // The generator must report a missing percentage increase on the slide for weight 3
+  { file: 'results/jmh/TogglesBench.json',
+    changes: [staticTimeAtFieldMultiple({ weight: '3', size: '10000000' }, nextPercentMultiplier)],
+    expected: counted(`${weight3Percent + 1} %`, { asked: 1, shown: 0 }) },
+  // Reducing the time of beanField at weight 3 must increase the percentage shown on the slide
+  { file: 'results/jmh/TogglesBench.json',
+    changes: [retimed('beanField', { weight: '3', size: '10000000' }, fasterField)],
+    expected: counted(`${weight3Percent + 1} %`, { asked: 1, shown: 0 }) },
+  // Changing the time for 100 thousand elements must leave the percentage for 10 million elements unchanged
+  { file: 'results/jmh/TogglesBench.json',
+    changes: [staticTimeAtFieldMultiple({ weight: '3', size: '100000' }, nextPercentMultiplier)], expected: null },
   ...[[1.095, '9,5'], [0.85, '-15']].map(([multiple, percent]) => ({ file: 'results/extra/ToggleWeights.json',
     changes: [staticTimeAtFieldMultiple({ weight: '3' }, multiple)],
     expected: `${slowerWithThree}». Значения: изменение времени относительно поля объекта: ${percent} %` })),
@@ -1384,7 +1467,7 @@ const cases = [
     expected: 'на слайде «Чего мы пока не знаем» не хватает чисел' },
   // The generator passes when only the way to write a number or the words around it change
   { file: slides,
-    changes: [onSlide('Тот же список после молодой сборки мусора', /(объектов лежат )в порядке списка/,
+    changes: [onSlide('Куда сборка мусора перенесла объекты', /(объектов лежат )в порядке списка/,
       '$1в том же порядке, что и список')],
     expected: null },
   // A digit inside the name L1 is not a number: the slide passes without both mentions of L1
@@ -1426,8 +1509,6 @@ const cases = [
     expected: 'стоит не сразу после заголовка и пустой строки' },
   { file: slides, changes: [[/\*\*×(\d)/, '**$1'], [/\*\*×(\d+(?:,\d)? быстрее)/, '**$1']],
     expected: 'на слайде «Три акта в числах» не хватает чисел', once: true },
-  { file: slides, changes: [otherNumber(/(## G1 по умолчанию перенёс )(\d+)(?= %)/)],
-    expected: 'слайдов с заголовком «G1 по умолчанию перенёс' },
   ...['strong', 'b', 'em', 'i'].map(tag => ({
     file: slides, changes: [[/<mark>(\d+,\d+) нс<\/mark>/, `<mark><${tag}>$1</${tag}> нс</mark>`]], expected: null,
   })),
@@ -1446,17 +1527,44 @@ const cases = [
     expected: 'на слайде «Чего мы пока не знаем» не хватает чисел' },
   { file: slides, changes: [onSlide('Чего мы пока не знаем', /( → \d+,)(\d)( мс\.)/, nextDigit)],
     expected: 'на слайде «Чего мы пока не знаем» не хватает чисел' },
-  // The pairs of the slide about G1: after the collection, before it and with a neighbour on the other side
-  { file: slides, changes: [onSlide(g1Title, /(\d+,)(\d)( млн пар)/, nextDigit)], expected: lacks(g1Title) },
-  { file: slides, changes: [onSlide(g1Title, /(таких пар было )(\d+)($)/m, nextNumber)], expected: lacks(g1Title) },
-  { file: 'results/extra/gc-layout.txt', changes: [pairsAfterNeighbour], expected: lacks(g1Title) },
+  // Each case changes one G1 measurement in the speaker notes or in the record
+  ...[/(перенесла только )(\d+)(?= % объектов списка)/, /(После сборки у \d+,)(\d)(?= млн пар)/,
+    /(До сборки в )(\d+)(?= парах соседи)/, /(вплотную: в )(\d+)(?= второй объект шёл перед первым)/,
+    /(перед первым, в )(\d+)(?= — за ним)/]
+    .map(pattern => ({ file: slides, changes: [otherNumber(pattern, { notes: true })], expected: noted })),
+  // Both shares round to one percentage point below the value in the notes.
+  // Rounding the second share to tenths first would give the value in the notes.
+  ...[1.4, 0.54].map(below => ({
+    file: gcLayout,
+    changes: [g1Count(`share ${below} points below rounded percentage`, 'GC', 'moved', movedCount(below))],
+    expected: noted, line: notedWith(movedPercent - 1),
+  })),
+  { file: gcLayout,
+    changes: [g1Count(`share ${tiedShare} %`, 'GC', 'moved', () => Math.ceil(g1Objects * tiedShare / 100))],
+    expected: noted, line: notedWith(Math.round(tiedShare)) },
+  ...pairCounts.map(count => ({ file: gcLayout, changes: [g1Count(`= ${count}`, 'GC', 'next before', () => count)],
+    expected: noted, line: notedWith(inMillions(count)) })),
+  // The notes count pairs in reverse order after GC, so changing `next after` must not affect that count
+  { file: gcLayout,
+    changes: [g1Count('= objects - 1 - next before', 'GC', 'next after',
+      () => g1Objects - 1 - g1Recorded('GC', 'next before'))],
+    expected: null },
+  { file: gcLayout, changes: [g1Count('+ 1', 'sort', 'next after', recorded => recorded + 1)], expected: noted,
+    line: notedWith(pairsAfter + pairsAhead + 1, pairsAhead, pairsAfter + 1) },
+  { file: gcLayout, changes: [g1Count('+ 1', 'sort', 'next before', recorded => recorded + 1)], expected: noted,
+    line: notedWith(pairsAfter + pairsAhead + 1, pairsAhead + 1, pairsAfter) },
+  ...[[g1EqualPasses, recordedPass(' -Xmn2g'), recordedPass(' -Xmn2g')],
+    ...[0, 1].map(more => [g1LargeAtDefault(more), recordedPass(), recordedPass() + more]),
+  ].map(([change, plain, large]) => ({
+    file: gcLayout, changes: [change], expected: unconfirmed, line: passOrderWith(plain, large),
+  })),
   // The step 16 stands in the description of the pass and in the name of the section that the slide links to
   { file: slides, changes: [onSlide('Чего мы пока не знаем', /(шаг(?:ом)? )16(?!\d)/g, '$117', { times: 2 })],
     expected: 'на слайде «Чего мы пока не знаем» не хватает чисел' },
   { file: 'results/extra/cache-probe.txt', changes: [halfwayGain], expected: `«${shorterBy} %» (нужно` },
   { file: slides,
-    changes: [onSlide('Тот же список после молодой сборки мусора', /(После сборки все )(\d+)( млн)/, nextNumber)],
-    expected: 'на слайде «Тот же список после молодой сборки мусора» не хватает чисел' },
+    changes: [onSlide('Куда сборка мусора перенесла объекты', /(После сборки все )(\d+)( млн)/, nextNumber)],
+    expected: lacks('Куда сборка мусора перенесла объекты') },
   { file: slides, changes: [otherNumber(/(а с большим молодым поколением их там )(\d+)/, { notes: true })],
     expected: noted },
   { file: slides,
@@ -1479,6 +1587,12 @@ const cases = [
     expected: lacks('Контроль: тот же код с весом 3') },
   { file: slides,
     changes: [onSlide('Контроль: тот же код с весом 3', /(<tr data-marpit-fragment><td>)(3)(<\/td>)/, nextNumber)],
+    expected: lacks('Контроль: тот же код с весом 3') },
+  { file: slides, changes: [onSlide('Контроль: тот же код с весом 3', /(на )(\d+)( % больше времени)/, nextNumber)],
+    expected: lacks('Контроль: тот же код с весом 3') },
+  { file: slides, changes: [onSlide('Контроль: тот же код с весом 3', /(С весом )(11)( умножение)/, nextNumber)],
+    expected: lacks('Контроль: тот же код с весом 3') },
+  { file: slides, changes: [onSlide('Контроль: тот же код с весом 3', /(меньше чем на )(\d+)( %\.)/, nextNumber)],
     expected: lacks('Контроль: тот же код с весом 3') },
   { file: slides, changes: [onSlide('Проверим по машинному коду', /(Вес )(0)( в `static final`)/, nextNumber)],
     expected: lacks('Проверим по машинному коду') },
@@ -1515,9 +1629,8 @@ const cases = [
     expected: lacks('На 100 млн чисел шаг 16 медленнее шага 8: что мы знаем') },
   // Each case changes one parameter of an experiment in the text of a slide
   { file: slides,
-    changes: [onSlide('Тот же список после молодой сборки мусора', /(молодое поколение )(\d+)( ГБ, пауза)/,
-      nextNumber)],
-    expected: lacks('Тот же список после молодой сборки мусора') },
+    changes: [onSlide('Куда сборка мусора перенесла объекты', /(молодое поколение )(\d+)( ГБ, пауза)/, nextNumber)],
+    expected: lacks('Куда сборка мусора перенесла объекты') },
   { file: slides,
     changes: [onSlide('Тот же вес в static final: насколько быстрее?', /(Массив на )(\d+)( млн)/, nextNumber)],
     expected: lacks('Тот же вес в static final: насколько быстрее?') },
@@ -1705,7 +1818,7 @@ try {
   const clean = run([]);
   if (clean.status !== 0) throw new Error(`The copy fails before any change: ${clean.errors.slice(0, 500)}`);
 
-  for (const { file, fixture, changes, expected, once, times, args = [], intact } of selected) {
+  for (const { file, fixture, changes, expected, line, once, times, args = [], intact } of selected) {
     const path = join(copy, file);
     // A case may create a file, which its cleanup removes
     const original = existsSync(path) ? readFileSync(path, 'utf8') : null;
@@ -1750,6 +1863,7 @@ try {
       ...!once || reports < 2 ? [] : [`«${expected}» is reported ${reports} times, expected once`],
       ...times === undefined || reports === times ? []
         : [`Expected ${times} reports containing «${expected}» but found ${reports}`],
+      ...line === undefined || output.errors.split('\n').some(row => line.test(row)) ? [] : [`No line matches ${line}`],
     ];
     const reported = problems.length === 0;
     failed += reported ? 0 : 1;
