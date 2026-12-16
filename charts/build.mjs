@@ -35,12 +35,12 @@ const C = {
 const NS_PER_UNIT = { 'ns/op': 1, 'us/op': 1e3, 'ms/op': 1e6, 's/op': 1e9 };
 const jmhFiles = new Map();
 
-// The target of the Makefile that writes a results file
+// Returns the make command that writes the input file for result()
 function targetOf(path) {
   if (path.startsWith('extra/howto-')) return 'make record-howto';
-  if (path.startsWith('extra/v8-branch-') || path.startsWith('extra/asm-v8-with')) return 'make record-node-branch-asm';
+  if (path.startsWith('extra/v8-branch-')) return 'make record-node-branch-asm';
   if (path === 'extra/v8-toplevel.txt') return 'make record-node-toplevel';
-  if (path.startsWith('extra/v8-') || path.startsWith('extra/asm-v8-')) return 'make record-node-asm';
+  if (path.startsWith('extra/v8-')) return 'make record-node-asm';
   if (path.startsWith('extra/asm-')) return 'make record-asm';
   return 'make measure';
 }
