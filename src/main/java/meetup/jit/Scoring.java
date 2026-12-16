@@ -33,7 +33,7 @@ public final class Scoring {
 
     /**
      * The weight is a static final.
-     * With WEIGHT == 0 the listing of C2 that {@code make asm} records for this method has no loop.
+     * With {@code StaticFlags.WEIGHT == 0}, the C2 listing from {@code make record-asm} has no loop.
      * In the record of TogglesBench.staticFinal a call with this weight takes less than 10 ns at all three array sizes.
      */
     public static long scoreStatic(long[] data) {

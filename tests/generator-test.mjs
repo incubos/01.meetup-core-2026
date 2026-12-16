@@ -29,6 +29,7 @@ const trace = 'results/extra/demo-trace.txt';
 const frameStates = 'results/extra/v8-frame-states.txt';
 const qr = 'slides/qr.svg';
 const toplevel = 'results/extra/v8-toplevel.txt';
+const young = 'results/extra/howto-node-young.txt';
 const slideText = readFileSync(join(root, slides), 'utf8');
 // The text that the project shows on the slide with a title. It is empty when no slide has the title.
 const shownOn = title => {
@@ -333,6 +334,10 @@ const plainShapes = [['default', 1, '0.50'], ['default', 4, '1.00'], ['default',
 // The states that the generator expects of the load site with the raised limit of V8
 const raisedFive = 'при 5 формах объектов: 1PPPP';
 const raisedSix = 'при 6 формах объектов: 1PPPPN';
+// The error must name the heading from the original record
+const loadSites = 'results/extra/howto-node-ic.txt';
+const raisedHeading = (existsSync(join(root, loadSites)) ? readFileSync(join(root, loadSites), 'utf8') : '')
+  .match(/^форм объектов: 5, --.*$/m)?.[0] ?? '';
 // Changes the state lines of the run with the raised limit and the given number of shapes
 const raisedStates = (shapes, name, change) => named(`raised limit, ${shapes} shapes: ${name}`, text => text.replace(
   new RegExp(`(\\nформ объектов: ${shapes}, --[^\\n]+\\n)((?: {2}arr\\[i\\]\\.x: \\S -> \\S\\n)+)`),
@@ -861,6 +866,31 @@ const weightless = { weight: '0', size: '10000000' };
 const millions = Math.round(score('TogglesBench', 'beanField', weightless)
   / score('TogglesBench', 'staticFinal', weightless) / 1e6);
 
+// The file path must precede the command on the same error line.
+// A period can end the sentence after the file path or the command.
+const whole = name => `(?<=^|[\\s«"'(])${name.replaceAll('.', '\\.')}\\.?(?=[\\s»"'):,;]|$)`;
+const recordAndCommand = (file, command) => `${whole(file)}.*${whole(command)}`;
+
+// For a missing record the generator reports the command that writes it
+const missingRecord = (file, command) => ({
+  file,
+  changes: null,
+  expected: command,
+  line: new RegExp(recordAndCommand(file, command)),
+});
+
+// If Node.js versions differ, the error must show the recorded version and the command to run
+const otherNode = (file, command) => {
+  const version = 'v0.0.1';
+  return {
+    file,
+    // The version line starts with Node in v8-branch-log.txt but not in v8-node-version.txt
+    changes: [[/^(Node )?v[\d.]+$/m, `$1${version}`]],
+    expected: command,
+    line: new RegExp(`${whole(command)}».*${whole(`Node ${version}`)}`),
+  };
+};
+
 // A change is a pair of a text or a pattern and its replacement or a function of the whole text.
 // A case may start from a fixed copy of the file and pass arguments to the generator.
 // The generator must report the expected text. It must pass when the expected text is null.
@@ -881,8 +911,6 @@ const cases = [
     expected: 'времена чтения a[i + 8] и чтения a[i] различаются меньше чем в 1,1 раза' },
   { file: 'results/extra/BranchNoSuperWord.json', changes: [sortedAt(0.97)],
     expected: 'без векторизации сортировка не ускоряет' },
-  { file: 'results/extra/l1d-misses.txt', changes: null,
-    expected: 'Нет результатов в results/extra/l1d-misses.txt' },
   { file: branches, changes: null, expected: 'Нет результатов в results/extra/branch-misses.txt', args: ['08'],
     intact: 'slides/charts/08-branch-predictor.svg' },
   { file: branches, changes: [after(twoRuns('branch-random', '\\d+ iterations +\\d+ cycles +'), '1')],
@@ -1022,26 +1050,25 @@ const cases = [
     expected: 'режим словаря проверен той же версией Node.js, что и замеры». Значения: в записи опыта Node v0.0.1,'
       + ` в основном замере ${measuredNode}`,
     args: ['24'] },
-  { file: 'results/extra/howto-node-young.txt',
-    changes: [[/(умолчанию +в молодом поколении после сортировки )0/, '$110000']],
+  { file: young, changes: [[/(умолчанию +в молодом поколении после сортировки )0/, '$110000']],
     expected: 'после сортировки и после сборки: с настройками по умолчанию ни одного', args: ['21'] },
-  { file: 'results/extra/howto-node-young.txt',
+  { file: young,
     changes: [[/(semi-space 512 МБ +в молодом поколении после сортировки \d+ из 10000), после сборки \d+ из 10000/,
       '$1']],
-    expected: 'после сборки N из 10000», есть «semi-space 512 МБ' },
-  { file: 'results/extra/howto-node-young.txt', changes: [[/^semi-space 512 МБ[^\n]*\n/m, '']],
-    expected: 'после сборки N из 10000». Перезапишите: make howto' },
-  { file: 'results/extra/howto-node-young.txt',
-    changes: [[/(semi-space 512 МБ +в молодом поколении после сортировки )\d+/, '$19899']],
+    expected: 'после сборки N из 10000», есть «semi-space 512 МБ',
+    line: new RegExp(recordAndCommand(young, 'make record-howto')) },
+  { file: young, changes: [[/^semi-space 512 МБ[^\n]*\n/m, '']],
+    expected: 'после сборки N из 10000». Перезапишите: make record-howto',
+    line: new RegExp(recordAndCommand(young, 'make record-howto')) },
+  { file: young, changes: [[/(semi-space 512 МБ +в молодом поколении после сортировки )\d+/, '$19899']],
     expected: 'ни одного, с большим молодым поколением не меньше 99 %', args: ['21'] },
-  { file: 'results/extra/howto-node-young.txt', changes: [[/(semi-space 512 МБ [^\n]*после сборки )\d+/, '$19899']],
+  { file: young, changes: [[/(semi-space 512 МБ [^\n]*после сборки )\d+/, '$19899']],
     expected: 'ни одного, с большим молодым поколением не меньше 99 %', args: ['21'] },
-  { file: 'results/extra/howto-node-young.txt', changes: [youngAtThreshold], expected: null, args: ['21'] },
+  { file: young, changes: [youngAtThreshold], expected: null, args: ['21'] },
   // The notes name the count before the collection, and the record holds the count after it on the same line
-  { file: 'results/extra/howto-node-young.txt',
-    changes: [otherNumber(/(semi-space 512 МБ +в молодом поколении после сортировки )(\d+)/)],
+  { file: young, changes: [otherNumber(/(semi-space 512 МБ +в молодом поколении после сортировки )(\d+)/)],
     expected: noted },
-  { file: 'results/extra/howto-node-young.txt', changes: [[/^Node v[\d.]+$/m, 'Node v0.0.1']],
+  { file: young, changes: [[/^Node v[\d.]+$/m, 'Node v0.0.1']],
     expected: 'молодое поколение проверено той же версией Node.js', args: ['21'] },
   { file: 'results/extra/howto-node-ic.txt', changes: [['  arr[i].x: P -> N', '  arr[i].x: P -> P']],
     expected: 'на пятой форме становится мегаморфным', args: ['19'] },
@@ -1061,8 +1088,8 @@ const cases = [
   { file: 'results/extra/howto-node-ic.txt', changes: [raisedStates(6, 'last state twice', lastTwice)],
     expected: raisedSix, args: ['19'] },
   // The heading of a run names the flag with its value: the record of a run with another limit is another section
-  { file: 'results/extra/howto-node-ic.txt', changes: [[/(\nформ объектов: 5, --[^=\n]+=)(\d+)(\n)/, nextNumber]],
-    expected: 'Нет раздела «форм объектов: 5, --', args: ['19'] },
+  { file: loadSites, changes: [[/(\nформ объектов: 5, --[^=\n]+=)(\d+)(\n)/, nextNumber]], expected: raisedHeading,
+    line: new RegExp(`${whole(raisedHeading)}.*${recordAndCommand(loadSites, 'make record-howto')}`), args: ['19'] },
   // A line of a record of Node.js holds the median of the series after the best time
   { file: 'results/node/constant.txt', changes: [[/(литерал 0 в коде +[\d.]+ мс) +медиана [\d.]+/, '$1']],
     expected: 'строк «литерал 0 в коде» с лучшим временем и медианой' },
@@ -1216,10 +1243,8 @@ const cases = [
   { file: toplevel, changes: [toplevelTimes(5, inFunction, runs(Array(10).fill(1)), '10 runs')],
     expected: seriesFound(5, 2) },
   { file: toplevel, changes: [['форм объектов: 5\n', 'форм объектов: 6\n']], expected: seriesFound(5, 0) },
-  { file: toplevel, changes: null,
-    expected: 'Нет результатов в results/extra/v8-toplevel.txt: сначала нужен замер, make node-toplevel' },
   { file: toplevel, changes: [[/^Node v[\d.]+/, 'Node v1.0.0']],
-    expected: 'версия Node.js в записи make node-toplevel совпадает с версией основного замера' },
+    expected: 'версия Node.js в записи make record-node-toplevel совпадает с версией основного замера' },
   // Each case changes one sumIfLarge time in the JMH record or the speaker notes
   ...['ALLOCATION', 'SORTED', 'SORTED_THEN_YOUNG_GC'].map(order => ({ file: 'results/jmh/LocalityBench.json',
     changes: [retimed('sumIfLarge', { order, size: '10000000' }, slower)], expected: noted })),
@@ -1298,7 +1323,15 @@ const cases = [
     expected: 'На слайдах нет строки «Код и слайды: ' },
   { file: 'results/extra/asm-trust-double.s', changes: [[/(fmul\s+d\d+, d\d+, )d\d+/g, '$1d31']],
     expected: 'в staticFinalDouble умножение на константу 0.0 осталось в цикле' },
-  { file: 'results/extra/v8-branch-log.txt', changes: null, expected: 'сначала нужен замер, make node-branch-asm' },
+  ...[
+    ['make record-howto', 'howto-jol.txt', 'howto-node-deopt.txt', 'howto-node-dictionary.txt', 'howto-node-ic.txt',
+      'howto-node-young.txt'],
+    ['make record-node-branch-asm', 'v8-branch-log.txt'],
+    ['make record-node-toplevel', 'v8-toplevel.txt'],
+    ['make record-node-asm', 'v8-frame-states.txt', 'v8-node-version.txt', 'v8-trace-opt.txt'],
+    ['make record-asm', 'asm-sum-four.s', 'asm-sum-one.s', 'asm-sums-log.txt'],
+    ['make measure', 'l1d-misses.txt'],
+  ].flatMap(([command, ...names]) => names.map(name => missingRecord(`results/extra/${name}`, command))),
   // Three changes to the zeroAndStore listing: a multiplication in the loop, a word load in the loop
   // and no conditional jumps
   { file: storeListing, changes: [[/adds (w\d+), (w\d+), #0x1 \(1\)/g, 'mul $1, $2, $2']], expected: noWorkWithStore },
@@ -1449,12 +1482,10 @@ const cases = [
     expected: 'в цикле Node.js с маской за сравнением элемента стоит cset вместо перехода' },
   { file: 'results/extra/v8-branch-log.txt', changes: [after(/(отсортированный, с if +)[\d.]+/, '2.90')],
     expected: 'сортировка ускорила больше чем вдвое только цикл с переходом' },
-  { file: 'results/extra/v8-branch-log.txt', changes: [[/^Node v[\d.]+$/m, 'Node v0.0.1']],
-    expected: 'журнал циклов с if и с маской снят той же версией Node' },
+  otherNode('results/extra/v8-branch-log.txt', 'make record-node-branch-asm'),
   { file: 'results/extra/gc-layout.txt', changes: [['3-bit shift', '4-bit shift']],
     expected: 'сдвиг сжатых ссылок' },
-  { file: 'results/extra/v8-node-version.txt', changes: [[/^v[\d.]+$/m, 'v0.0.1']],
-    expected: 'листинги и журнал V8 сняты на той же версии Node' },
+  otherNode('results/extra/v8-node-version.txt', 'make record-node-asm'),
   { file: slides, changes: [['"charts/05-live-toggle.svg"', '"charts/none.svg"']],
     expected: 'ссылается на несуществующий файл' },
   { file: slides, changes: [['src="charts/09-list-sum-times.2.svg"', 'src="charts/09-list-sum-times.7.svg"']],
@@ -1943,6 +1974,11 @@ try {
     if (stale) {
       failed++;
       console.log(`STALE ${file}: ${written(stale)}`);
+      continue;
+    }
+    if (changes === null && original === null) {
+      failed++;
+      console.log(`STALE ${file}: no file to remove`);
       continue;
     }
     if (changes === null) rmSync(path);

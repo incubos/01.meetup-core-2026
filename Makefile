@@ -104,7 +104,8 @@ TRACE := build/trace
 	gc-serial gc-g1 stride-4000 stride-100m probe steady \
 	native native-baked demo-trace asm howto slides-fit probe-cache probe-overlap probe-gc probe-misses probe-branches \
 	node-constant node-asm node-branch-asm node-shapes node-shapes-real node-toplevel node-branch node-locality \
-	node-stride node-deopt measure-vectorized measure-vector-sums measure-weights clean
+	node-stride node-deopt measure-vectorized measure-vector-sums measure-weights clean \
+	record-asm record-howto record-node-asm record-node-branch-asm record-node-toplevel
 
 help: ## Показать этот список
 	@awk -F ':.*## ' '/^[a-z0-9-]+:.*## / { printf "  make %-18s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
@@ -413,10 +414,13 @@ probe-misses: $(JAR) ## Память: промахи L1D при чтении в 
 probe-branches: $(JAR) ## Процессор: ошибки предсказателя с запретом cmov и по умолчанию, нужны Xcode и jq, минуты
 	@JAVA="$(JAVA)" tools/xctrace-counts.sh branches $(JAR)
 
-asm: $(JAR) ## Все части: машинный код циклов и ловушка JIT в results/extra/asm-*, нужна hsdis
+# make record-asm moves these files and leaves the raw output in build/asm/
+ASM_FILES := asm-*.s asm-guard-log.txt asm-sums-log.txt
+
+asm: $(JAR) ## Все части: машинный код циклов и ловушка JIT в build/asm/asm-*, нужна hsdis
 	@test "$$(uname -m)" = arm64 || \
 		{ echo "Листинги записаны для ARM64, на $$(uname -m) они были бы другими" >&2; exit 1; }
-	@mkdir -p build/asm results/extra
+	@mkdir -p build/asm
 	$(call static_listing,0)
 	$(call static_listing,3)
 	$(call static_listing,5)
@@ -455,19 +459,25 @@ asm: $(JAR) ## Все части: машинный код циклов и лов
 	grep -E '^(sums of all longs|  .* ms +[0-9.,]+ ns per read$$)' build/asm/sums.txt > build/asm/asm-sums-log.txt; \
 	rows=$$(grep -c 'ns per read' build/asm/asm-sums-log.txt || true); \
 	test "$$rows" -eq 15 || { echo "В build/asm/asm-sums-log.txt строк с замерами: $$rows. Нужно 15" >&2; exit 1; }
-	mv build/asm/asm-*.s build/asm/asm-guard-log.txt build/asm/asm-sums-log.txt results/extra/
+	@echo "Листинги и журналы лежат в build/asm/: $(ASM_FILES)"
+
+# If <name> fails, make skips the recipe for record-<name> and leaves the existing records intact
+record-asm: asm ## Записать листинги и журналы make asm в results/extra/
+	@mkdir -p results/extra
+	mv $(ASM_FILES:%=build/asm/%) results/extra/
+	@echo "Файлы перенесены в results/extra/"
 
 # The control runs of node/shapes.js give V8 this flag: a load site then keeps up to five shapes instead of four
 SHAPE_LIMIT := --max-valid-polymorphic-map-count=5
 
-# make howto checks that every one of these records is written before it moves any of them
+# make howto checks that each file exists and is nonempty before make record-howto moves it
 HOWTO_RECORDS := java-gc jol node-gc node-trace-opt node-deopt node-same-map node-dictionary node-ic node-young
 
 # In the recipe matching() wraps grep and also succeeds when no line matches,
-# so an empty selection does not stop the recipe before its checks of the records.
+# so the recipe can report which output file is missing or empty.
 # For every shape of a run V8 logs one LoadIC event of the load site, and the recipe checks the number of these lines.
-howto: $(JAR) ## Память и компилятор: примеры вывода флагов диагностики JVM и Node в results/extra/howto-*
-	@mkdir -p build/howto results/extra
+howto: $(JAR) ## Память и компилятор: примеры вывода JVM, JOL и Node.js в build/howto/howto-*
+	@mkdir -p build/howto
 	@set -e -o pipefail; \
 	matching() { grep "$$@" || [ $$? -eq 1 ]; }; \
 	"$(JAVA)" -Xms64m -Xmx64m -XX:+UseSerialGC -Xlog:gc -cp $(JAR) meetup.memory.GcLogDemo > build/howto/java-gc.txt; \
@@ -504,9 +514,14 @@ howto: $(JAR) ## Память и компилятор: примеры вывод
 		"$$thrown. Нужно две" >&2; exit 1; }; \
 	for file in $(HOWTO_RECORDS); do \
 		test -s build/howto/howto-$$file.txt \
-			|| { echo "Записи build/howto/howto-$$file.txt нет или она пуста" >&2; exit 1; }; \
-	done; \
+			|| { echo "Файла build/howto/howto-$$file.txt нет или он пуст" >&2; exit 1; }; \
+	done
+	@echo "Примеры вывода лежат в build/howto/: $(HOWTO_RECORDS:%=howto-%.txt)"
+
+record-howto: howto ## Записать примеры make howto в results/extra/
+	@mkdir -p results/extra
 	mv $(HOWTO_RECORDS:%=build/howto/howto-%.txt) results/extra/
+	@echo "Файлы перенесены в results/extra/"
 
 steady: $(JAR) ## Компилятор: замер на HotSpot без JMH, вес в static final и в параметре
 	$(STEADY)
@@ -528,6 +543,11 @@ native-baked: build/toggles-native-baked ## Native Image с весом 0, заш
 node-constant: ## Компилятор, Node: цикл остаётся даже с нулём прямо в коде
 	MASK=0 node node/constant.js
 
+# make record-node-asm moves these files and leaves the raw output in build/v8/
+NODE_ASM_FILES := asm-v8-literal-zero.s asm-v8-empty-loop.s asm-v8-from-param.s asm-v8-from-const.s \
+	asm-v8-zero-and-store.s asm-v8-shapes-1.s asm-v8-shapes-4.s asm-v8-shapes-5.s v8-frame-states.txt \
+	v8-trace-opt.txt v8-node-version.txt
+
 # V8 prints the machine code of a function with --print-opt-code.
 # The listings are made with OSR switched off, and the tool requires exactly one version of TurboFan for a function.
 # The log of the optimizations is made by a separate run with OSR.
@@ -536,11 +556,10 @@ node-constant: ## Компилятор, Node: цикл остаётся даже
 # Node writes TurboFan traces for literalZero and zeroAndStore to build/v8.
 # The script tools/v8-frame-states.mjs summarizes the frame states of DeoptimizeIf nodes.
 # Each run of node/shapes.js prints the machine code for passes with one, four or five object shapes.
-# The recipe moves the files from build/v8 to results/extra/ at its end, so a failed step keeps the earlier records.
-node-asm: ## Компилятор, Node: машинный код циклов V8, журнал оптимизаций и состояния кадра в results/extra/
+node-asm: ## Компилятор, Node: машинный код циклов V8, журнал оптимизаций и состояния кадра в build/v8/
 	@test "$$(node -p process.arch)" = arm64 || \
 		{ echo "Листинги записаны для ARM64, Node здесь $$(node -p process.arch)" >&2; exit 1; }
-	@mkdir -p build/v8 results/extra
+	@mkdir -p build/v8
 	@set -e -o pipefail; \
 	node --version > build/v8/v8-node-version.txt; \
 	for loop in literalZero:literal-zero emptyLoop:empty-loop fromParam:from-param fromConst:from-const \
@@ -563,22 +582,27 @@ node-asm: ## Компилятор, Node: машинный код циклов V8
 			--trace-turbo-cfg-file=build/v8/turbo.cfg --print-bytecode --print-bytecode-filter=$$loop \
 			node/constant.js > build/v8/bytecode-$$loop.txt; \
 		tools/v8-frame-states.mjs build/v8/turbo-$$loop-*.json build/v8/bytecode-$$loop.txt; \
-	done > build/v8/v8-frame-states.txt; \
-	mv build/v8/asm-v8-literal-zero.s build/v8/asm-v8-empty-loop.s build/v8/asm-v8-from-param.s \
-		build/v8/asm-v8-from-const.s build/v8/asm-v8-zero-and-store.s build/v8/asm-v8-shapes-1.s \
-		build/v8/asm-v8-shapes-4.s build/v8/asm-v8-shapes-5.s build/v8/v8-frame-states.txt \
-		build/v8/v8-trace-opt.txt build/v8/v8-node-version.txt results/extra/
+	done > build/v8/v8-frame-states.txt
+	@echo "Файлы make node-asm лежат в build/v8/: $(NODE_ASM_FILES)"
+
+record-node-asm: node-asm ## Записать в results/extra/ листинги, журнал, состояния кадра и версию Node.js
+	@mkdir -p results/extra
+	mv $(NODE_ASM_FILES:%=build/v8/%) results/extra/
+	@echo "Файлы перенесены в results/extra/"
 
 # The seed that node/branch.js gives to its child processes
 BRANCH_SEED := --random-seed=42
 
+# make record-node-branch-asm moves these files and leaves the raw output in build/v8/
+NODE_BRANCH_ASM_FILES := asm-v8-with-branch.s asm-v8-without-branch.s v8-branch-log.txt
+
 # The listings, the log of the optimizations and the times come from one version of Node, and the log names it.
 # For the log the recipe runs node/branch.js once for every order of the data, so every order gets its own process.
 # The recipe starts every process of node/branch.js directly, so it gives each of them the seed.
-node-branch-asm: ## Процессор, Node: машинный код циклов с if и с маской, журнал V8 и время прохода в results/extra/
+node-branch-asm: ## Процессор, Node: машинный код циклов с if и с маской, журнал V8 и время прохода в build/v8/
 	@test "$$(node -p process.arch)" = arm64 || \
 		{ echo "Листинги записаны для ARM64, Node здесь $$(node -p process.arch)" >&2; exit 1; }
-	@mkdir -p build/v8 results/extra
+	@mkdir -p build/v8
 	@set -e -o pipefail; \
 	for loop in withBranch:with-branch withoutBranch:without-branch; do \
 		node $(BRANCH_SEED) --no-use-osr --print-opt-code --print-opt-code-filter=$${loop%%:*} \
@@ -590,8 +614,13 @@ node-branch-asm: ## Процессор, Node: машинный код цикло
 		node $(BRANCH_SEED) --trace-opt --trace-deopt node/branch.js $$order \
 			| grep -E 'withBranch|withoutBranch| мс +медиана ' | sed -E 's/0x[0-9a-f]+/ADDR/g; s/ - took [^]]*//' \
 			>> build/v8/v8-branch-log.txt; \
-	done; \
-	mv build/v8/asm-v8-with-branch.s build/v8/asm-v8-without-branch.s build/v8/v8-branch-log.txt results/extra/
+	done
+	@echo "Файлы make node-branch-asm лежат в build/v8/: $(NODE_BRANCH_ASM_FILES)"
+
+record-node-branch-asm: node-branch-asm ## Записать листинги и журнал make node-branch-asm в results/extra/
+	@mkdir -p results/extra
+	mv $(NODE_BRANCH_ASM_FILES:%=build/v8/%) results/extra/
+	@echo "Файлы перенесены в results/extra/"
 
 node-shapes: ## Компилятор, Node: обход при 1, 4, 5 и 8 формах объектов, а с порогом V8 в 5 форм — при 5 и 6
 	node node/shapes.js
@@ -599,12 +628,16 @@ node-shapes: ## Компилятор, Node: обход при 1, 4, 5 и 8 фо�
 node-shapes-real: ## Компилятор, Node: обход массивов, где b есть у всех, не задано у половины или удалено у половины
 	node node/shapes-real.js
 
-# The target node-toplevel records the version of Node because make measure does not run this experiment
-node-toplevel: ## Компилятор, Node: сравнить время обхода на верхнем уровне скрипта и в функции. Запись: results/extra/
-	@mkdir -p $(NEW) results/extra
-	@set -e -o pipefail; \
-	{ node --version | sed 's/^/Node /'; node node/toplevel.js; } | tee $(NEW)/v8-toplevel.txt; \
-	mv $(NEW)/v8-toplevel.txt results/extra/v8-toplevel.txt
+# The chart generator compares this version of Node.js with the one from make measure
+node-toplevel: ## Компилятор, Node: сравнить время обхода на верхнем уровне скрипта и в функции
+	@mkdir -p build/v8
+	@set -e -o pipefail; { node --version | sed 's/^/Node /'; node node/toplevel.js; } | tee build/v8/v8-toplevel.txt
+	@echo "Вывод лежит в build/v8/: v8-toplevel.txt"
+
+record-node-toplevel: node-toplevel ## Записать вывод make node-toplevel в results/extra/v8-toplevel.txt
+	@mkdir -p results/extra
+	mv build/v8/v8-toplevel.txt results/extra/
+	@echo "Файлы перенесены в results/extra/"
 
 # The filter hides the lines about getX because a later slide shows them from a record
 node-deopt: ## Компилятор, Node: V8 выбрасывает код score на вызове с 42

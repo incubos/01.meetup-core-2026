@@ -37,11 +37,11 @@ const jmhFiles = new Map();
 
 // The target of the Makefile that writes a results file
 function targetOf(path) {
-  if (path.startsWith('extra/howto-')) return 'make howto';
-  if (path.startsWith('extra/v8-branch-') || path.startsWith('extra/asm-v8-with')) return 'make node-branch-asm';
-  if (path === 'extra/v8-toplevel.txt') return 'make node-toplevel';
-  if (path.startsWith('extra/v8-') || path.startsWith('extra/asm-v8-')) return 'make node-asm';
-  if (path.startsWith('extra/asm-')) return 'make asm';
+  if (path.startsWith('extra/howto-')) return 'make record-howto';
+  if (path.startsWith('extra/v8-branch-') || path.startsWith('extra/asm-v8-with')) return 'make record-node-branch-asm';
+  if (path === 'extra/v8-toplevel.txt') return 'make record-node-toplevel';
+  if (path.startsWith('extra/v8-') || path.startsWith('extra/asm-v8-')) return 'make record-node-asm';
+  if (path.startsWith('extra/asm-')) return 'make record-asm';
   return 'make measure';
 }
 
@@ -2318,12 +2318,11 @@ charts['18-node-constant'] = () => {
 // The states of the load site of arr[i].x as V8 logged them: the symbol after the arrow of every line of a section.
 // The number of shapes and the flag of V8, when it is given, name the section of the record.
 function cacheStates(kinds, flag) {
-  const rows = lines('extra/howto-node-ic.txt');
+  const path = 'extra/howto-node-ic.txt';
+  const rows = lines(path);
   const heading = `форм объектов: ${kinds}${flag ? `, ${flag}` : ''}`;
   const start = rows.indexOf(heading);
-  if (start < 0) {
-    throw new Error(`Нет раздела «${heading}» в results/extra/howto-node-ic.txt. Перемерьте: make howto`);
-  }
+  if (start < 0) throw new Error(`Нет раздела «${heading}» в ${RESULTS}/${path}. Перемерьте: ${targetOf(path)}`);
   const states = [];
   for (const row of rows.slice(start + 1)) {
     const match = row.match(/^ {2}arr\[i\]\.x: (\S) -> (\S)$/);
@@ -2562,7 +2561,7 @@ function recordCounts(path, label, form) {
   if (!found) {
     const row = rows.find(each => each.startsWith(label));
     throw new Error(`В results/${path} нет строки «${label} ${form}»${row ? `, есть «${row}»` : ''}.`
-      + ' Перезапишите: make howto');
+      + ` Перезапишите: ${targetOf(path)}`);
   }
   return found.slice(1).map(Number);
 }
@@ -2880,7 +2879,8 @@ function slideLines() {
     ...TOGGLE_SIZES.map((size, at) =>
       `${size} элементов: изменение времени относительно поля объекта ${precise(slowdowns[at])} %`));
 
-  const toplevelRows = lines('extra/v8-toplevel.txt');
+  const toplevelPath = 'extra/v8-toplevel.txt';
+  const toplevelRows = lines(toplevelPath);
   const toplevel = toplevelSeries(toplevelRows);
   const best = times => Math.min(...times);
   const worst = times => Math.max(...times);
@@ -2900,7 +2900,7 @@ function slideLines() {
       ...bounds(inFunction));
   }
   expectMeasuredNode('slides', toplevelRows[0],
-    'версия Node.js в записи make node-toplevel совпадает с версией основного замера');
+    `версия Node.js в записи ${targetOf(toplevelPath)} совпадает с версией основного замера`);
 
   const numbered = [
     on('Шаг 1 и шаг 8 на маленьком массиве'),
@@ -4081,7 +4081,7 @@ function misses(rows, to, miss) {
 }
 
 // Claims of the slides about the machine code that TurboFan made of the loops of node/branch.js and about their times.
-// The listings and the log come from make node-branch-asm, and the log names the version of Node that made them.
+// The command make record-node-branch-asm saves both listings and a log that starts with the Node.js version.
 function v8BranchClaims() {
   // The main loop is the code from the target of the first conditional jump back to that jump
   const loop = name => {
@@ -4101,9 +4101,10 @@ function v8BranchClaims() {
   expect('v8', masked.length > 0 && masked.every(([set]) => set.op === 'cset'),
     'в цикле Node.js с маской за сравнением элемента стоит cset вместо перехода', masked.length);
 
-  const log = lines('extra/v8-branch-log.txt');
+  const logPath = 'extra/v8-branch-log.txt';
+  const log = lines(logPath);
   expectMeasuredNode('v8', log[0],
-    'журнал циклов с if и с маской снят той же версией Node, что и замеры. Перемерьте: make node-branch-asm');
+    `журнал циклов с if и с маской снят той же версией Node, что и замеры. Перемерьте: ${targetOf(logPath)}`);
   for (const name of ['withBranch', 'withoutBranch']) {
     const optimized = log.filter(row => row.includes(`<JSFunction ${name} `) && row.includes('completed optimizing')
       && /\(target TURBOFAN_JS\)\]$/.test(row));
@@ -4120,7 +4121,7 @@ function v8BranchClaims() {
 
 // Claims of the slides about the two calls where V8 throws the code of TurboFan away.
 // The calls are score with an argument that the warm-up did not pass and getX with an object of another shape.
-// The log comes from make howto.
+// The log comes from make record-howto.
 function deoptClaims() {
   const log = lines('extra/howto-node-deopt.txt').filter(row => row.trim());
   // In the log TurboFan optimizes the function before the line of the warm-up.
@@ -4304,8 +4305,9 @@ function v8Claims() {
   expect('v8', sizeLine.includes('массив на 1000000 элементов'),
     'время прохода в записи снято на массиве из миллиона элементов', sizeLine);
   // The listings and the log come from the version of Node that made the times
-  expectMeasuredNode('v8', `Node ${lines('extra/v8-node-version.txt')[0]}`,
-    'листинги и журнал V8 сняты на той же версии Node, что и замеры времени. Перемерьте: make node-asm');
+  const versionPath = 'extra/v8-node-version.txt';
+  expectMeasuredNode('v8', `Node ${lines(versionPath)[0]}`,
+    `листинги и журнал V8 сняты на той же версии Node, что и замеры времени. Перемерьте: ${targetOf(versionPath)}`);
   // The log of the optimizations: TurboFan optimized every function and did not throw its code away
   const trace = lines('extra/v8-trace-opt.txt');
   for (const name of ['literalZero', 'emptyLoop', 'fromParam']) {
@@ -4336,7 +4338,7 @@ function frameStates(name) {
 }
 
 // Counts shape comparisons and checks for blr in the loop over objects.
-// The command make node-asm records the code TurboFan generates for passes in node/shapes.js.
+// The listings from make record-node-asm show how TurboFan compiled passes() in node/shapes.js.
 function shapeClaims() {
   // The loop loads each object reference with ldr and takes the byte offset from a register
   const objectLoad = row => row.op === 'ldr' && /^x\d+, \[x\d+, x\d+\]$/.test(row.args);

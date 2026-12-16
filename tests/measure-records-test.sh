@@ -19,9 +19,9 @@ fail() {
   exit 1
 }
 
-# Checks that the file holds the line and nothing else
+# Checks the full file contents, including the final newline
 holds() {
-  printf '%s\n' "$2" | cmp -s - "$1" || fail "$1 holds «$(head -c 80 "$1")», expected the line «${2}»"
+  printf '%s\n' "$2" | diff -u "$1" - || fail "Expected different contents in $1. See the differences above."
 }
 
 # The records of the machine of the repository would stop a partial measurement on another machine
@@ -111,6 +111,185 @@ FAIL=1 make_fake measure-weights \
 holds results/extra/ToggleWeights.json old
 make_fake measure-weights || fail "Expected make measure-weights to succeed, but it failed: $(cat make.log)"
 holds results/extra/ToggleWeights.json '[ { "jvm" : "java", "new" : true } ]'
+
+# The test compares the recipes with make -n so it can run without a JDK or an ARM64 build of Node.js.
+# It supplies the files in build/ and uses make -o to run the recording step on its own.
+records_of() {
+  case $1 in
+    asm) ls results/extra | grep -E '^asm-.*\.s$|^asm-(guard|sums)-log\.txt$' | grep -v '^asm-v8-' ;;
+    howto) ls results/extra | grep '^howto-.*\.txt$' ;;
+    node-asm)
+      ls results/extra | grep -E '^asm-v8-.*\.s$|^v8-(frame-states|trace-opt|node-version)\.txt$' \
+        | grep -v -E '^asm-v8-with(out)?-branch\.s$' ;;
+    node-branch-asm) ls results/extra | grep -E '^asm-v8-with(out)?-branch\.s$|^v8-branch-log\.txt$' ;;
+    node-toplevel) echo v8-toplevel.txt ;;
+  esac
+}
+# Prints checksums under $1. The remaining arguments name a directory and the files to skip in it.
+checksums() {
+  local tree=$1 directory=$2 own
+  shift 2
+  own=$(IFS='|'; echo "$*")
+  find "$tree" -type f -exec cksum {} + | sort -k 3 | grep -v -x -E "[0-9]+ [0-9]+ $directory/($own)"
+}
+# Compares the saved checksums in $1 with the current values. The test states its expectation in $2.
+unchanged() {
+  local saved=$1 claim=$2
+  shift 2
+  checksums "$@" | diff -u "$saved" - || fail "Expected $claim. See the differences above."
+}
+# Stops the test if grep -q reports an error.
+# Otherwise it returns the status of grep: 0 when a line matches and 1 when none does.
+matches() {
+  local status=0
+  grep -q "$@" || status=$?
+  [ "$status" -le 1 ] || fail "grep -q $* stopped with status $status"
+  return "$status"
+}
+# Matches a whole path or glob rather than part of a longer name
+names() {
+  local pattern=${2//./\\.}
+  pattern=${pattern//\*/\\*}
+  grep -qE "(^|[^[:alnum:]_.*/-])$pattern(\$|[^[:alnum:]_.*/-])" <<< "$1"
+}
+# Looks for mkdir -p $2 in $1 before the first reference to a path under $2/
+creates_first() {
+  awk -v made="mkdir -p $2" -v used="$2/" '$0 == made { found = 1; exit } index($0, used) { exit }
+    END { exit !found }' "$1"
+}
+# The first three columns give the target, its output directory and the names of raw output files.
+# Column four lists file names and glob patterns for mv. The value «records» selects all names from records_of.
+targets='asm|build/asm|sums.txt guard-run.txt|asm-*.s asm-guard-log.txt asm-sums-log.txt
+howto|build/howto|jol.txt java-gc.txt ic-4.log|records
+node-asm|build/v8|literal-zero.txt turbo-literalZero-0.json bytecode-literalZero.txt|records
+node-branch-asm|build/v8|with-branch.txt|records
+node-toplevel|build/v8||records'
+# Adds the names of the records of each target in results/extra/ as the fifth column
+targets=$(while IFS='|' read -r name built raw files <&4; do
+  records=$(records_of "$name") || fail "Could not find the records of $name in results/extra/"
+  echo "$name|$built|$raw|$files|${records//$'\n'/ }"
+done 4<<< "$targets") || exit 1
+writes() {
+  printf '%s\n' "$2" > "$1" || fail "Could not write $1"
+}
+# Writes the file name and target into each sample in build/ so the test can tell the samples apart
+populate() {
+  local name built raw files records file
+  while IFS='|' read -r name built raw files records <&4; do
+    mkdir -p "$built" || fail "Could not create $built for the samples of $name"
+    for file in $records $raw; do
+      writes "$built/$file" "$file of $name"
+    done
+  done 4<<< "$targets"
+}
+# Compares the commands that make -n prints for $1 and record-$1. The second argument names the output directory.
+# The remaining arguments are the file names and glob patterns expected in the mv command and the output of $1.
+checks_recipes() {
+  local name=$1 built=$2 shown recorded lines step moved path words word
+  # The shell still interprets a dollar sign, a backquote and a backslash inside double quotes
+  local text='[^"&;|$\`]*'
+  local message="^echo \"$text\"\$" moved_message="^echo \"$text results/extra/\"\$"
+  shift 2
+
+  make -n --no-print-directory "$name" > show.log 2>&1 || fail "make -n $name: $(cat show.log)"
+  make -n --no-print-directory "record-$name" > record.log 2>&1 || fail "make -n record-$name: $(cat record.log)"
+
+  matches -w results show.log \
+    && fail "Expected no references to results in the $name recipe. Found: $(grep -w results show.log)"
+  creates_first show.log "$built" \
+    || fail "$name: expected mkdir -p $built before paths under $built/. Got: $(cat show.log)"
+  # If a step fails, make must stop before printing the success message
+  shown=$(tail -n 1 show.log)
+  [[ $shown =~ $message ]] || fail "Expected the last command of $name to match $message. Got: $shown"
+  for path in "$built/" "$@"; do
+    names "$shown" "$path" || fail "Expected the last command of the $name recipe to print $path. Got: $shown"
+  done
+
+  lines=$(wc -l < show.log)
+  head -n "$lines" record.log | diff -u show.log - \
+    || fail "Expected make record-$name to start with the commands from make $name. See the differences above."
+  step=$(tail -n "+$((lines + 1))" record.log)
+  [ "$(sed -n 1p <<< "$step")" = 'mkdir -p results/extra' ] && [ "$(grep -c '' <<< "$step")" -eq 3 ] \
+    || fail "Expected mkdir -p results/extra, one mv and one echo after the commands of $name. Got: $step"
+
+  read -r -a moved <<< "$(sed -n 2p <<< "$step")"
+  [ "${moved[0]}" = mv ] && [ "${moved[${#moved[@]} - 1]}" = results/extra/ ] \
+    || fail "Expected record-$name to move files to results/extra/. Got: ${moved[*]}"
+  [ "$(printf '%s\n' "${moved[@]:1:${#moved[@]} - 2}" | sort)" = "$(printf "$built/%s\n" "$@" | sort)" ] \
+    || fail "Expected record-$name to move these files from $built: $*. Got: ${moved[*]}"
+
+  recorded=$(sed -n 3p <<< "$step")
+  [[ $recorded =~ $moved_message ]] \
+    || fail "Expected the last command of record-$name to match $moved_message. Got: $recorded"
+  # The test treats words with a dot as file names or glob patterns and ignores the directory in each path
+  read -r -a words <<< "${shown//\"/} ${recorded//\"/}"
+  for word in "${words[@]}"; do
+    [[ $word != *.* || " $* " == *" ${word##*/} "* ]] \
+      || fail "Expected the messages for $name and record-$name to name only $*. Got $word in: $shown $recorded"
+  done
+  return 0
+}
+while IFS='|' read -r name built raw files records <&3; do
+  [ "$files" = records ] && files=$records
+  read -r -a moved_names <<< "$files"
+  checks_recipes "$name" "$built" "${moved_names[@]}"
+
+  populate
+  for file in $records; do
+    writes "$built/$file" "new $file"
+  done
+  checksums results results/extra $records > records.sum || fail "Could not compute checksums before make record-$name"
+  checksums build "$built" $records > built.sum || fail "Could not compute checksums before make record-$name"
+  make -s -o "$name" "record-$name" > make.log 2>&1 || fail "record-$name: $(cat make.log)"
+  grep -q ' results/extra/$' make.log \
+    || fail "No line from make record-$name ends with « results/extra/». Got: $(cat make.log)"
+  for file in $records; do
+    holds "results/extra/$file" "new $file"
+    [ ! -e "$built/$file" ] || fail "record-$name leaves $built/$file in place"
+  done
+  unchanged records.sum "make record-$name to preserve the other records" results results/extra $records
+  unchanged built.sum "make record-$name to preserve the other files in build/" build "$built" $records
+done 3<<< "$targets"
+
+# The scripts print different lines so the test can tell which run produced the record.
+# The first run must create build/v8/v8-toplevel.txt.
+populate
+rm build/v8/v8-toplevel.txt || fail "Could not remove the sample build/v8/v8-toplevel.txt"
+writes node/toplevel.js "console.log('first run');"
+writes results/extra/v8-toplevel.txt old
+checksums results results/extra > records.sum || fail "Could not compute checksums before make node-toplevel"
+checksums build build/v8 v8-toplevel.txt > built.sum || fail "Could not compute checksums before make node-toplevel"
+make -s node-toplevel > make.log 2>&1 || fail "node-toplevel: $(cat make.log)"
+holds build/v8/v8-toplevel.txt "Node $(node --version)
+first run"
+grep -qx "first run" make.log \
+  || fail "Expected a separate line «first run» in the output of node-toplevel. Got: $(cat make.log)"
+grep -q ' build/v8/: v8-toplevel\.txt$' make.log \
+  || fail "No line from make node-toplevel ends with « build/v8/: v8-toplevel.txt». Got: $(cat make.log)"
+unchanged records.sum "make node-toplevel to preserve the records" results results/extra
+unchanged built.sum "make node-toplevel to preserve the other files in build/" build build/v8 v8-toplevel.txt
+
+writes node/toplevel.js "console.log('second run');"
+checksums results results/extra v8-toplevel.txt > records.sum \
+  || fail "Could not compute checksums before make record-node-toplevel"
+make -s record-node-toplevel > make.log 2>&1 || fail "record-node-toplevel: $(cat make.log)"
+expected="Node $(node --version)
+second run"
+holds results/extra/v8-toplevel.txt "$expected"
+grep -q ' results/extra/$' make.log \
+  || fail "No line from make record-node-toplevel ends with « results/extra/». Got: $(cat make.log)"
+[ ! -e build/v8/v8-toplevel.txt ] || fail "record-node-toplevel leaves build/v8/v8-toplevel.txt in place"
+unchanged records.sum "make record-node-toplevel to preserve the other records" results results/extra v8-toplevel.txt
+unchanged built.sum "make record-node-toplevel to preserve the other files in build/" build build/v8 v8-toplevel.txt
+
+writes node/toplevel.js "console.log('partial'); process.exit(1);"
+make -s record-node-toplevel > make.log 2>&1 && fail "record-node-toplevel passes with a failing script"
+grep -qx partial make.log || fail "Expected «partial» on a separate line from node/toplevel.js. Got: $(cat make.log)"
+holds results/extra/v8-toplevel.txt "$expected"
+unchanged records.sum "a failed record-node-toplevel to preserve the other records" \
+  results results/extra v8-toplevel.txt
+unchanged built.sum "a failed record-node-toplevel to preserve the other files in build/" \
+  build build/v8 v8-toplevel.txt
 
 # The test skips demo-trace and probe-gc, so it creates the two files that measure-extra copies.
 # If OverlapProbe fails after printing a line, measure-extra must keep the earlier record.

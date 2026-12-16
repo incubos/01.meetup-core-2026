@@ -471,8 +471,8 @@ Semi-space — одна из областей молодого поколени�
 По умолчанию после сортировки в молодом поколении не осталось ни одного из 10 тысяч проверенных объектов,
 а с большим молодым поколением их там 9993 из 10 тысяч.
 Большое молодое поколение на слайде — это semi-space 512 МБ: флаги в строке «Повторить».
-Проверка: `make howto` записывает в results/extra/howto-node-young.txt, сколько объектов лежит в молодом поколении
-(функция %InYoungGeneration, каждый тысячный объект массива). Адреса объектов после сборки мы не сравнивали.
+Проверка: `make record-howto` записывает в results/extra/howto-node-young.txt, сколько объектов лежит в молодом
+поколении (функция %InYoungGeneration, каждый тысячный объект массива). Адреса объектов после сборки мы не сравнивали.
 Как объекты попали в старое поколение, мы не записывали.
 Сказать при сравнении с Java: там мы проверили адреса объектов, а здесь — поколение объектов и время обхода.
 Сравнение с JVM: G1 по умолчанию вернул скорость частично, а V8 по умолчанию не вернул вовсе.
@@ -708,7 +708,8 @@ return s0 + s1 + s2 + s3;                                       // та же с�
 
 </div>
 
-<div class="run">суммы: make probe-cache · 4000 чисел: make stride-4000 · листинги: make asm → results/extra/asm-sum-*.s</div>
+<div class="run">суммы: make probe-cache · 4000 чисел: make stride-4000 ·
+листинги: make asm → build/asm/asm-sum-*.s</div>
 
 <!--
 Клики: код одной суммы и два столбца — для неё и для шага 8.
@@ -800,7 +801,7 @@ s  = (s + a[i]) ^ m;   // сложение, затем xor
 
 </div>
 
-<div class="run">make probe-cache · листинги: make asm → results/extra/:
+<div class="run">make probe-cache · листинги: make asm → build/asm/:
 asm-sum-xor-outside.s и asm-sum-xor-inside.s</div>
 
 <!--
@@ -942,7 +943,7 @@ s += v & -(v >= 128);   // условие верно: маска -1, и v & -1 =
 Времена Node.js на графике — запись `make node-branch`, results/node/branch.txt, а времена Java —
 results/jmh/BranchBench.json.
 Записи results/extra/asm-v8-with-branch.s, asm-v8-without-branch.s и v8-branch-log.txt сняты на Node 26.15.0
-командой `make node-branch-asm`. Команда запускает Node несколько раз: с --no-use-osr для листингов, с обычными
+командой `make record-node-branch-asm`. Команда запускает Node несколько раз: с --no-use-osr для листингов, с обычными
 настройками для журнала оптимизаций и времени проходов.
 Переход: почему же Java не ускорилась?
 Время: полторы минуты.
@@ -973,7 +974,8 @@ results/jmh/BranchBench.json.
 
 </div>
 
-<div class="run">время: make branch · листинги: make asm → results/extra/: asm-sum-cmov.s, asm-sum-if.s и asm-sum-mixed.s</div>
+<div class="run">время: make branch ·
+листинги: make asm → build/asm/: asm-sum-cmov.s, asm-sum-if.s и asm-sum-mixed.s</div>
 
 <!--
 Клики: сначала вопрос залу, затем настройки по умолчанию, затем запрет cmov и пояснение к флагу,
@@ -1055,7 +1057,7 @@ csel  x0, x0, x13, lt     ; s = v < THRESHOLD ? s : t;
 
 </div>
 
-<div class="run">make asm → results/extra/: asm-sum-if.s и asm-sum-cmov.s (macOS ARM64, нужна hsdis)</div>
+<div class="run">make asm → build/asm/: asm-sum-if.s и asm-sum-cmov.s (macOS ARM64, нужна hsdis)</div>
 
 <!--
 Клики: сначала листинг с if, затем с csel.
@@ -1417,7 +1419,7 @@ for (long v : data) s += mix(v) * WEIGHT;
 <img data-marpit-fragment src="charts/03-c2-folding.svg">
 </p>
 
-<div class="run">make asm → results/extra/asm-score-static.s (macOS ARM64, нужна hsdis)</div>
+<div class="run">make asm → build/asm/asm-score-static.s (macOS ARM64, нужна hsdis)</div>
 
 <!--
 Клики: сначала только исходный цикл, затем по одному шагу рассуждения, всего четыре.
@@ -1451,7 +1453,7 @@ ret                            ; return s;
 
 </div>
 
-<div class="run">make asm → results/extra/asm-score-static.s (macOS ARM64, нужна hsdis)</div>
+<div class="run">make asm → build/asm/asm-score-static.s (macOS ARM64, нужна hsdis)</div>
 
 <!--
 Клики: вывод под листингом. Спросить зал: если результат всегда ноль, зачем коду читать длину массива?
@@ -1508,7 +1510,8 @@ section p, section ul { margin: 8px 0; }
 
 </div>
 
-<div class="run">make bench BENCH='TogglesBench.(beanField|staticFinal)' JMH="-p size=10000000 -p weight=0,3,5,7,9,11,13"</div>
+<div class="run">
+make bench BENCH='TogglesBench.(beanField|staticFinal)' JMH="-p size=10000000 -p weight=0,3,5,7,9,11,13"</div>
 
 <!--
 Клики: вопрос залу, строка с весом 3, пояснение про `mix`, сравнение шести весов, вывод.
@@ -1577,7 +1580,7 @@ for (long v : data) if (flag) s += mix(v);   // flag = false: фича выкл�
 
 </div>
 
-<div class="run">время: make flags · листинг: make asm → results/extra/asm-flags-plain.s (macOS ARM64, нужна hsdis)</div>
+<div class="run">время: make flags · листинг: make asm → build/asm/asm-flags-plain.s (macOS ARM64, нужна hsdis)</div>
 
 <!--
 Клики: при открытии видны код, вопрос залу и строка static final. Для каждой следующей строки нужны два клика.
@@ -1631,7 +1634,7 @@ for (long v : data) if (flag) s += mix(v);   // flag = false: фича выкл�
 
 </div>
 
-<div class="run">время: make trust · листинг: make asm → results/extra/asm-trust-double.s (macOS ARM64, нужна hsdis)</div>
+<div class="run">время: make trust · листинг: make asm → build/asm/asm-trust-double.s (macOS ARM64, нужна hsdis)</div>
 
 <!--
 Клики: при открытии в строке с double на месте результата стоит знак вопроса,
@@ -1837,7 +1840,7 @@ ret                        ; return r;
 
 </div>
 
-<div class="run">make asm → results/extra/asm-guard.s (macOS ARM64, нужна hsdis)</div>
+<div class="run">make asm → build/asm/asm-guard.s (macOS ARM64, нужна hsdis)</div>
 
 <!--
 Клики: сначала метод на Java, затем цикл прогрева, затем машинный код, затем строка о том, чего в нём нет,
@@ -1896,7 +1899,7 @@ for (int i = 0; i < 2_000_000; i++) sum += score(i & 63);   // затем сно
 
 </div>
 
-<div class="run">make asm → results/extra/: asm-guard.s и asm-guard-log.txt (macOS ARM64, нужна hsdis)</div>
+<div class="run">make asm → build/asm/: asm-guard.s и asm-guard-log.txt (macOS ARM64, нужна hsdis)</div>
 
 <!--
 Клики: сначала код вызовов, затем журнал, затем объяснение, затем вывод.
@@ -1959,7 +1962,7 @@ function score(x) {
 
 </div>
 
-<div class="run">make node-deopt · запись: make howto</div>
+<div class="run">make node-deopt · запись: results/extra/howto-node-deopt.txt</div>
 
 <!--
 Клики: сначала код, затем журнал V8, затем вывод.
@@ -2086,7 +2089,7 @@ eor   w9, w9, w9, lsr #16      ; mix: v ^= v >>> 16;
 
 </div>
 
-<div class="run">время: make node-constant · листинг: make node-asm → results/extra/ (macOS ARM64)</div>
+<div class="run">время: make node-constant · листинг: make node-asm → build/v8/ (macOS ARM64)</div>
 
 <!--
 Клики: что осталось и что исчезло, затем вопрос залу.
@@ -2143,7 +2146,7 @@ for (let i = 0; i < data.length; i++) { s ^= mix(data[i]) & 0; out[0] = 1; }   /
 
 </div>
 
-<div class="run">время: make node-constant · листинг и состояния кадра: make node-asm → results/extra/
+<div class="run">время: make node-constant · листинг и состояния кадра: make node-asm → build/v8/
 (macOS ARM64)</div>
 
 <!--
@@ -2160,7 +2163,7 @@ TurboFan создаёт после записи новую контрольну�
 Для каждой такой проверки V8 хранит место в байткоде, с которого продолжать, и нужные для этого значения.
 В `literalZero` интерпретатор продолжит с `& 0`: эта команда идёт сразу после mix, и среди значений есть результат mix.
 Место и значения взяты из графа TurboFan, а команда на этом месте — из вывода --print-bytecode.
-Сводка лежит в results/extra/v8-frame-states.txt, её делает `make node-asm`.
+Команда `make record-node-asm` сохраняет сводку в results/extra/v8-frame-states.txt.
 В сводке результат `mix` обозначен как `BitwiseXor от Mul и ShiftRightLogical`.
 В байткоде literalZero команда BitwiseAndSmi стоит по смещению 27, а в zeroAndStore команда Inc — по смещению 47.
 Скрипт `tools/v8-frame-states.mjs` находит команды по смещениям в выводе `--print-bytecode`.
@@ -2239,7 +2242,7 @@ HotSpot определяет смещения полей при загрузке
 С пятой формой место чтения становится мегаморфным: V8 ищет обработчик в общей таблице (stub cache).
 Обход читает поле x у тысячи объектов.
 Порог 4 формы — значение флага V8 `max_valid_polymorphic_map_count` в Node 26.
-Проверка: `make howto` записывает состояния этого места в results/extra/howto-node-ic.txt.
+Проверка: `make record-howto` записывает состояния этого места в results/extra/howto-node-ic.txt.
 С восемью формами на пятой форме состояние меняется с P (polymorphic) на N (megamorphic), а с четырьмя остаётся P.
 Время на объект: с одной формой 0,65 нс, с четырьмя 1,29, с пятью 3,13, с восемью 3,14.
 Порог виден на графике: пятая форма увеличила время в 2,4 раза.
@@ -2288,7 +2291,8 @@ a и c: false
 
 </div>
 
-<div class="run">node --allow-natives-syntax node/howto-same-map.js · запись: make howto</div>
+<div class="run">node --allow-natives-syntax node/howto-same-map.js ·
+запись: results/extra/howto-node-same-map.txt</div>
 
 <!--
 Клики: при открытии видны код и ответы `%HaveSameMap`. По клику появляется пояснение о порядке полей.
@@ -2346,7 +2350,8 @@ getX({ y: 1, x: 42 });                                               // те ж�
 
 </div>
 
-<div class="run">node --no-use-osr --trace-opt --trace-deopt node/howto-deopt.js · запись: make howto</div>
+<div class="run">node --no-use-osr --trace-opt --trace-deopt node/howto-deopt.js ·
+запись: results/extra/howto-node-deopt.txt</div>
 
 <!--
 Клики: сначала код, затем вопрос залу, затем журнал V8, затем что значит wrong map, затем вывод.
@@ -2357,7 +2362,7 @@ V8 выбросил код TurboFan, как на score(42): в журнале т
 Map в исходниках V8 — форма объекта. Вызов всё равно вернул 42.
 Затем скрипт ещё 2 млн раз вызывает getX с прежними объектами: на них TurboFan оптимизировал getX заново.
 Вживую повторно не запускаем: `make node-deopt` этот опыт выполняет, но строк о getX не показывает.
-На слайде запись `make howto` из results/extra/howto-node-deopt.txt, снятая на Node 26.15.0.
+На слайде запись `make record-howto` из results/extra/howto-node-deopt.txt, снятая на Node 26.15.0.
 Переход: откуда разные формы берутся в обычном коде?
 Время: минута.
 -->
@@ -2609,7 +2614,7 @@ Instance size: 24 bytes
 
 </div>
 
-<div class="run">make howto → results/extra/howto-jol.txt</div>
+<div class="run">make howto → build/howto/howto-jol.txt</div>
 
 <!-- Клики: итог под листингом. -->
 
@@ -2641,7 +2646,7 @@ pre { font-size: 16px; margin: 26px 0 6px; padding: 10px 16px; }
 [36494:0x766f40c000]       33 ms: Scavenge 5.0 (6.8) -> 4.7 (7.3) MB
 ```
 
-<div class="run">make howto → results/extra/: howto-java-gc.txt и howto-node-gc.txt</div>
+<div class="run">make howto → build/howto/: howto-java-gc.txt и howto-node-gc.txt</div>
 
 ---
 
@@ -2726,7 +2731,7 @@ carry = sum8(a, carry);    // сцепленные проходы: сумма п
 
 </div>
 
-<div class="run">make probe-overlap · листинг: make asm → results/extra/asm-overlap-sum8.s</div>
+<div class="run">make probe-overlap · листинг: make asm → build/asm/asm-overlap-sum8.s</div>
 
 <!--
 Клики: объяснение под таблицей, затем вывод.
@@ -2957,7 +2962,7 @@ add   x7, x13, x4        ; s1 += a[i+5];  // x7
 
 </div>
 
-<div class="run">make asm → results/extra/: asm-sum-one.s и asm-sum-four.s (macOS ARM64, нужна hsdis)</div>
+<div class="run">make asm → build/asm/: asm-sum-one.s и asm-sum-four.s (macOS ARM64, нужна hsdis)</div>
 
 <!--
 Клики: сначала одна сумма, затем четыре суммы, затем строка про векторизацию, затем вывод.
@@ -3018,7 +3023,7 @@ add   v16.2d, v18.2d, v16.2d   ; s += пара из q18;  // ждёт сложе
 
 </div>
 
-<div class="run">make asm → results/extra/: asm-vector-sum.s и asm-stride1.s (macOS ARM64, нужна hsdis)</div>
+<div class="run">make asm → build/asm/: asm-vector-sum.s и asm-stride1.s (macOS ARM64, нужна hsdis)</div>
 
 <!--
 Клики: сначала код на Java, затем машинный код, затем пояснения.
@@ -3063,7 +3068,7 @@ asm-vector-sum-two.s, asm-vector-sum-four.s, asm-plain-sum-one.s и asm-plain-su
 
 </div>
 
-<div class="run">make measure-vector-sums · results/extra/VectorSums.json · листинг: make asm → results/extra/asm-vector-sum.s</div>
+<div class="run">make bench BENCH=VectorSumBench · запись: results/extra/VectorSums.json · листинг: make asm</div>
 
 <!--
 Клики: объяснение под графиком, затем вывод.
@@ -3228,7 +3233,7 @@ pre { font-size: 17px; }
 java -XX:+UnlockDiagnosticVMOptions "-XX:CompileCommand=PrintAssembly,meetup.jit.Scoring::scoreStatic" \
      -Dfeature.weight=0 -cp build/libs/benchmarks.jar meetup.jit.AsmScoring
 
-# или одной командой все листинги со слайдов, в results/extra/:
+# или одной командой все листинги C2 со слайдов, в build/asm/:
 make asm
 ```
 
@@ -3429,7 +3434,7 @@ t= 10.5 с  weight=0             9.5 нс/вызов  ##
 </div>
 </div>
 
-<div class="run">вживую: make demo · запись: make measure-live → results/live/toggle.txt</div>
+<div class="run">вживую: make demo · запись: results/live/toggle.txt</div>
 
 <!--
 Клики: при открытии виден график, затем вывод демо после первого выключения, затем после второго.

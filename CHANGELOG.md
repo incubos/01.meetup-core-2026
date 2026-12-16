@@ -72,22 +72,22 @@
   вдвое.
 - Новая команда `make node-branch-asm` снимает машинный код циклов `node/branch.js`, журнал их оптимизаций и время
   одного прохода каждого цикла
-- `make howto` записывает в `results/extra/howto-node-ic.txt`, как меняется кэш V8 при чтении `arr[i].x` у объектов
-  четырёх и восьми форм
-- `make asm` снимает и листинг `TrustBench.staticFinalDouble` в `results/extra/asm-trust-double.s`
-- `make asm` снимает листинг цикла с шагом 8 на 4000 числах в `results/extra/asm-stride8.s`
-- `make asm` снимает листинги всех циклов `VectorSumBench`: к `asm-vector-sum.s` добавились `asm-vector-sum-two.s`,
-  `asm-vector-sum-four.s`, `asm-plain-sum-one.s` и `asm-plain-sum-two.s` в `results/extra/`
+- `make record-howto` записывает в `results/extra/howto-node-ic.txt`, как меняется кэш V8 при чтении `arr[i].x` у
+  объектов четырёх и восьми форм
+- `make record-asm` снимает и листинг `TrustBench.staticFinalDouble` в `results/extra/asm-trust-double.s`
+- `make record-asm` снимает листинг цикла с шагом 8 на 4000 числах в `results/extra/asm-stride8.s`
+- `make record-asm` снимает листинги всех циклов `VectorSumBench`: к `asm-vector-sum.s` добавились
+  `asm-vector-sum-two.s`, `asm-vector-sum-four.s`, `asm-plain-sum-one.s` и `asm-plain-sum-two.s` в `results/extra/`
 - Новая команда `make probe-overlap` сравнивает два варианта проходов по массиву из 4000 чисел: в одном каждый проход
   начинает суммирование с нуля, в другом — с результата предыдущего прохода. Полный замер пишет её вывод в
   `results/extra/overlap-probe.txt`. Команда запрещает JIT-компилятору встраивать методы с циклами, поэтому оба
-  варианта проходов вызывают один и тот же машинный код. `make asm` снимает листинг цикла с шагом 8 в
+  варианта проходов вызывают один и тот же машинный код. `make record-asm` снимает листинг цикла с шагом 8 в
   `results/extra/asm-overlap-sum8.s`.
 - В `node/constant.js` новый цикл: `s ^= mix(data[i]) & 0` с записью в другой массив. `make node-constant` печатает
-  его время, а `make node-asm` снимает его листинг в `results/extra/asm-v8-zero-and-store.s`.
-- `make node-asm` записывает в `results/extra/v8-frame-states.txt` сводку проверок для `literalZero` и `zeroAndStore`.
-  Из графа TurboFan скрипт берёт причину проверки, её место в исходном тексте, смещение в байткоде и значения
-  состояния кадра. Команду по этому смещению он находит в выводе `--print-bytecode`.
+  его время, а `make record-node-asm` снимает его листинг в `results/extra/asm-v8-zero-and-store.s`.
+- `make record-node-asm` записывает в `results/extra/v8-frame-states.txt` сводку проверок для `literalZero` и
+  `zeroAndStore`. Из графа TurboFan скрипт берёт причину проверки, её место в исходном тексте, смещение в байткоде и
+  значения состояния кадра. Команду по этому смещению он находит в выводе `--print-bytecode`.
 - `make charts` проверяет записи `steady.txt`, `overlap-probe.txt` и `v8-frame-states.txt` и листинг
   `asm-v8-zero-and-store.s` в `results/extra/`: без них команда завершается с ошибкой. Лучшие времена 32 и 48 цепочек
   чтений должны различаться меньше чем на 2 % вместо 1 %.
@@ -96,9 +96,9 @@
   размер. Отношение округляется до десятков.
 - `make gc-g1` явно выбирает G1 и показывает обход в порядке добавления, после сортировки и после молодой сборки
 - Новая команда `make test` проверяет генератор графиков, скрипты и пробы счётчиков
-- `make howto` для каждого варианта `node/shapes-real.js` считает объекты, свойства которых V8 хранит в словаре. Запись
-  лежит в `results/extra/howto-node-dictionary.txt`.
-- `make howto` запускает скрипт `node/howto-young.js`. Скрипт повторяет шаги опыта `node/locality.js` без замера
+- `make record-howto` для каждого варианта `node/shapes-real.js` считает объекты, свойства которых V8 хранит в
+  словаре. Запись лежит в `results/extra/howto-node-dictionary.txt`.
+- `make record-howto` запускает скрипт `node/howto-young.js`. Скрипт повторяет шаги опыта `node/locality.js` без замера
   времени, проверяет каждый тысячный объект своего массива и считает, сколько из них V8 держит в молодом поколении после
   сортировки и после молодой сборки. Запись лежит в `results/extra/howto-node-young.txt`.
 - Слайды основной части показываются по кликам: части графиков, подписи, выводы и варианты ответа
@@ -134,14 +134,15 @@
   `sysctl`
 - `make measure` и его части заменяют запись замера в `results/` только после успешного прогона: прерванный или
   упавший замер оставляет прежнюю
-- `make howto` переносит записи в `results/extra/` после того, как записаны все: упавший шаг оставляет прежние записи.
-  Если запись получилась пустой, команда называет её и завершается с ошибкой.
+- `make howto` проверяет, что каждый файл для переноса существует и не пуст. Если показ прошёл успешно,
+  `make record-howto` переносит эти файлы из `build/howto/` в `results/extra/`. При ошибке показа прежние записи
+  сохраняются.
 - Пока полный замер не закончен, `make charts` не строит графики: в `results/` могут находиться записи разных
   прогонов
-- `make asm` снимает ещё два листинга: `FlagsBench.plainField` в `results/extra/asm-flags-plain.s` и
+- `make record-asm` снимает ещё два листинга: `FlagsBench.plainField` в `results/extra/asm-flags-plain.s` и
   `StrideBench.stride1` с флагом `-XX:AutoVectorizationOverrideProfitability=2` в
   `results/extra/asm-stride1-vectorized.s`
-- `make howto` записывает в `results/extra/howto-node-deopt.txt`, когда V8 оптимизирует функции скрипта
+- `make record-howto` записывает в `results/extra/howto-node-deopt.txt`, когда V8 оптимизирует функции скрипта
   `node/howto-deopt.js` и когда выбрасывает их код
 - Новые слайды основной части: «Сколько ждать одно чтение: кэш и память» и «Node.js: а что сделает V8?». Слайд
   «Процессор угадывает переход по истории» перенесён из бонуса в основную часть. Голосование про список с `if` убрано, а
@@ -168,7 +169,7 @@
   Новая команда `make measure-vector-sums` записывает в `results/extra/VectorSums.json` время бенчмарка
   `VectorSumBench`: проходы по 4000 и 100 млн чисел с одной и двумя
   обычными суммами и с одной, двумя и четырьмя векторными суммами на Vector API. Её запускает и `make measure-extra`.
-  `make asm` снимает листинг цикла с одной векторной суммой в `results/extra/asm-vector-sum.s`. Сборка и запуск
+  `make record-asm` снимает листинг цикла с одной векторной суммой в `results/extra/asm-vector-sum.s`. Сборка и запуск
   `VectorSumBench` подключают инкубаторный модуль `jdk.incubator.vector`.
 - FIX: `make slides-fit` пропускал ошибки вёрстки, если в ответе Chrome перед открывающей меткой отчёта в той же строке
   стоял другой HTML-элемент или метки не было
@@ -287,11 +288,11 @@
   было 2,65 нс против 1,15 нс.
 - `node/branch.js` передаёт обоим своим процессам одно зерно флагом V8 `--random-seed=42`, поэтому до сортировки
   массивы в них совпадают. `make node-branch-asm` передаёт то же зерно процессам, которые запускает сама.
-- `make howto` записывает в `results/extra/howto-node-ic.txt` состояния места чтения `arr[i].x` ещё и для 5 и 6
+- `make record-howto` записывает в `results/extra/howto-node-ic.txt` состояния места чтения `arr[i].x` ещё и для 5 и 6
   форм с флагом V8 `--max-valid-polymorphic-map-count=5`. `make charts` проверяет, что с этим флагом записаны
   состояния `1PPPP` для 5 форм и `1PPPPN` для 6 форм: место чтения остаётся полиморфным на пятой форме
   и становится мегаморфным на шестой.
-- Новая команда `make node-toplevel` записывает в `results/extra/v8-toplevel.txt` время на объект в каждом замере
+- Новая команда `make record-node-toplevel` записывает в `results/extra/v8-toplevel.txt` время на объект в каждом замере
   обхода с чтением поля: по три серии для массивов с одной и с пятью формами объектов.
   В первой серии цикл проходов стоит на верхнем уровне скрипта `node/toplevel.js`.
   Во второй серии тот же код запущен с флагом V8 `--no-use-osr`.
@@ -388,3 +389,10 @@
   циклом. По сводке `results/extra/v8-frame-states.txt` перед записью `out[0] = 1` в `zeroAndStore` стоят проверки
   `Smi`, `WrongMap` и `OutOfBounds`, и в состоянии кадра каждой есть результат `mix`.
 - В основной части 52 слайда
+- `make asm`, `make howto`, `make node-asm`, `make node-branch-asm` и `make node-toplevel` не меняют записи в
+  `results/extra/`: свои файлы они кладут в `build/asm/`, `build/howto/` и `build/v8/`. Чтобы обновить записи, добавьте
+  к имени цели префикс `record-`. Каждая из пяти новых целей запускает показ и при успехе переносит файлы в
+  `results/extra/`. В подсказках `make charts` вместо пяти команд показа указаны соответствующие команды записи.
+- Подсказки «Повторить» указывают пути к файлам в `build/asm/` и `build/howto/`, а для `make node-asm` — каталог
+  `build/v8/`. На слайде «Почему векторная сумма не вдвое быстрее» заменили `make measure-vector-sums` на
+  `make bench BENCH=VectorSumBench` и убрали путь к листингу.

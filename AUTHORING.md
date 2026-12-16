@@ -85,11 +85,14 @@ Node.js можно полным `make measure`. Если модель проце
 так же сверяет версию Node: иначе старые результаты получили бы подпись новой машины. Версию JDK частичные цели не
 сверяют: `make charts` завершается с ошибкой, если записи JMH в `results/jmh/` и `results/extra/` сняты разными версиями
 JVM, и называет записи каждой версии. Листинги машинного кода, файлы `howto-*` и запись `v8-toplevel.txt` полный замер
-не обновляет: после смены машины, JDK или Node запустите ещё `make asm`, `make node-asm`, `make node-branch-asm`,
-`make node-toplevel` и `make howto`. `make charts` сравнивает версию Node.js из `results/node/version.txt` с
-версиями из `v8-node-version.txt`, `v8-branch-log.txt`, `howto-node-ic.txt`, `howto-node-dictionary.txt`,
-`howto-node-young.txt` и `v8-toplevel.txt`. При расхождении команда завершается с ошибкой. Листинг, который на новой
-машине снять нельзя, новый замер не подтверждает.
+не обновляет: после смены машины, JDK или Node запустите ещё `make record-asm`, `make record-node-asm`,
+`make record-node-branch-asm`, `make record-node-toplevel` и `make record-howto`. Сначала `make` выполняет одноимённую
+цель без префикса `record-`. Если показ прошёл успешно, `make` переносит файлы из `build/` в `results/extra/`. Эти пять
+команд без префикса `record-` оставляют записи в `results/extra/` нетронутыми. Чтобы обновить одну запись, выполните
+команду показа и скопируйте нужный файл из `build/` в `results/extra/`. `make charts` сравнивает версию Node.js из
+`results/node/version.txt` с версиями из `v8-node-version.txt`, `v8-branch-log.txt`, `howto-node-ic.txt`,
+`howto-node-dictionary.txt`, `howto-node-young.txt` и `v8-toplevel.txt`. При расхождении команда завершается с ошибкой.
+Листинг, который на новой машине снять нельзя, новый замер не подтверждает.
 
 ## Что проверяет `make charts`
 
@@ -181,7 +184,9 @@ JVM, и называет записи каждой версии. Листинг�
 Тест `tests/xctrace-counts-test.sh` подставляет вместо `xcrun` заглушку и проверяет, как скрипт счётчиков сообщает об
 ошибке `xctrace` и как повторяет запись после того, как сам остановил `xctrace`.
 `tests/slides-fit-test.sh` проверяет, что на слайдах с намеренно внесёнными ошибками `make slides-fit` называет каждую.
-`tests/measure-records-test.sh` проверяет, что упавший замер оставляет прежнюю запись.
+`tests/measure-records-test.sh` проверяет, что упавший замер оставляет прежнюю запись. Для `asm`, `howto`, `node-asm` и
+`node-branch-asm` тест сверяет команды из вывода `make -n`, а перенос файлов проверяет отдельно. Для `node-toplevel` он
+запускает обе команды с подставным скриптом.
 `tests/timing-test.mjs` проверяет функции `median` и `report` из `node/timing.js`: медиану замеров и строку
 с лучшим временем и медианой.
 `tests/demo-trace-summary-test.sh` запускает скрипт сводки `make demo-trace` на небольших журналах из
