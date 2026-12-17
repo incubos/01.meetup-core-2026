@@ -29,10 +29,12 @@ holds() {
 rm results/machine.txt results/node/version.txt
 
 # With -rff the stub writes a result at the path after it. In every run it writes a file jit.log.
+# It logs its arguments so the test can check that a target ran no Java.
 # The stub fails for the benchmark Bad or when FAIL is nonempty.
 # For OverlapProbe it prints a line of its own, and it fails when OVERLAP_FAILS is nonempty.
 cat > fake-java <<'JAVA'
 #!/bin/bash
+echo "$*" >> java-calls.txt
 bench=
 output='new output'
 while [ $# -gt 0 ]; do
@@ -100,7 +102,9 @@ echo old > results/live/jit.txt
 FAIL=1 make_fake measure-live && fail "measure-live passes with a failing demo"
 holds results/live/toggle.txt old
 holds results/live/jit.txt old
+: > java-calls.txt
 make_fake measure-live || fail "measure-live: $(cat make.log)"
+[ -s java-calls.txt ] || fail "Expected measure-live to run the Java stub"
 holds results/live/toggle.txt 'new output'
 holds results/live/jit.txt 'scoreDynamic new event'
 
@@ -349,8 +353,19 @@ echo old > results/extra/weight-counters.txt
 COUNTS_FAIL=1 VARIANTS=static-3 make_fake measure-weight-counters \
   && fail "Expected make measure-weight-counters to fail with COUNTS_FAIL=1. Got exit status 0."
 holds results/extra/weight-counters.txt old
+# Writes another processor model into results/machine.txt but keeps the recorded cache line size,
+# so only the model can explain a refusal
+other_processor() {
+  local size
+  rm -f results/machine.txt
+  make_fake results/machine.txt || fail "make results/machine.txt: $(cat make.log)"
+  size=$(sed -n 2p results/machine.txt)
+  [ -n "$size" ] \
+    || fail "Expected the cache line size on the second line of results/machine.txt. Got: $(cat results/machine.txt)"
+  printf 'another processor\n%s\n' "$size" > results/machine.txt
+}
 # A partial measurement must not mix results from different processors
-echo 'another processor' > results/machine.txt
+other_processor
 : > counter-calls.txt
 VARIANTS=static-3 make_fake measure-weight-counters \
   && fail "measure-weight-counters succeeded despite the processor mismatch"
@@ -359,6 +374,29 @@ VARIANTS=static-3 make_fake measure-weight-counters \
 [ ! -s counter-calls.txt ] \
   || fail "measure-weight-counters ran the counter script despite the processor mismatch: $(cat counter-calls.txt)"
 holds results/extra/weight-counters.txt old
+# A wrapper of node logs its arguments, so the test can check that a target ran no Node.js script
+mkdir node-stub
+printf '#!/bin/bash\necho "$*" >> %q\nexec %q "$@"\n' "$here/node-calls.txt" "$(command -v node)" > node-stub/node
+chmod +x node-stub/node
+PATH="$here/node-stub:$PATH" make_fake node-constant || fail "node-constant with the node wrapper: $(cat make.log)"
+[ -s node-calls.txt ] || fail "Expected the node wrapper to log the call of make node-constant"
+# The other partial measurements stop on the same mismatch: they call neither Java, Node.js nor the counter script.
+# The test lacks the tools that check-tools wants, so measure-extra skips that check.
+# With NODE_SCRIPTS=constant a target that missed the mismatch would run only the stub script of the test.
+checksums results results/extra > records.sum || fail "Could not compute checksums before the partial measurements"
+for target in measure-jmh measure-node measure-live measure-extra measure-vectorized measure-vector-sums \
+  measure-weights; do
+  : > counter-calls.txt
+  : > java-calls.txt
+  : > node-calls.txt
+  PATH="$here/node-stub:$PATH" make_fake -o check-tools "$target" NODE_SCRIPTS=constant \
+    && fail "$target succeeded despite the processor mismatch"
+  { grep -qF results/machine.txt make.log && grep -qF 'another processor' make.log; } \
+    || fail "Expected $target to report the mismatch in results/machine.txt. Got: $(cat make.log)"
+  [ ! -s counter-calls.txt ] && [ ! -s java-calls.txt ] && [ ! -s node-calls.txt ] \
+    || fail "$target measured despite the processor mismatch: $(cat counter-calls.txt java-calls.txt node-calls.txt)"
+  unchanged records.sum "$target to keep the records despite the processor mismatch" results results/extra
+done
 rm results/machine.txt
 # probe-weights passes VARIANTS to the script, but measure-weight-counters clears it
 : > gradlew.calls
@@ -390,7 +428,7 @@ shows_counters() {
 # The probe commands show the counters and keep all the records.
 # Unlike the partial measurements, they also run when results/machine.txt names another processor.
 echo kept > results/extra/weight-counters.txt
-echo 'another processor' > results/machine.txt
+other_processor
 checksums results results/extra > records.sum || fail "Could not compute checksums before the probe commands"
 while read -r target mode variants <&3; do
   VARIANTS=$variants make_probe "$target" \
