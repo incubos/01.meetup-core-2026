@@ -30,26 +30,36 @@ rm results/machine.txt results/node/version.txt
 
 # With -rff the stub writes a result at the path after it. In every run it writes a file jit.log.
 # It logs its arguments so the test can check that a target ran no Java.
-# The stub fails for the benchmark Bad or when FAIL is nonempty.
+# The stub fails for the argument that FAILING names or when FAIL is nonempty.
+# Like JMH 1.37, the stub reports a failed benchmark by its status only after -foe true.
+# Without that option JMH drops the results of the failed benchmark and still writes the others with status 0.
+# It prints its arguments, so a record shows which command wrote it.
 # For OverlapProbe it prints a line of its own, and it fails when OVERLAP_FAILS is nonempty.
 cat > fake-java <<'JAVA'
 #!/bin/bash
 echo "$*" >> java-calls.txt
-bench=
-output='new output'
+# The demo with the logs of make demo-trace, the only run with a log of inline caches, goes to the stub of the
+# fixtures, which writes these logs
+case " $* " in *" -Xlog:inlinecache="*) exec tests/fixtures/demo-trace/java "$@" ;; esac
+failing=
+jmh=
+stops=
+output="new output of $*"
 while [ $# -gt 0 ]; do
   case $1 in
+    -jar) jmh=1 ;;
+    -foe) stops=$2; shift ;;
     -rff) printf '[ { "jvm" : "/path/java", "new" : true } ]\n' > "$2"; shift ;;
-    Good|Bad) bench=$1 ;;
-    meetup.cpu.OverlapProbe) output='new passes'; [ -z "${OVERLAP_FAILS:-}" ] || bench=Bad ;;
+    "${FAILING:-}") [ -z "${FAILING:-}" ] || failing=1 ;;
+    meetup.cpu.OverlapProbe) output='new passes'; [ -z "${OVERLAP_FAILS:-}" ] || failing=1 ;;
   esac
   shift
 done
 echo "$output"
 echo 'scoreDynamic new event' > jit.log
-if [ "$bench" = Bad ] || [ -n "${FAIL:-}" ]; then
+if [ -n "$failing" ] || [ -n "${FAIL:-}" ]; then
   echo 'fake-java fails' >&2
-  exit 1
+  [ -n "$jmh" ] && [ "$stops" != true ] || exit 1
 fi
 JAVA
 chmod +x fake-java
@@ -68,6 +78,8 @@ cp fake-java jdk/bin/java
 make_fake() {
   env -u JAVA -u MAKEFLAGS make -s JAVA_HOME="$here/jdk" "$@" > make.log 2>&1
 }
+# The classpath of every run of the Java stub
+jar='-cp build/libs/benchmarks.jar'
 
 # The first script of Node passes, and the second one prints a line and fails
 printf "console.log('new constant, MASK ' + process.env.MASK);\n" > node/constant.js
@@ -80,22 +92,37 @@ holds results/node/constant.txt 'new constant, MASK 0'
 holds results/node/stride.txt old
 MASK=7 make_fake node-constant || fail "node-constant: $(cat make.log)"
 grep -q '^new constant, MASK 0$' make.log || fail "node-constant passes another mask: $(cat make.log)"
-# A partial measurement refuses a version of Node other than the recorded one and keeps the record
+# A partial measurement refuses a version of Node other than the recorded one and keeps the record.
+# Only the full measurement sets FULL, so a value from the environment changes nothing.
 recorded=$(cat results/node/version.txt)
 echo v0.0.1 > results/node/version.txt
 echo kept > results/node/constant.txt
-make_fake measure-node NODE_SCRIPTS=constant && fail "measure-node passes with another version of Node"
+FULL=0 make_fake measure-node NODE_SCRIPTS=constant && fail "measure-node passes with another version of Node"
 grep -qF "Версия Node изменилась: в results/node/version.txt записано «v0.0.1», сейчас «$(node --version)»" \
   make.log || fail "measure-node with another version of Node: $(cat make.log)"
 holds results/node/version.txt v0.0.1
 holds results/node/constant.txt kept
 echo "$recorded" > results/node/version.txt
 
-echo old > results/jmh/Good.json
-echo old > results/jmh/Bad.json
-make_fake measure-jmh BENCHES='Good Bad' && fail "measure-jmh passes with a failing benchmark"
-holds results/jmh/Good.json '[ { "jvm" : "java", "new" : true } ]'
-holds results/jmh/Bad.json old
+# A partial measurement refuses the names whose records the charts do not read and runs no Java and no Node.js
+: > java-calls.txt
+make_fake measure-jmh BENCHES='BranchBench VectorSumBench' && fail "measure-jmh passes with VectorSumBench"
+grep -qF 'Лишнее в BENCHES: VectorSumBench.' make.log || fail "measure-jmh with VectorSumBench: $(cat make.log)"
+[ ! -s java-calls.txt ] || fail "measure-jmh ran Java for VectorSumBench: $(cat java-calls.txt)"
+[ ! -e results/jmh/VectorSumBench.json ] || fail "measure-jmh wrote results/jmh/VectorSumBench.json"
+echo kept > results/node/constant.txt
+printf "console.log('top level');\n" > node/toplevel.js
+make_fake measure-node NODE_SCRIPTS='constant toplevel' && fail "measure-node passes with toplevel"
+grep -qF 'Лишнее в NODE_SCRIPTS: toplevel.' make.log || fail "measure-node with toplevel: $(cat make.log)"
+holds results/node/constant.txt kept
+[ ! -e results/node/toplevel.txt ] || fail "measure-node wrote results/node/toplevel.txt"
+
+echo old > results/jmh/BranchBench.json
+echo old > results/jmh/StrideBench.json
+FAILING=StrideBench make_fake measure-jmh BENCHES='BranchBench StrideBench' \
+  && fail "measure-jmh passes with a failing benchmark"
+holds results/jmh/BranchBench.json '[ { "jvm" : "java", "new" : true } ]'
+holds results/jmh/StrideBench.json old
 
 echo old > results/live/toggle.txt
 echo old > results/live/jit.txt
@@ -105,7 +132,8 @@ holds results/live/jit.txt old
 : > java-calls.txt
 make_fake measure-live || fail "measure-live: $(cat make.log)"
 [ -s java-calls.txt ] || fail "Expected measure-live to run the Java stub"
-holds results/live/toggle.txt 'new output'
+holds results/live/toggle.txt "new output of -XX:+UnlockDiagnosticVMOptions -XX:-DisplayVMOutput -XX:+LogVMOutput \
+-XX:LogFile=jit.log -XX:+PrintCompilation $jar meetup.jit.ToggleLiveDemo 100000 12"
 holds results/live/jit.txt 'scoreDynamic new event'
 
 echo old > results/extra/StrideVectorized.json
@@ -335,7 +363,7 @@ unchanged records.sum "a failed record-node-toplevel to preserve the other recor
 unchanged built.sum "a failed record-node-toplevel to preserve the other files in build/" \
   build build/v8 v8-toplevel.txt
 
-# The test skips demo-trace and probe-gc, so it creates the two files that measure-extra copies.
+# The failing runs skip demo-trace and probe-gc, so the test creates the two files that measure-extra copies.
 # If OverlapProbe fails after printing a line, measure-extra must keep the earlier record.
 # When OverlapProbe passes in the next run, measure-extra replaces the record.
 # Fake counters of branches fail, so make must keep their earlier record. Counters that pass replace it.
@@ -480,6 +508,16 @@ chmod +x sysctl-stub/sysctl
 echo old > results/extra/branch-misses.txt
 echo old > results/extra/overlap-probe.txt
 rm results/machine.txt
+# A failed run of JMH keeps both records of the JMH runs of measure-extra
+echo old > results/extra/GcDefault.json
+echo old > results/extra/BranchNoSuperWord.json
+for bench in 'LocalityBench.sum$' 'BranchBench.sumIfLarge$'; do
+  FAILING=$bench BRANCHES_PASS=1 PATH="$here/sysctl-stub:$PATH" \
+    make_fake -o check-tools -o demo-trace -o probe-gc measure-extra NATIVE_IMAGE="$here/fake-native-image" \
+    && fail "measure-extra succeeded with a failing run of $bench"
+  holds results/extra/GcDefault.json old "a failed run of $bench"
+  holds results/extra/BranchNoSuperWord.json old "a failed run of $bench"
+done
 OVERLAP_FAILS=1 BRANCHES_PASS=1 PATH="$here/sysctl-stub:$PATH" make_fake -o check-tools -o demo-trace -o probe-gc \
   measure-extra NATIVE_IMAGE="$here/fake-native-image" && fail "measure-extra succeeded with OVERLAP_FAILS set"
 grep -q 'fake-java fails' make.log || fail "make.log has no failure of fake-java: $(cat make.log)"
@@ -487,22 +525,56 @@ holds results/extra/overlap-probe.txt old
 PATH="$here/sysctl-stub:$PATH" make_fake -o check-tools -o demo-trace -o probe-gc measure-extra \
   NATIVE_IMAGE="$here/fake-native-image" && fail "measure-extra passes with failing counters"
 holds results/extra/overlap-probe.txt 'new passes'
-holds results/extra/steady.txt 'new output'
+holds results/extra/steady.txt "new output of -Dfeature.weight=0 $jar meetup.jit.ToggleSteadyMain"
 holds results/extra/native.txt 'new image of toggles-native'
 holds results/extra/native-baked.txt 'new image of toggles-native-baked'
 holds results/extra/l1d-misses.txt "$(stub_lines l1d)"
 holds results/extra/branch-misses.txt old
-echo old > results/extra/StrideVectorized.json
-echo old > results/extra/VectorSums.json
-echo old > results/extra/ToggleWeights.json
-echo old > results/extra/weight-counters.txt
-BRANCHES_PASS=1 PATH="$here/sysctl-stub:$PATH" make_fake -o check-tools -o demo-trace -o probe-gc measure-extra \
+# Every record of the passing run must be new
+for record in GcDefault.json BranchNoSuperWord.json stride-probe.txt cache-probe.txt overlap-probe.txt \
+    cache-sizes.txt demo-no-osr.txt demo-single-compiler.txt demo-notify10.txt demo-interp-notify11.txt \
+    demo-interp-notify12.txt demo-trace.txt gc-layout.txt steady.txt native.txt native-baked.txt l1d-misses.txt \
+    branch-misses.txt StrideVectorized.json VectorSums.json ToggleWeights.json weight-counters.txt; do
+  echo old > "results/extra/$record"
+done
+# The passing run makes the summary of demo-trace and the layout of probe-gc anew, so the old files stay out
+echo 'old summary' > build/trace/summary.txt
+echo 'old layout' > build/gc-layout.txt
+# The records of the counters hold the default variants, whatever VARIANTS the environment sets
+VARIANTS=branch-sorted BRANCHES_PASS=1 PATH="$here/sysctl-stub:$PATH" make_fake -o check-tools measure-extra \
   NATIVE_IMAGE="$here/fake-native-image" || fail "measure-extra with passing counters: $(cat make.log)"
+holds results/extra/stride-probe.txt "new output of -Xms2g -Xmx2g -XX:+AlwaysPreTouch $jar meetup.cpu.StrideProbe"
+holds results/extra/cache-probe.txt "new output of -Xms3g -Xmx3g -XX:+AlwaysPreTouch -XX:CompileCommand=quiet \
+-XX:CompileCommand=dontinline,meetup.cpu.CacheProbe::sum* $jar meetup.cpu.CacheProbe"
+holds results/extra/overlap-probe.txt 'new passes' 'measure-extra'
+holds results/extra/cache-sizes.txt \
+  'hw.perflevel0.l1dcachesize hw.perflevel0.l2cachesize hw.perflevel1.l1dcachesize hw.perflevel1.l2cachesize'
+demo="$jar meetup.jit.ToggleLiveDemo 100000 12"
+holds results/extra/demo-no-osr.txt "new output of -XX:-UseOnStackReplacement $demo"
+holds results/extra/demo-single-compiler.txt "new output of -XX:-TieredCompilation $demo"
+holds results/extra/demo-notify10.txt "new output of -XX:Tier3BackedgeNotifyFreqLog=10 $demo"
+holds results/extra/demo-interp-notify11.txt "new output of -XX:Tier0BackedgeNotifyFreqLog=11 $demo"
+holds results/extra/demo-interp-notify12.txt "new output of -XX:Tier0BackedgeNotifyFreqLog=12 $demo"
+# The stub of the demo prints the reports of 9.5 s and 10.0 s, and the summary comes from the logs of the fixtures
+holds results/extra/demo-trace.txt "t=  9.5 с  weight=0        83,429.5 нс/вызов
+t= 10.0 с  weight=0           131.7 нс/вызов
+$(cat tests/fixtures/demo-trace/expected-summary.txt)"
+layout="-Xlog:gc+heap+coops=debug $jar meetup.memory.GcLayout"
+holds results/extra/gc-layout.txt "new output of -XX:+UseG1GC -Xms3g -Xmx3g $layout
+new output of -XX:+UseG1GC -Xms3g -Xmx3g -Xmn2g $layout
+new output of -XX:+UseSerialGC -Xms3g -Xmx3g -Xmn2g -XX:SurvivorRatio=2 -XX:+AlwaysPreTouch $layout
+new output of -XX:+UseSerialGC -Xms3g -Xmx3g -Xmn256m $layout" 'measure-extra'
+holds results/extra/steady.txt "new output of -Dfeature.weight=0 $jar meetup.jit.ToggleSteadyMain" 'measure-extra'
+holds results/extra/native.txt 'new image of toggles-native' 'measure-extra'
+holds results/extra/native-baked.txt 'new image of toggles-native-baked' 'measure-extra'
+holds results/extra/l1d-misses.txt "$(stub_lines l1d)" 'measure-extra'
 holds results/extra/branch-misses.txt "$(stub_lines branches)"
 holds results/extra/StrideVectorized.json '[ { "jvm" : "java", "new" : true } ]'
 holds results/extra/VectorSums.json '[ { "jvm" : "java", "new" : true } ]'
 holds results/extra/ToggleWeights.json '[ { "jvm" : "java", "new" : true } ]'
 holds results/extra/weight-counters.txt "$(stub_lines weights)"
+holds results/extra/GcDefault.json '[ { "jvm" : "java", "new" : true } ]'
+holds results/extra/BranchNoSuperWord.json '[ { "jvm" : "java", "new" : true } ]'
 rm results/machine.txt
 
 # A full measurement checks its tools before the first of its parts runs
@@ -519,6 +591,17 @@ tools NATIVE_IMAGE="$here/no-image" && fail "measure starts without native-image
 grep -q 'Нет native-image' make.log || fail "measure without native-image: $(cat make.log)"
 [ ! -e results/incomplete ] || fail "a measure without its tools starts"
 
+# A full measurement with a list of benchmarks or scripts would replace the records of the machine for some results
+# only. Its parts are replaced with a program that fails, so a measure that starts leaves results/incomplete.
+refusal='Полный замер идёт без BENCHES и NODE_SCRIPTS'
+make_fake -o check-tools -o check-quiet measure MAKE=false BENCHES=StrideBench \
+  && fail "measure starts with BENCHES on the command line"
+grep -q "$refusal" make.log || fail "measure with BENCHES: $(cat make.log)"
+NODE_SCRIPTS=stride make_fake -o check-tools -o check-quiet measure MAKE=false \
+  && fail "measure starts with NODE_SCRIPTS in the environment"
+grep -q "$refusal" make.log || fail "measure with NODE_SCRIPTS: $(cat make.log)"
+[ ! -e results/incomplete ] || fail "a measure with a list of benchmarks or scripts starts"
+
 # The checks of the machine of a full measurement are left out
 full() {
   make_fake -o check-full -o check-tools -o check-quiet measure "$@"
@@ -528,8 +611,30 @@ grep -q 'fake-java fails' make.log || fail "measure fails before its benchmarks:
 [ -e results/incomplete ] || fail "a failed measure leaves no results/incomplete: $(cat make.log)"
 make -s charts > charts.log 2>&1 && fail "charts are drawn after a failed measure"
 grep -q 'Полный замер не закончен' charts.log || fail "charts after a failed measure: $(head -c 300 charts.log)"
-# The parts of the full measurement are replaced with a program that passes
-full MAKE=true || fail "measure: $(cat make.log)"
+# The parts of the full measurement are replaced with a program that passes and logs its arguments
+printf '#!/bin/sh\necho "$*" > "%s/make-args.txt"\n' "$here" > fake-make
+chmod +x fake-make
+full MAKE="$here/fake-make" || fail "measure: $(cat make.log)"
 [ ! -e results/incomplete ] || fail "a passed measure leaves results/incomplete"
+holds make-args.txt 'FULL=1 measure-jmh measure-node measure-live measure-extra' 'a passed measure'
+
+# Without a list measure-jmh and measure-node run every benchmark and every script whose record the charts read.
+# A record that JMH_RECORDS or NODE_RECORDS left out would stay from an earlier run under the CPU of a new one.
+for record in results/jmh/*.json; do echo old > "$record"; done
+make_fake measure-jmh || fail "measure-jmh without BENCHES: $(cat make.log)"
+for record in results/jmh/*.json; do
+  holds "$record" '[ { "jvm" : "java", "new" : true } ]' 'measure-jmh without BENCHES'
+done
+for record in results/node/*.txt; do
+  script=$(basename "$record" .txt)
+  [ "$script" = version ] && continue
+  printf "console.log('new %s');\n" "$script" > "node/$script.js"
+  echo old > "$record"
+done
+make_fake measure-node || fail "measure-node without NODE_SCRIPTS: $(cat make.log)"
+for record in results/node/*.txt; do
+  script=$(basename "$record" .txt)
+  [ "$script" = version ] || holds "$record" "new $script" 'measure-node without NODE_SCRIPTS'
+done
 
 echo "Замеры сохраняют прежние записи при отказе"

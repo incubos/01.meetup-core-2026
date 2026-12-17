@@ -13,9 +13,12 @@ JMH ?=
 # Passes a value to the shell as one word: single quotes around it, and each quote inside becomes '\''
 quote = '$(subst ','\'',$(1))'
 
+# The benchmarks and the scripts whose records make charts reads from results/jmh/ and results/node/
+JMH_RECORDS := TogglesBench TrustBench FlagsBench BranchBench LocalityBench StrideBench
+NODE_RECORDS := constant shapes shapes-real branch locality stride
 # Contents of the full measurement. For example, BENCHES=StrideBench narrows it down.
-BENCHES ?= TogglesBench TrustBench FlagsBench BranchBench LocalityBench StrideBench
-NODE_SCRIPTS ?= constant shapes shapes-real branch locality stride
+BENCHES ?= $(JMH_RECORDS)
+NODE_SCRIPTS ?= $(NODE_RECORDS)
 
 # JMH settings for live demos: one fork, three warmup and three measurement iterations of one second each
 LIVE ?= -f 1 -wi 3 -i 3 -w 1 -r 1
@@ -207,8 +210,8 @@ check-quiet: ## Проверить, что машина достаточно с�
 		exit 1; \
 	fi
 
-# Set by the full measurement only
-FULL ?=
+# The full measurement sets it on the command line of make. A value from the environment does not count.
+FULL :=
 
 # make measure and its parts write a record here and move it into results/ only after its run succeeds,
 # so a failed run keeps the earlier record
@@ -234,12 +237,20 @@ endef
 MACHINE := sysctl -n machdep.cpu.brand_string 2>/dev/null || uname -m; \
 	sysctl -n hw.cachelinesize 2>/dev/null || getconf LEVEL1_DCACHE_LINESIZE
 
+# A partial measurement refuses the names whose records the charts do not read: their old numbers would stay.
+# Arguments: the variable with the names, the names with records and the directory of these records.
+define only_recorded
+	@test -z "$(filter-out $(2),$($(1)))" || { echo "Лишнее в $(1): $(filter-out $(2),$($(1)))." \
+		"Графики берут из $(3) только записи: $(2). Цели остальных замеров показывает make help" >&2; exit 1; }
+endef
+
 # CPU model and cache line size for chart captions
 results/machine.txt:
 	$(call record,$@,$(MACHINE),Процессор или размер линии кэша изменились)
 
 measure-jmh: $(JAR) results/machine.txt ## Бенчмарки JMH из BENCHES с настройками из аннотаций, записи в results/jmh/
 	@test -n "$(strip $(BENCHES))" || { echo "BENCHES не называет ни одного бенчмарка" >&2; exit 1; }
+	$(call only_recorded,BENCHES,$(JMH_RECORDS),results/jmh/)
 	@mkdir -p $(NEW) results/jmh
 	@set -e; for bench in $(BENCHES); do \
 		"$(JAVA)" -jar $(JAR) -foe true $$bench -rf json -rff $(NEW)/$$bench.json; \
@@ -249,6 +260,7 @@ measure-jmh: $(JAR) results/machine.txt ## Бенчмарки JMH из BENCHES �
 
 measure-node: results/machine.txt ## Эксперименты на Node.js из NODE_SCRIPTS, вывод в results/node/
 	@test -n "$(strip $(NODE_SCRIPTS))" || { echo "NODE_SCRIPTS не называет ни одного скрипта" >&2; exit 1; }
+	$(call only_recorded,NODE_SCRIPTS,$(NODE_RECORDS),results/node/)
 	$(call record,results/node/version.txt,node --version,Версия Node изменилась)
 	@mkdir -p $(NEW)
 	@set -e -o pipefail; for script in $(NODE_SCRIPTS); do \
