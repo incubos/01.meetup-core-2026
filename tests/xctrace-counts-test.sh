@@ -112,6 +112,11 @@ if [ "$2" = "export" ]; then
   printf '<fixed-decimal id="7" fmt="9">9</fixed-decimal></row>'
   printf '<row><string ref="1"/><string ref="%s"/><fixed-decimal ref="%s"/></row>' "${NAME_REF:-2}" "${REF:-7}"
   printf '%s\n' "${ROW:-}"
+  # With TABLE_FAIL the stub prints the metrics before reporting an error
+  if [ -n "${TABLE_FAIL:-}" ]; then
+    echo "The stub failed to export the metrics" >&2
+    exit 1
+  fi
   exit 0
 fi
 # A probe that the recording before this one left behind
@@ -559,6 +564,9 @@ exported toc-fails "The stub failed to export the table of contents"
 TABLE_FAIL=1 VARIANTS=static-3 run table-fails weights probe.jar "$first"
 fails table-fails 1 "Запуск static-3-$first: не удалось выгрузить таблицу счётчиков из трассы"
 exported table-fails "The stub failed to export the counters"
+TABLE_FAIL=1 VARIANTS=branch-sorted run metrics-fail branches probe.jar 5
+fails metrics-fail 1 "Запуск branch-sorted-5: не удалось выгрузить таблицу метрик из трассы"
+exported metrics-fail "The stub failed to export the metrics"
 
 # The script retries the shorter run after the watchdog stops the first recording
 retry="$here/bigdu:"

@@ -375,10 +375,15 @@ count() {
     return
   fi
 
+  local table="$work/$name.metrics.xml" log="$work/$name.export.log"
+  # The script checks that the export succeeded before running awk to avoid printing totals from a partial table
+  if ! xcrun xctrace export --input "$work/$name.trace" \
+    --xpath '/trace-toc/run[@number="1"]/data/table[@schema="MetricTable"]' > "$table" 2> "$log"; then
+    echo "Запуск $run: не удалось выгрузить таблицу метрик из трассы $work/$name.trace. См. $log" >&2
+    exit 1
+  fi
   # Sums of the metrics over all the rows of the process: the name of a metric is the second string of a row
-  xcrun xctrace export --input "$work/$name.trace" \
-    --xpath '/trace-toc/run[@number="1"]/data/table[@schema="MetricTable"]' 2> /dev/null \
-    | sed 's/<row>/\n<row>/g' \
+  sed 's/<row>/\n<row>/g' "$table" \
     | awk -v variant="$variant" -v run="$run" -v iterations="$iterations" -v metric="$metric" -v column="$column" '
         /^<row>/ {
           n = 0
