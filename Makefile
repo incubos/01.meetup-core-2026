@@ -360,8 +360,9 @@ demo: $(JAR) ## Компилятор: вес переключается на л�
 	@rm -f jit.log
 	$(DEMO)
 
+# The command starts before the demo, so the lines that an earlier demo left in jit.log are skipped
 demo-jit: ## Для второго окна терминала: что JIT делает с scoreDynamic во время демо
-	tail -F jit.log | grep --line-buffered scoreDynamic
+	tail -n 0 -F jit.log | grep --line-buffered scoreDynamic
 
 demo-trace: $(JAR) ## Компилятор: демо с журналами HotSpot в build/trace и итог по медленному окну, секунды
 	@mkdir -p $(TRACE)
