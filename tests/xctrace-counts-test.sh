@@ -134,11 +134,12 @@ done
 for ((i = 1; i <= $#; i++)); do
   if [ "${!i}" = "--recording-options" ]; then
     next=$((i + 1))
-    # In weights mode the stub logs the configuration type and the event count for each run.
+    # For each run the stub logs the configuration type and the event count in weights mode
+    # and the counting mode with its display name in the other modes.
     # For the first run, the stub writes '--- archive' before each decoded archive.
     configuration=$(jq -r '."CPU Counters" | if .configurationType
       then "\(.configurationType | tojson) \(.allEventsAndFormulas | length) events"
-      else .selectedCountingMode | "\(.analysisMode) \(.countingMode)" end' "${!next}") \
+      else "\(.selectedCountingMode | tojson) \(.selectedCountingModeDisplayName)" end' "${!next}") \
       || reject "Could not read the recording options from ${!next}"
     echo "$configuration" >> "$CALLS"
     if [ ! -e "$CALLS.archives" ]; then
@@ -224,7 +225,7 @@ cat > bigdu/du << 'DU'
 #!/bin/sh
 # The du stub reports more than 4 GB for the recording that hangs
 if [ "$2" = "$(cat "$CALLS.hung" 2> /dev/null)" ]; then
-  printf '4000001\t%s\n' "$2"
+  printf '%s\t%s\n' $((4000000 + 1)) "$2"
 else
   printf '0\t%s\n' "$2"
 fi
@@ -246,7 +247,7 @@ while [ ! -s "$CALLS.recorder" ] || kill -0 "$(cat "$CALLS.recorder")" 2> /dev/n
   fi
   sleep 0.1
 done
-printf '4000001\t%s\n' "$2"
+printf '%s\t%s\n' $((4000000 + 1)) "$2"
 DU
 chmod +x stub/xcrun nopkill/pkill bigdu/du slowdu/du
 
@@ -333,20 +334,23 @@ recorded() {
 }
 
 # Prints the row that the script must give for a recording with this number of passes.
-# The stub exports 100 cycles plus one per pass and 9 cycles more by a reference, hence 109.
+# The stub exports 100 cycles plus one per pass and 9 cycles more by a reference.
 measured() {
   local variant=$1 passes=$2 events=$3 column=$4
   printf '  %-28s %12d iterations %14.0f cycles %14.0f %s' \
-    "$variant" $((10 * passes)) $((109 + passes)) "$events" "$column"
+    "$variant" $((10 * passes)) $((100 + passes + 9)) "$events" "$column"
 }
 
+# The stub logs these recording options for each run of l1d and branches
+l1d_mode='{"analysisMode":"bottleneck","countingMode":"l1d_miss_sampling"} L1D Miss Sampling'
+branches_mode='{"analysisMode":"bottleneck","countingMode":"discarded_sampling"} Discarded Sampling'
 run l1d l1d probe.jar 5
 expected_rows=""
 expected_calls=""
 for variant in single neighbour-every-64 same-block neighbour step64; do
   expected_rows+="$(measured "$variant" 5 7 'load misses')
 "
-  expected_calls+="bottleneck l1d_miss_sampling
+  expected_calls+="$l1d_mode
 -Xms2g -Xmx2g -cp probe.jar meetup.cpu.MissProbe $variant 5 $variant.iterations
 "
 done
@@ -362,7 +366,7 @@ for variant in branch-random branch-sorted cmov-random cmov-sorted; do
   for passes in 5 10; do
     expected_rows+="$(measured "$variant" "$passes" 9 'branch misses')
 "
-    expected_calls+="bottleneck discarded_sampling
+    expected_calls+="$branches_mode
 -Xms1g -Xmx1g ${flag}-cp probe.jar meetup.memory.BranchProbe ${variant#*-} $passes $variant-$passes.iterations
 "
   done
@@ -607,9 +611,10 @@ fails retry-no-samples 1 "Запуск static-3-$first: не удалось пр
 run l1d-passes l1d probe.jar
 [ "$status" -eq 0 ] || fail "l1d-passes: exit code $status"
 [ "$(grep -c ' 400 ' l1d-passes.calls)" -eq 5 ] || fail "l1d-passes: calls $(cat l1d-passes.calls)"
+default=2000
 VARIANTS=branch-sorted run branches-passes branches probe.jar
 [ "$status" -eq 0 ] || fail "branches-passes: exit code $status"
-[ "$(grep -o 'sorted [0-9]*' branches-passes.calls | tr '\n' ' ')" = "sorted 2000 sorted 4000 " ] \
+[ "$(grep -o 'sorted [0-9]*' branches-passes.calls | tr '\n' ' ')" = "sorted $default sorted $((2 * default)) " ] \
   || fail "branches-passes: calls $(cat branches-passes.calls)"
 VARIANTS=branch-reversed run unknown-variant branches probe.jar 5
 refuses unknown-variant "branch-reversed"
@@ -620,7 +625,7 @@ refuses unknown-miss-variant "single/x"
 for variant in step64 chain chain-neighbour chain-neighbour-every-64; do
   VARIANTS=$variant run "$variant" l1d probe.jar 5
   [ "$status" -eq 0 ] || fail "$variant: exit code $status"
-  [ "$(cat "$variant.calls")" = "bottleneck l1d_miss_sampling
+  [ "$(cat "$variant.calls")" = "$l1d_mode
 -Xms2g -Xmx2g -cp probe.jar meetup.cpu.MissProbe $variant 5 $variant.iterations" ] \
     || fail "$variant: calls $(cat "$variant.calls")"
 done
@@ -633,13 +638,13 @@ refuses no-jar "Использование"
 run extra-argument branches probe.jar 5 10
 refuses extra-argument "Использование"
 # The second run of a variant of branches makes twice as many passes, so the limit is half of the largest int
-run too-many-passes branches probe.jar 1073741824
-refuses too-many-passes "1073741823"
+run too-many-passes branches probe.jar $((most + 1))
+refuses too-many-passes "$most"
 run no-passes l1d probe.jar 0
 refuses no-passes "проходов"
-VARIANTS=branch-sorted run most-passes branches probe.jar 1073741823
+VARIANTS=branch-sorted run most-passes branches probe.jar "$most"
 [ "$status" -eq 0 ] || fail "most-passes: exit code $status"
-[ "$(grep -o 'sorted [0-9]*' most-passes.calls | tr '\n' ' ')" = "sorted 1073741823 sorted 2147483646 " ] \
+[ "$(grep -o 'sorted [0-9]*' most-passes.calls | tr '\n' ' ')" = "sorted $most sorted $((2 * most)) " ] \
   || fail "most-passes: calls $(cat most-passes.calls)"
 VARIANTS=single run most-l1d l1d probe.jar 2147483647
 [ "$status" -eq 0 ] || fail "most-l1d: exit code $status"
@@ -692,12 +697,12 @@ fails no-name 1 "без имени метрики"
 
 # After two stops by the watchdog the script fails and starts no third recording
 HANG=all LIMIT=1 VARIANTS=single run watchdog l1d probe.jar 5
-# gone comes before the other checks, so a check that fails does not leave a recorder running
-gone watchdog.calls.pid || fail "watchdog: a recorder did not start or still runs: $(cat watchdog.err)"
+# stopped comes before the other checks, so a check that fails does not leave a recorder running
+stopped watchdog "the recorders"
 fails watchdog 1 "single.retry: запись идёт дольше 1 с"
 recorded watchdog 2
 before="$here/bigdu:" HANG=all VARIANTS=single run large-trace l1d probe.jar 5
-gone large-trace.calls.pid || fail "large-trace: a recorder did not start or still runs: $(cat large-trace.err)"
+stopped large-trace "the recorders"
 fails large-trace 1 "single.retry: трасса больше 4 ГБ"
 recorded large-trace 2
 [ "$(wc -l < large-trace.calls.pid)" -eq 2 ] \
@@ -706,15 +711,15 @@ recorded large-trace 2
 # The watchdog stops the first recording of the longer run of branch-random, the one with 10 passes.
 # The script retries with the same parameters of the run and takes the row of the longer run from the retry.
 before="$here/bigdu:" HANG=10 VARIANTS=branch-random run retry-row branches probe.jar 5
-gone retry-row.calls.pid || fail "retry-row: the first recorder did not start or still runs: $(cat retry-row.err)"
+stopped retry-row "the first recorder"
 prints retry-row "$(measured branch-random 5 9 'branch misses')
 $(measured branch-random 10 9 'branch misses')"
 arguments="-Xms1g -Xmx1g -XX:ConditionalMoveLimit=0 -cp probe.jar meetup.memory.BranchProbe random"
-expected_calls="bottleneck discarded_sampling
+expected_calls="$branches_mode
 $arguments 5 branch-random-5.iterations
-bottleneck discarded_sampling
+$branches_mode
 $arguments 10 branch-random-10.iterations
-bottleneck discarded_sampling
+$branches_mode
 $arguments 10 branch-random-10.retry.iterations"
 [ "$(cat retry-row.calls)" = "$expected_calls" ] \
   || fail "retry-row: expected the calls $expected_calls, got $(cat retry-row.calls)"
@@ -726,8 +731,7 @@ again='^branch-random-10: повторяю запись, трасса .*/branch-
 
 # The script stops the probe that outlived the first recorder before it starts xctrace again
 before="$here/bigdu:" HANG=5 OUTLIVE=1 VARIANTS=single run retry-after-probe l1d probe.jar 5
-gone retry-after-probe.calls.pid \
-  || fail "retry-after-probe: the first recorder did not start or still runs: $(cat retry-after-probe.err)"
+stopped retry-after-probe "the first recorder"
 prints retry-after-probe "$(measured single 5 7 'load misses')"
 recorded retry-after-probe 2
 [ ! -e retry-after-probe.calls.overlap ] \
@@ -735,7 +739,7 @@ recorded retry-after-probe 2
 
 # When xctrace fails in the retry, the message of the script names single.retry.log
 before="$here/bigdu:" HANG=5 RECORD_FAILS=1 VARIANTS=single run retry-fails l1d probe.jar 5
-gone retry-fails.calls.pid || fail "retry-fails: the first recorder did not start or still runs: $(cat retry-fails.err)"
+stopped retry-fails "the first recorder"
 fails retry-fails 1 "single.retry.log"
 recorded retry-fails 2
 

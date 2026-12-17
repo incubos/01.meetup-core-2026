@@ -221,7 +221,7 @@ record() {
   done
 
   if [ "$stopped" -eq 0 ] && ! wait "$recorder"; then
-    echo "xctrace не записал $name, см. $work/$name.log" >&2
+    echo "xctrace не записал $name. См. $work/$name.log" >&2
     exit 1
   fi
   # A probe that outlived its recording would load the machine during the next one.
