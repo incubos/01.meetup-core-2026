@@ -7,6 +7,8 @@ const { report } = require('./timing.js');
 
 // Both child processes get one seed, so their arrays match before the sort
 const SEED = '--random-seed=42';
+// The number of elements, which the heading of the output names
+const SIZE = 1_000_000;
 
 function withBranch(a)    { let s = 0; for (let i = 0; i < a.length; i++) { if (a[i] >= 128) s += a[i]; } return s; }
 // The same condition as a mask: the minus turns true into -1 and false into -0, so & gives v or zero
@@ -17,15 +19,14 @@ function withoutBranch(a) {
 }
 
 if (process.argv[2] === undefined) {
-  console.log('1 млн чисел от 0 до 255, сумма тех, что не меньше 128, время одного прохода');
+  console.log(`${SIZE / 1e6} млн чисел от 0 до 255, сумма тех, что не меньше 128, время одного прохода`);
   for (const order of ['случайный', 'отсортированный']) {
     execFileSync(process.execPath, [SEED, __filename, order], { stdio: 'inherit' });
   }
 } else {
   const order = process.argv[2];
-  const n = 1_000_000;
-  const data = new Int32Array(n);
-  for (let i = 0; i < n; i++) data[i] = (Math.random() * 256) | 0;
+  const data = new Int32Array(SIZE);
+  for (let i = 0; i < SIZE; i++) data[i] = (Math.random() * 256) | 0;
   // The warmup sample comes from unsorted data so that both outcomes of the condition occur in it
   const small = data.slice(0, 2000);
   if (order === 'отсортированный') data.sort();

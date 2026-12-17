@@ -20,6 +20,25 @@ const slides = 'slides/slides.md';
 const vectorized = 'results/extra/StrideVectorized.json';
 const sums = 'results/extra/VectorSums.json';
 const sumListing = { file: 'results/extra/asm-vector-sum.s', fixture: 'tests/fixtures/asm-vector-sum.s' };
+const cmovFixture = 'tests/fixtures/asm-sum-cmov.s';
+const ifListing = { file: 'results/extra/asm-sum-if.s', fixture: 'tests/fixtures/asm-sum-if.s' };
+const mixedListing = { file: 'results/extra/asm-sum-mixed.s', fixture: 'tests/fixtures/asm-sum-mixed.s' };
+const cmovClaim = data => `по умолчанию на ${data} данных в каждом внутреннем цикле C2 на каждый элемент приходятся`
+  + ' add и csel';
+const ifClaim = 'при запрете cmov в каждом цикле по массиву сложений элементов столько, на сколько элементов цикл'
+  + ' сдвигает счётчик';
+const mixedClaim = 'в листинге цикла с тяжёлым телом if каждое умножение выполняется, только если переход';
+const maskClaim = 'в основном цикле literalZero нет and и накопления xor, а в основном цикле fromParam после каждого'
+  + ' чтения элемента and накладывает маску';
+const trustClaim = 'в staticFinalDouble умножение на константу 0.0 осталось в цикле';
+const plainClaim = 'в листингах oneSum и twoSums VectorSumBench векторных сложений нет';
+const csetClaim = 'в цикле Node.js с маской каждый элемент сравнивается с 128 после чтения, до чтения следующего, за'
+  + ' сравнением стоят cset, neg и and';
+const branchClaim = 'в цикле Node.js с if каждый элемент сравнивается с 128 после первого чтения, до чтения'
+  + ' следующего, и за сравнением стоит переход';
+const emptyClaim = 'в пустом цикле после каждого увеличения 32-битного счётчика стоит переход по переполнению';
+const literalClaim = 'в основном цикле literalZero 32-битный счётчик увеличивается один раз на каждое чтение элемента';
+const undrawn = 'ссылается на график, который этот запуск не построил';
 const overlap = 'results/extra/overlap-probe.txt';
 const storeListing = 'results/extra/asm-v8-zero-and-store.s';
 const emptyListing = 'results/extra/asm-v8-empty-loop.s';
@@ -375,6 +394,10 @@ const nodeFarStride = factor => named(`node/stride: time[32] ≈ ${factor} × ti
   return text.replace(best, `$1${far}`).replace(nearMedian, `$1${near}`)
     .replace(farMedian, `$1${atBound(far)}`);
 });
+// Sets the best times and the medians of two strides on the large array of node/stride.js
+const strideTimes = (near, far) => named(`node/stride: time[16] ${near}, time[32] ${far}`, text => text.replace(
+  /^((?:медианы, )?100 млн чисел, мс:.* шаг 16: )[\d.]+(.* шаг 32: )[\d.]+/gm,
+  (_, beforeNear, beforeFar) => `${beforeNear}${near}${beforeFar}${far}`));
 // Finds the median of a stride on the large array in the record of node/stride.js and captures the text before it
 const strideMedian = stride => new RegExp(`^(медианы, 100 млн чисел, мс:.* шаг ${stride}: )[\\d.]+`, 'm');
 // A median at the bound of the generator, 15 % above the best time of a series
@@ -680,6 +703,8 @@ const tenthSlower = time => time * 1.1;
 const fiftyNanoseconds = () => 50;
 // A time of the step 16 that is 5 % below the time of the step 8 on the same 100 million longs
 const belowStepEight = () => score('StrideBench', 'stride8', { size: '100000000' }) * 0.95;
+const nearStepEight = named('10 % above the stride 8',
+  () => score('StrideBench', 'stride8', { size: '100000000' }) * 1.1);
 // Rounds a number to six significant digits, as the generator does in its messages
 const sixDigits = value => String(Number(value.toPrecision(6))).replace('.', ',');
 
@@ -960,6 +985,18 @@ const cases = [
   { file: slides, changes: [['<div class="answer">Ответ: C</div>',
     '<div class="answer">Ответ: C</div>\n<div class="answer">Ответ: B</div>']],
     expected: 'каждый слайд результата называет один ответ' },
+  { file: slides, changes: [['<div class="answer">Ответ: C</div>',
+    '<div class="answer">Ответ: C</div>\n<div class=\'answer\'>Ответ: B</div>']],
+    expected: 'каждый слайд результата называет один ответ' },
+  { file: slides, changes: [['<div class="answer">Ответ: C</div>',
+    '<div class="answer">Ответ: C</div>\n<div class = answer>Ответ: B</div>']],
+    expected: 'каждый слайд результата называет один ответ' },
+  { file: slides, changes: [['<div class="answer">Ответ: C</div>',
+    '<div class="answer">Ответ: C</div>\n<div class=\n"answer">Ответ: B</div>']],
+    expected: 'каждый слайд результата называет один ответ' },
+  { file: slides, changes: [['<div class="answer">Ответ: C</div>',
+    '<div class="answer">Ответ: C</div>\n<div CLASS="answer">Ответ: B</div>']],
+    expected: 'каждый слайд результата называет один ответ' },
   { file: 'results/jmh/LocalityBench.json', changes: [[/-Xmn2g/g, '-Xmn1g']],
     expected: 'замеры LocalityBench идут с Serial GC и молодым поколением 2 ГБ', args: ['12'],
     intact: 'slides/charts/12-young-gc.svg' },
@@ -1072,6 +1109,11 @@ const cases = [
     expected: 'молодое поколение проверено той же версией Node.js', args: ['21'] },
   { file: 'results/extra/howto-node-ic.txt', changes: [['  arr[i].x: P -> N', '  arr[i].x: P -> P']],
     expected: 'на пятой форме становится мегаморфным', args: ['19'] },
+  // The records of Node.js come from arrays of another size than the charts name
+  { file: 'results/node/shapes.txt', changes: [['у 1000 объектов', 'у 2000 объектов']],
+    expected: 'в замере складывают значения поля x у 1000 объектов', args: ['19'] },
+  { file: 'results/node/branch.txt', changes: [['1 млн чисел', '2 млн чисел']],
+    expected: 'в опыте Node.js 1 млн чисел', args: ['20'] },
   // The control with the raised limit of V8
   { file: 'results/extra/howto-node-ic.txt', changes: [raisedStates(5, 'last state megamorphic', lastEntering('N'))],
     expected: raisedFive, args: ['19'] },
@@ -1269,7 +1311,10 @@ const cases = [
     expected: 'на 100 млн чисел времена шагов 4 и 8 различаются меньше чем на 5 %' },
   { file: 'results/jmh/StrideBench.json', changes: [retimed('stride16', { size: '100000000' }, belowStepEight)],
     // The record holds microseconds, and the message gives milliseconds
-    expected: `время шага 16 не меньше времени шага 8». Значения: ${sixDigits(belowStepEight() / 1e3)}, ` },
+    expected: `время шага 16 превышает время шага 8 более чем в 1,15 раза». Значения: `
+      + `${sixDigits(belowStepEight() / 1e3)}, ` },
+  { file: 'results/jmh/StrideBench.json', changes: [retimed('stride16', { size: '100000000' }, nearStepEight)],
+    expected: 'время шага 16 превышает время шага 8 более чем в 1,15 раза' },
   // The checks of the charts 07 and 20 must refuse a gain of 3 % from the sorted data
   { file: 'results/jmh/BranchBench.json', changes: [sortedAt(0.97)],
     expected: 'по умолчанию сортировка не ускоряет цикл больше чем на 2 %', args: ['07'] },
@@ -1322,7 +1367,17 @@ const cases = [
   { file: slides, changes: [[/^(Код и слайды: \S+)$/m, '```\n$1\n```']],
     expected: 'На слайдах нет строки «Код и слайды: ' },
   { file: 'results/extra/asm-trust-double.s', changes: [[/(fmul\s+d\d+, d\d+, )d\d+/g, '$1d31']],
-    expected: 'в staticFinalDouble умножение на константу 0.0 осталось в цикле' },
+    expected: trustClaim },
+  // The main loop moves its counter with adds, which sets flags, and then also loses both multiplications
+  { file: 'results/extra/asm-trust-double.s', changes: [[/: add (w\d+), \1, #2$/m, ': adds $1, $1, #2']],
+    expected: trustClaim },
+  { file: 'results/extra/asm-trust-double.s', changes: [[/: add (w\d+), \1, #2$/m, ': adds $1, $1, #2'],
+    ...Array(2).fill([/(fmul [^\n]*\n[^]*?)fmul (d\d+), d\d+, (d\d+)/, '$1fmov $2, $3'])],
+    expected: trustClaim },
+  // The second multiplication of the listing, in the main loop, gives way to a move of the zero
+  { file: 'results/extra/asm-trust-double.s',
+    changes: [[/(fmul [^\n]*\n[^]*?)fmul (d\d+), d\d+, (d\d+)/, '$1fmov $2, $3']],
+    expected: 'в staticFinalDouble умножение на константу 0.0 осталось в цикле: в каждом цикле по массиву' },
   ...[
     ['make record-howto', 'howto-jol.txt', 'howto-node-deopt.txt', 'howto-node-dictionary.txt', 'howto-node-ic.txt',
       'howto-node-young.txt'],
@@ -1343,11 +1398,11 @@ const cases = [
   // The only load of the loop reads a byte, and the loop has no multiplications.
   // The byte lies 17 bytes after the field of the stack limit and has the same base register.
   { file: emptyListing, changes: [[/adds (w\d+), (w\d+), #0x1 \(1\)/g, 'mov $1, $2']],
-    expected: 'в пустом цикле после каждого увеличения счётчика стоит переход по переполнению' },
+    expected: emptyClaim },
   { file: emptyListing, changes: [[/adds (w\d+, w\d+, #0x1 \(1\))/, 'add $1']],
-    expected: 'в пустом цикле после каждого увеличения счётчика стоит переход по переполнению' },
+    expected: emptyClaim },
   { file: emptyListing, changes: [[/(adds w\d+, w\d+, #0x1 \(1\)\n\+0x[0-9a-f]+: )b\.vs #\+0x[0-9a-f]+/, '$1nop']],
-    expected: 'в пустом цикле после каждого увеличения счётчика стоит переход по переполнению' },
+    expected: emptyClaim },
   { file: emptyListing, changes: [atLoopStart('ldurb w9, [x26, #-100]')],
     expected: 'единственная загрузка в каждом цикле листинга пустого цикла — чтение байта' },
   { file: emptyListing, changes: [atLoopStart('ldur x9, [x2, #8]')],
@@ -1360,7 +1415,10 @@ const cases = [
     expected: 'единственная загрузка в каждом цикле листинга пустого цикла — чтение байта' },
   { file: emptyListing, changes: [[/cmp sp, (x\d+)/, 'cmp x3, $1']], expected: 'и лежит на 17 байт дальше' },
   { file: emptyListing, changes: [[/b\.vs (#\+0x[0-9a-f]+)(?![\s\S]*b\.vs )/, 'b.vc $1']],
-    expected: 'в пустом цикле после каждого увеличения счётчика стоит переход по переполнению' },
+    expected: emptyClaim },
+  // The counter of the loop is a register of 64 bits
+  { file: emptyListing, changes: [[/adds w(\d+), w(\d+), #0x1 \(1\)/, 'adds x$1, x$2, #0x1 (1)']],
+    expected: emptyClaim },
   { file: emptyListing, changes: [[/ldurb (w\d+), \[x\d+, #-?\d+\]/g, 'movz $1, #0x0']],
     expected: 'единственная загрузка в каждом цикле листинга пустого цикла — чтение байта' },
   // The address of the byte in the loop or of the stack limit has a register in place of the offset
@@ -1477,23 +1535,89 @@ const cases = [
   { file: frameStates, changes: [[/: Inc\b/, ': Star0']], expected: keepsNoProduct },
   { file: frameStates, changes: [mixedInLastState], expected: keepsNoProduct },
   { file: 'results/extra/asm-v8-with-branch.s', changes: [[/b\.lt/g, 'b.ge']],
-    expected: 'в цикле Node.js с if за сравнением элемента стоит переход через сложение' },
-  { file: 'results/extra/asm-v8-without-branch.s', changes: [[/cset/g, 'csinc']],
-    expected: 'в цикле Node.js с маской за сравнением элемента стоит cset вместо перехода' },
+    expected: branchClaim },
+  // The last copy of the body compares the element with 127, so the check of 128 does not see it
+  { file: 'results/extra/asm-v8-with-branch.s', changes: [[/([^]*: cmp w\d+, )#0x80 \(128\)/, '$1#0x7f (127)']],
+    expected: branchClaim },
+  { file: 'results/extra/asm-v8-without-branch.s', changes: [[/([^]*: cmp w\d+, )#0x80 \(128\)/, '$1#0x7f (127)']],
+    expected: csetClaim },
+  // One increment of the counter in the main loop of literalZero goes on without the check of the overflow
+  { file: 'results/extra/asm-v8-literal-zero.s', changes: [['+0xec: b.vs #+0x2c4', '+0xec: nop']],
+    expected: literalClaim },
+  // One increment of the counter in the main loop of literalZero writes a register of 64 bits
+  { file: 'results/extra/asm-v8-literal-zero.s',
+    changes: [['+0xe8: adds w10, w6, #0x1 (1)', '+0xe8: adds x10, x6, #0x1 (1)']], expected: literalClaim },
+  // The loop with if counts the elements instead of adding them
+  { file: 'results/extra/asm-v8-with-branch.s', changes: [['+0xe8: adds w8, w6, w8', '+0xe8: adds w8, w6, #0x1 (1)']],
+    expected: branchClaim },
+  // The addition takes a read by another index, or the index changes between the two reads of the element
+  { file: 'results/extra/asm-v8-with-branch.s',
+    changes: [['+0xe4: ldr w8, [x9, x8, lsl #2]', '+0xe4: ldr w8, [x9, x7, lsl #2]']], expected: branchClaim },
+  { file: 'results/extra/asm-v8-with-branch.s', changes: [['+0xe0: add x9, x4, x5', '+0xe0: add x8, x8, #0x1 (1)']],
+    expected: branchClaim },
+  // The element read again is overwritten before the addition takes it
+  { file: 'results/extra/asm-v8-with-branch.s', changes: [['+0xe0: add x9, x4, x5', '+0xe0: ldr w8, [x9, x8, lsl #2]'],
+    ['+0xe4: ldr w8, [x9, x8, lsl #2]', '+0xe4: mov w8, w6']], expected: branchClaim },
+  // In fromParam the first and writes the mask, so the next and takes another mask
+  { file: 'results/extra/asm-v8-from-param.s',
+    changes: [['+0x114: and w13, w12, w10', '+0x114: and w10, w12, w10'],
+      ['+0x120: eor w6, w6, w13', '+0x120: eor w6, w6, w10']],
+    expected: maskClaim },
+  // A multiplication of mix writes the register of the sum
+  { file: 'results/extra/asm-v8-from-param.s', changes: [['+0x10c: mul w12, w12, w8', '+0x10c: mul w6, w12, w8']],
+    expected: maskClaim },
+  // The result of and goes to w14, and adds writes the counter into w14 before eor reads it
+  { file: 'results/extra/asm-v8-from-param.s',
+    changes: [['+0x114: and w13, w12, w10', '+0x114: and w14, w12, w10'],
+      ['+0x120: eor w6, w6, w13', '+0x120: eor w6, w6, w14']],
+    expected: maskClaim },
+  // In doubles 1.12 * 1.25 is 1.4000000000000001, so the check 1.40 < 1.12 * 1.25 wrongly passes
+  { file: 'results/extra/v8-branch-log.txt', changes: [steady(after(/(случайный, без if +)[\d.]+/, '1.12')),
+    steady(after(/(отсортированный, без if +)[\d.]+/, '1.40'))],
+    expected: 'сортировка ускорила больше чем вдвое только цикл с переходом' },
+  { file: 'results/extra/asm-v8-without-branch.s', changes: [[/cset/g, 'csinc']], expected: csetClaim },
+  // The flag of the last comparison, inside the main loop, picks a jump over the zeroing of the element
+  // instead of the mask
+  { file: 'results/extra/asm-v8-without-branch.s',
+    changes: [[/([^]*cset x(\d+), ge\n\+0x[0-9a-f]+: )neg w\2, w\2(\n\+0x([0-9a-f]+): )and (w\d+), \5, w\2/,
+      (_, before, flag, after, at, element) => `${before}cbnz w${flag}, #+0x${(parseInt(at, 16) + 4).toString(16)}`
+        + `${after}mov ${element}, wzr`]],
+    expected: csetClaim },
   { file: 'results/extra/v8-branch-log.txt', changes: [after(/(отсортированный, с if +)[\d.]+/, '2.90')],
     expected: 'сортировка ускорила больше чем вдвое только цикл с переходом' },
   otherNode('results/extra/v8-branch-log.txt', 'make record-node-branch-asm'),
   { file: 'results/extra/gc-layout.txt', changes: [['3-bit shift', '4-bit shift']],
     expected: 'сдвиг сжатых ссылок' },
   otherNode('results/extra/v8-node-version.txt', 'make record-node-asm'),
-  { file: slides, changes: [['"charts/05-live-toggle.svg"', '"charts/none.svg"']],
-    expected: 'ссылается на несуществующий файл' },
+  { file: slides, changes: [['"charts/05-live-toggle.svg"', '"charts/none.svg"']], expected: undrawn },
   { file: slides, changes: [['src="charts/09-list-sum-times.2.svg"', 'src="charts/09-list-sum-times.7.svg"']],
-    expected: 'ссылается на несуществующий файл' },
+    expected: undrawn },
+  { file: slides, changes: [['src="charts/09-list-sum-times.2.svg"', 'src=\'charts/09-list-sum-times.7.svg\'']],
+    expected: `${undrawn}: slides/charts/09-list-sum-times.7.svg` },
+  { file: slides, changes: [['src="charts/09-list-sum-times.2.svg"', 'src = "charts/09-list-sum-times.7.svg"']],
+    expected: `${undrawn}: slides/charts/09-list-sum-times.7.svg` },
+  { file: slides, changes: [['src="charts/09-list-sum-times.2.svg"', 'src=charts/09-list-sum-times.7.svg']],
+    expected: `${undrawn}: slides/charts/09-list-sum-times.7.svg` },
+  { file: slides, changes: [['<img data-marpit-fragment src="charts/09-list-sum-times.2.svg">',
+    '<img data-marpit-fragment\n  src="charts/09-list-sum-times.7.svg">']],
+    expected: `${undrawn}: slides/charts/09-list-sum-times.7.svg` },
+  // A Markdown image whose text holds brackets in pairs or an escaped bracket, and a tag in capitals
+  { file: slides, changes: [['![](charts/14-stride-100m.svg)', '![шаг [1] и \\] шаг 8](charts/none.svg)']],
+    expected: `${undrawn}: slides/charts/none.svg` },
+  { file: slides, changes: [['<img data-marpit-fragment src="charts/09-list-sum-times.2.svg">',
+    '<IMG data-marpit-fragment SRC="charts/09-list-sum-times.7.svg">']],
+    expected: `${undrawn}: slides/charts/09-list-sum-times.7.svg` },
+  { file: slides, changes: [['src="qr.svg"', 'src="none.svg"']],
+    expected: 'ссылается на несуществующий файл: slides/none.svg' },
+  // A path from the directory of the slides names a chart all the same
+  { file: slides, changes: [['"charts/05-live-toggle.svg"', '"./charts/none.svg"']],
+    expected: `${undrawn}: slides/charts/none.svg` },
   // A picture on two slides: the generator names every slide that embeds it
-  { file: slides, changes: sharedPictureLost,
-    expected: '«Шаг 1 и шаг 8 на 100 млн чисел» ссылается на несуществующий файл' },
-  { file: slides, changes: sharedPictureLost, expected: '«Осталась одна загадка» ссылается на несуществующий файл' },
+  { file: slides, changes: sharedPictureLost, expected: `«Шаг 1 и шаг 8 на 100 млн чисел» ${undrawn}` },
+  { file: slides, changes: sharedPictureLost, expected: `«Осталась одна загадка» ${undrawn}` },
+  // The chart gets another name, and the slides still show the picture that an earlier run drew under the old one
+  { file: 'charts/build.mjs', changes: [["charts['14-stride-100m'] =", "charts['14-stride-100m-renamed'] ="]],
+    expected: `${undrawn}: slides/charts/14-stride-100m.svg` },
   { file: 'results/extra/cache-sizes.txt', changes: [[/(perflevel0\.l1dcachesize: )\d+/, '$116384']],
     expected: 'массив из 4000 чисел помещается в L1' },
   { file: overlap, changes: [['Array of 4000 longs', 'Array of 8000 longs']],
@@ -1746,6 +1870,27 @@ const cases = [
     })),
   { file: 'results/node/stride.txt', changes: [nodeFarStride(1.1)],
     expected: 'время шага 32 превышает время шага 16 более чем в 1,15 раза' },
+  // The records hold two decimals. In doubles 6 * 1.15 is 6.8999999999999995, so 6.90 > 6.00 * 1.15 wrongly passes.
+  { file: 'results/node/stride.txt', changes: [strideTimes('6.00', '6.90')],
+    expected: 'время шага 32 превышает время шага 16 более чем в 1,15 раза', args: ['22'] },
+  // In doubles 1.4 * 1.3 is 1.8199999999999998
+  { file: 'results/node/constant.txt', changes: [steady(after(/(литерал 0 в коде +)[\d.]+/, '1.82')),
+    steady(after(/(пустой цикл +)[\d.]+/, '1.40')), steady(after(/(значение из параметра +)[\d.]+/, '2.50'))],
+    expected: 'с нулём в коде время прохода превышает время пустого цикла более чем в 1,3 раза', args: ['18'] },
+  // In doubles 2.05 * 0.6 is 1.2299999999999998
+  { file: 'results/node/constant.txt', changes: [steady(after(/(литерал 0 в коде +)[\d.]+/, '1.23')),
+    steady(after(/(значение из параметра +)[\d.]+/, '2.05'))],
+    expected: 'с нулём в коде проход быстрее, чем с параметром, но занимает больше 60 % его времени', args: ['18'] },
+  // In doubles 1.40 < 1.12 * 1.25 holds
+  { file: 'results/node/branch.txt', changes: [steady(after(/(случайный, без if +)[\d.]+/, '1.12')),
+    steady(after(/(отсортированный, без if +)[\d.]+/, '1.40'))],
+    expected: 'в Node без if времена на двух порядках данных различаются меньше чем на 25 %', args: ['20'] },
+  // In doubles 12 / 10 - 1 is 0.19999999999999996
+  { file: 'results/node/locality.txt', changes: [
+    steady(after(/(Молодое поколение увеличено[^]*?объекты в порядке создания +)[\d.]+/, '10.0')),
+    steady(after(/(Молодое поколение увеличено[^]*?после сборки мусора +)[\d.]+/, '12.0'))],
+    expected: 'с большим молодым поколением после сборки и в порядке создания времена различаются меньше чем на 20 %',
+    args: ['21'] },
   { file: slides,
     changes: [onSlide('В Java на 100 млн чисел шаг 16 медленнее шага 8', /(из каждых )(\d+)( байт один)/, nextNumber)],
     expected: lacks('В Java на 100 млн чисел шаг 16 медленнее шага 8') },
@@ -1915,6 +2060,126 @@ const cases = [
   { file: 'results/extra/asm-stride1.s', fixture: 'tests/fixtures/asm-stride1.s',
     changes: [['movk x8, #1, lsl #32', 'add v16.2d, v16.2d, v17.2d']],
     expected: 'без этого флага в листинге шага 1 векторных сложений нет' },
+  // The plain loop with one sum gets a vector addition
+  { file: 'results/extra/asm-plain-sum-one.s', changes: [[/^\+0x0: nop $/m, '+0x0: add v16.2d, v16.2d, v17.2d']],
+    expected: plainClaim },
+  // The first sum of twoSums starts from the other sum, which x6 holds, so the loop keeps one sum
+  { file: 'results/extra/asm-plain-sum-two.s', changes: [[/: add (x\d+), \1, (x\d+)\n/, ': add $1, x6, $2\n']],
+    expected: plainClaim },
+  // C2 turns the two sums of twoSums into one, as in the loop of oneSum
+  { file: 'results/extra/asm-plain-sum-two.s', fixture: 'results/extra/asm-plain-sum-one.s', changes: [],
+    expected: plainClaim },
+  // The main loop with csel loses one csel, while the loop over the rest of the array keeps its csel
+  { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
+    changes: [['+0xac: csel x16, x0, x1, lt', '+0xac: mov x16, x1']], expected: cmovClaim('случайных') },
+  // csel picks the element instead of the new sum
+  { file: 'results/extra/asm-sum-cmov-sorted.s', fixture: cmovFixture,
+    changes: [['+0xc4: csel x16, x16, x1, lt', '+0xc4: csel x16, x16, x17, lt']],
+    expected: cmovClaim('отсортированных') },
+  // The next add reads the earlier sum instead of the sum that csel picked
+  { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
+    changes: [['+0xb0: add x1, x16, x17', '+0xb0: add x1, x0, x17']], expected: cmovClaim('случайных') },
+  // csel picks the element instead of the earlier sum
+  { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
+    changes: [['+0xc4: csel x16, x16, x1, lt', '+0xc4: csel x16, x17, x1, lt']], expected: cmovClaim('случайных') },
+  // The main loop moves its counter with adds, which sets flags
+  { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
+    changes: [['+0x150: add w11, w11, #8', '+0x150: adds w11, w11, #8']], expected: cmovClaim('случайных') },
+  // The main loop loses a csel. Its reads go to vector registers and its counter moves with adds,
+  // or its reads give the offset in decimals.
+  { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
+    changes: [[/ldr x(\d+), \[x2, /g, 'ldr q$1, [x2, '], ['+0x150: add w11, w11, #8', '+0x150: adds w11, w11, #8'],
+      ['+0xac: csel x16, x0, x1, lt', '+0xac: mov x16, x1']],
+    expected: cmovClaim('случайных') },
+  { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
+    changes: [[/ldr (x\d+), \[x2, #0x([0-9a-f]+)\]/g, named('ldur at decimal offsets',
+      (_, register, offset) => `ldur ${register}, [x2, #${parseInt(offset, 16)}]`)],
+    ['+0xac: csel x16, x0, x1, lt', '+0xac: mov x16, x1']],
+    expected: cmovClaim('случайных') },
+  // The same with a counter that moves with adds: the checks know neither the reads nor the step of the main loop
+  { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
+    changes: [[/ldr (x\d+), \[x2, #0x([0-9a-f]+)\]/g, named('ldur at decimal offsets',
+      (_, register, offset) => `ldur ${register}, [x2, #${parseInt(offset, 16)}]`)],
+    ['+0x150: add w11, w11, #8', '+0x150: adds w11, w11, #8'], ['+0xac: csel x16, x0, x1, lt', '+0xac: mov x16, x1']],
+    expected: cmovClaim('случайных') },
+  // The main loop reads at an offset in a register, a form that the reads of the array do not have
+  { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
+    changes: [[/ldr (x\d+), \[x2, #0x[0-9a-f]+\]/g, 'ldr $1, [x2, x11, lsl #3]'],
+      ['+0x150: add w11, w11, #8', '+0x150: adds w11, w11, #8'], ['+0xac: csel x16, x0, x1, lt', '+0xac: mov x16, x1']],
+    expected: cmovClaim('случайных') },
+  // C2 makes the main loop vector: it reads into vector registers, moves its counter with adds and keeps
+  // no add and no csel of the sum
+  { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
+    changes: [[/ldr x(\d+), \[x2, /g, 'ldr q$1, [x2, '], ['+0x150: add w11, w11, #8', '+0x150: adds w11, w11, #8'],
+      [/^(\+0x(?:[9a-f][0-9a-f]|1[0-5][0-9a-f])): (?:csel|add) x\d+, x\d+, x\d+(?:, lt)?$/gm, '$1: nop']],
+    expected: cmovClaim('случайных') },
+  // The main loop with csel also jumps on the comparison of an element
+  { file: 'results/extra/asm-sum-cmov-sorted.s', fixture: cmovFixture,
+    changes: [['+0xb4: mov x8, #0x3e8', '+0xb4: cmp x17, x8'], ['+0xb8: movk x8, #8, lsl #16', '+0xb8: b.lt #+0xc0']],
+    expected: cmovClaim('отсортированных') },
+  // Under the ban of cmov the main loop turns vector: its counter moves with adds, and it keeps no addition of
+  // an element. The loop over the rest of the array still adds one element per step.
+  { ...ifListing, changes: [['+0x94: add w13, w13, #8', '+0x94: adds w13, w13, #8'],
+    [/(\+0x(?:70|90|cc|e0|f4|108|11c|130): )add x0, x0, x\d+/g, '$1nop']], expected: ifClaim },
+  { ...mixedListing, changes: [['+0xa0: add w11, w11, #2', '+0xa0: adds w11, w11, #2'],
+    [/(\+0x(?:9c|d8): )add x0, x\d+, x0/g, '$1nop']], expected: mixedClaim },
+  // In the main loop without cmov one addition runs whatever the element is
+  { ...ifListing, changes: [['+0xc8: b.lt #+0xd0', '+0xc8: nop']], expected: ifClaim },
+  // The jump over an addition follows a comparison of a counter instead of an element
+  { ...ifListing, changes: [['+0x88: cmp x1, x8', '+0x88: cmp w1, w8']], expected: ifClaim },
+  // The jump over an addition follows a comparison of the threshold with itself
+  { ...ifListing, changes: [['+0x88: cmp x1, x8', '+0x88: cmp x8, x8']], expected: ifClaim },
+  // The jump over an addition follows a comparison of a register that a later loop reads from the array,
+  // but that holds the bound of the loop here
+  { ...ifListing, changes: [['+0xc4: cmp x17, x8', '+0xc4: cmp x11, x8']], expected: ifClaim },
+  // On one of the two ways to the comparison at +0x88 the compared register gets zero instead of the element
+  { ...ifListing, changes: [['+0x74: nop', '+0x74: mov x1, xzr']], expected: ifClaim },
+  // The bound gets the element before movk changes 16 of its bits
+  { ...ifListing, changes: [['+0xbc: mov x8, #0x3e8', '+0xbc: mov x8, x17']], expected: ifClaim },
+  // The jump over the addition of x17 follows the comparison of another element
+  { ...ifListing, changes: [['+0xc4: cmp x17, x8', '+0xc4: cmp x2, x8']], expected: ifClaim },
+  // The reads of the main loop give their offsets in decimals, and the listing passes
+  { ...ifListing, changes: [[/ldr (x\d+), \[x16, #0x([0-9a-f]+)\]/g, named('ldr at decimal offsets',
+    (_, register, offset) => `ldr ${register}, [x16, #${parseInt(offset, 16)}]`)]], expected: null },
+  // The loop over the rest of the array loses its addition
+  { ...ifListing, changes: [['+0x19c: add x0, x0, x11', '+0x19c: nop']], expected: ifClaim },
+  { ...ifListing, changes: [['+0x74: nop', '+0x74: csel x0, x0, x1, lt']],
+    expected: 'при запрете cmov csel для суммы нет' },
+  // In the main loop of the heavy body the multiplication runs whatever the element is
+  { ...mixedListing, changes: [['+0xc0: b.lt #+0xdc', '+0xc0: nop']], expected: mixedClaim },
+  // The code with a multiplication that only b.ge reaches can now be reached from the code before it
+  { ...mixedListing, changes: [['+0x84: b #+0x100', '+0x84: nop']], expected: mixedClaim },
+  // The jump over a multiplication follows a comparison of the element with itself
+  { ...mixedListing, changes: [['+0xbc: cmp x15, x8', '+0xbc: cmp x15, x15']], expected: mixedClaim },
+  // The jump over the multiplication of the first element of ldp follows the comparison of the second one
+  { ...mixedListing, changes: [['+0xbc: cmp x15, x8', '+0xbc: cmp x14, x8']], expected: mixedClaim },
+  // fromParam loses its first accumulation of xor in the main loop, and literalZero gets a mask in its main loop
+  { file: 'results/extra/asm-v8-from-param.s', changes: [[/: eor (w\d+), \1, (w\d+)$/m, ': mov $1, $2']],
+    expected: maskClaim },
+  // The first element of fromParam gets an eor instead of the mask, or the sum gets an and instead of eor
+  { file: 'results/extra/asm-v8-from-param.s',
+    changes: [[/(eor (w\d+), \2, \2, lsr #16\n\+0x[0-9a-f]+: )and (w\d+), \2, (w\d+)/, '$1eor $3, $2, $4']],
+    expected: maskClaim },
+  { file: 'results/extra/asm-v8-from-param.s', changes: [[/: eor (w\d+), \1, (w\d+)$/m, ': and $1, $1, $2']],
+    expected: maskClaim },
+  // The first accumulation of fromParam takes the element without the mask
+  { file: 'results/extra/asm-v8-from-param.s',
+    changes: [[/(: and (w\d+), (w\d+), w\d+\n[^]*?: eor (w\d+), \4, )\2\n/, '$1$3\n']], expected: maskClaim },
+  // The last accumulation of the main loop of fromParam goes to another register
+  { file: 'results/extra/asm-v8-from-param.s',
+    changes: [[/([^]*: eor )(w\d+), \2, (w\d+)\n(\+0x[0-9a-f]+: ldurb)/, '$1w9, w9, $3\n$4']], expected: maskClaim },
+  { file: 'results/extra/asm-v8-literal-zero.s',
+    changes: [[/(: )eor (w\d+), \2, \2, lsr #16(\n\+0x[0-9a-f]+: adds )/, '$1and $2, $2, $2$3']],
+    expected: maskClaim },
+  // On the small array the strides 2 and 4 stay within 30 % of the time of the stride 1 divided by the stride,
+  // but the doubling from 2 to 4 gains 1.42 times and from 4 to 8 2.87 times
+  { file: 'results/jmh/StrideBench.json',
+    changes: [retimed('stride2', { size: '4000' }, named('0.47 µs', () => 0.47)),
+      retimed('stride4', { size: '4000' }, named('0.33 µs', () => 0.33))],
+    expected: 'на 4000 числах каждое удвоение шага до 8 сокращает время в 1,7–2,3 раза' },
+  // A pause of the demo moves the end of a window
+  { file: 'results/live/toggle.txt', changes: [[/^t=\s+1[.,]0 с/m, 't=  1.2 с']],
+    expected: 'live/toggle.txt: окна демо должны кончаться через каждые 0,5 с, а кончаются на 1,2 с' },
   { file: 'results/extra/howto-node-deopt.txt',
     changes: [[/(reason: )[^)]+(\): begin\. deoptimizing <JSFunction score>)/, '$1wrong map$2']],
     expected: 'V8 один раз выбросил код TurboFan функции score' },

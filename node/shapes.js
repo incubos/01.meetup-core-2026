@@ -21,21 +21,22 @@ const makers = [
 
 // By default V8 tracks up to 4 shapes per load site, and the control raises this limit to 5
 const LIMIT = '--max-valid-polymorphic-map-count=5';
+// The number of objects, which the heading of the output names
+const SIZE = 1000;
 
 if (process.argv[2] === undefined) {
   // Every variant runs in its own process because V8 remembers the shapes it has seen at the load site of arr[i].x
   const run = (kinds, ...flags) =>
     execFileSync(process.execPath, [...flags, __filename, String(kinds)], { stdio: 'inherit' });
-  console.log('Суммируем x у 1000 объектов. Время в расчёте на объект:');
+  console.log(`Суммируем x у ${SIZE} объектов. Время в расчёте на объект:`);
   for (const kinds of [1, 4, 5, 8]) run(kinds);
 
   console.log(`\nС флагом ${LIMIT}:`);
   for (const kinds of [5, 6]) run(kinds, LIMIT);
 } else {
   const kinds = Number(process.argv[2]);
-  const n = 1000;
-  const arr = new Array(n);
-  for (let i = 0; i < n; i++) arr[i] = makers[i % kinds](i & 1023);
+  const arr = new Array(SIZE);
+  for (let i = 0; i < SIZE; i++) arr[i] = makers[i % kinds](i & 1023);
   let sink = 0;
   for (let k = 0; k < 10; k++) sink += passes(arr);           // Warmup
 
@@ -43,7 +44,7 @@ if (process.argv[2] === undefined) {
   for (let k = 0; k < 9; k++) {
     const t0 = process.hrtime.bigint();
     sink += passes(arr);
-    times.push(Number(process.hrtime.bigint() - t0) / PASSES / n);
+    times.push(Number(process.hrtime.bigint() - t0) / PASSES / SIZE);
   }
 
   // Stores the result of the measured calls: a compiler may drop a computation whose result is unused

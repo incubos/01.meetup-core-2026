@@ -5,6 +5,7 @@
 // When a measurement stops confirming what a chart says, the generator fails: the chart has to be rewritten,
 // not just redrawn.
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { posix } from 'node:path';
 
 const RESULTS = 'results';
 const OUT = 'slides/charts';
@@ -150,8 +151,8 @@ const ESTIMATE_SHARE = 0.03;
 // It refuses a series whose median exceeds the best time by more than this percentage,
 // because such a best time says little about a usual run.
 const SERIES_SPREAD_PERCENT = 15;
-// The loops of Node.js without a condition differ between the orders of the data by less than this share
-const NODE_SPREAD = 0.25;
+// The loops of Node.js without a condition differ between the orders of the data by less than this percentage
+const NODE_SPREAD_PERCENT = 25;
 // The time in the slow window differs from the line through two other records by less than this share
 const DEMO_FIT = 0.05;
 const WEIGHT_3_MIN_SLOWDOWN_PERCENT = 10;
@@ -716,11 +717,6 @@ function youngGcDiagram(top) {
   ];
 }
 
-// How step 16 compares with step 8 on the large array, as the end of a sentence for chart and slide text
-function stepSixteen(ratio) {
-  return ratio > 1.15 ? 'даже медленнее шага 8' : 'не быстрее шага 8';
-}
-
 // ---------- Charts ----------
 
 const charts = {};
@@ -1077,10 +1073,17 @@ function demoRun(path) {
     const change = row.match(/^>>> feature\.weight -> (\d+)/);
     if (change) switches.push({ at: windows.at(-1).end, weight: Number(change[1]) });
   }
+  const again = `Перемерьте: make ${path.startsWith('live/') ? 'measure-live' : 'measure-extra'}`;
   if (!size || !windows.length || !switches.length) {
     const parts = 'размера массива (size=), окон (t=) или переключений веса (>>> feature.weight)';
-    throw new Error(`${path}: в выводе демо нет ${parts}. Перемерьте: make ${
-      path.startsWith('live/') ? 'measure-live' : 'measure-extra'}`);
+    throw new Error(`${path}: в выводе демо нет ${parts}. ${again}`);
+  }
+  // The demo prints a window every half a second. After a pause of the process a window ends later and the next one
+  // is shorter, while the charts take every window for half a second.
+  const late = windows.filter((window, i) => Math.abs(window.end - (i + 1) / 2) > 1e-9);
+  if (late.length > 0) {
+    throw new Error(`${path}: окна демо должны кончаться через каждые 0,5 с, а кончаются на ${
+      late.map(window => ru(window.end, 1)).join(', ')} с. ${again}`);
   }
   return { rows, size, windows, switches };
 }
@@ -1740,7 +1743,7 @@ function cacheLadder() {
     const [count, unit] = size.split(' ');
     const bytes = Number(count) * units[unit];
     return { count, unit, bytes, ns, level: bytes <= level1 ? 1 : bytes <= level2 ? 2 : 3 };
-  });
+  }).sort((a, b) => a.bytes - b.bytes);
 }
 
 // The read time in the largest array over the median read time of the arrays that fit L1, to the nearest ten
@@ -1938,7 +1941,8 @@ charts['14-stride-100m'] = () => {
   const ms = javaStrides(MEMORY_LONGS).map(ns => ns / 1e6);
   const ratio = ms[0] / ms[3];
   expect('14', ratio < 4, 'на большом массиве проход с шагом 1 занимает меньше 400 % времени прохода с шагом 8', ratio);
-  expect('14', ms[4] >= ms[3], 'время шага 16 не меньше времени шага 8', ms[4], ms[3]);
+  // The slides call the stride 16 slower than the stride 8, as for the strides 16 and 32 of Node.js
+  expect('14', ms[4] > ms[3] * 1.15, 'время шага 16 превышает время шага 8 более чем в 1,15 раза', ms[4], ms[3]);
   // The second click adds the bars of the other strides and their key
   const others = 2;
   return frame(
@@ -2254,6 +2258,9 @@ charts['16-what-limits-the-step'] = () => {
   const cache = steps.map(step => perLine(cacheLongs, step));
   const memory = steps.map(step => perLine(memoryLongs, step));
   const ratio = steps.map((_, i) => memory[i] / cache[i]);
+  const halved = steps.slice(1).map((_, i) => cache[i] / cache[i + 1]);
+  expect('16', halved.every(gain => gain > 1.7 && gain < 2.3),
+    'на 4000 числах каждое удвоение шага до 8 сокращает время в 1,7–2,3 раза', ...halved);
   const close = value => value > 0.8 && value < 1.2;
   expect('16', close(ratio[0]) && close(ratio[1]),
     'на шагах 1 и 2 время на 128 байт на 100 млн чисел и на 4000 числах различается меньше чем на 20 %', ...ratio);
@@ -2293,10 +2300,11 @@ charts['18-node-constant'] = () => {
   const constant = ms('значение из const');
   const literal = ms('литерал 0 в коде');
   const empty = ms('пустой цикл');
-  expect('18', literal > empty * 1.3, 'с нулём в коде время прохода превышает время пустого цикла более чем в 1,3 раза',
-    literal, empty);
+  const [exactParam, exactLiteral, exactEmpty] = [param, literal, empty].map(msHundredths);
+  expect('18', exactLiteral * 10 > exactEmpty * 13,
+    'с нулём в коде время прохода превышает время пустого цикла более чем в 1,3 раза', literal, empty);
   const fasterClaim = 'с нулём в коде проход быстрее, чем с параметром, но занимает больше 60 % его времени';
-  expect('18', literal < param && literal > param * 0.6, fasterClaim, literal, param);
+  expect('18', exactLiteral < exactParam && exactLiteral * 10 > exactParam * 6, fasterClaim, literal, param);
   return frame(
     `Маска 0: фича выключена. Проход по 1 млн элементов. ${nodeVersion()}, ${machine()}`,
     hbars({
@@ -2339,6 +2347,12 @@ const RAISED_LIMIT = `С флагом ${LIMIT_FLAG}`;
 // A time in whole hundredths of a nanosecond.
 // The scripts print times with two decimals, and whole numbers keep the comparisons exact at their thresholds.
 const hundredths = ns => Math.round(ns * 100);
+// The same for a time in milliseconds
+const msHundredths = ms => hundredths(ms * 1e6);
+// Whether two whole times differ by less than a percentage of the shorter one
+const within = ([a, b], percent) => Math.max(a, b) * 100 < Math.min(a, b) * (100 + percent);
+// The number of objects in the array of node/shapes.js
+const SHAPES_SAMPLE = 1000;
 // The time per object that node/shapes.js printed for a number of shapes, in nanoseconds
 const shapesNs = (shapes, section = 'Суммируем') => node('shapes', `форм объектов: ${shapes}`, section);
 // Nanoseconds per object for five and six shapes with the V8 limit raised to five
@@ -2349,6 +2363,9 @@ const realShapesNs = variant => node('shapes-real', variant);
 const REAL_SAMPLE = 1000;
 
 charts['19-node-shapes'] = () => {
+  const header = lines('node/shapes.txt')[0];
+  expect('19', header.startsWith(`Суммируем x у ${SHAPES_SAMPLE} объектов`),
+    `в замере складывают значения поля x у ${SHAPES_SAMPLE} объектов`, header);
   const [one, four, five, eight] = [1, 4, 5, 8].map(shapes => {
     const ns = shapesNs(shapes);
     const label = `${shapes} ${plural(shapes, 'форма', 'формы', 'форм')}`;
@@ -2376,7 +2393,7 @@ charts['19-node-shapes'] = () => {
   const control = [940, 1500];
   const [askFour, askFive, askEight] = [1, 3, 5];
   return frame(
-    `Сумма полей arr[i].x у 1000 объектов, время на объект. ${nodeVersion()}, ${machine()}`,
+    `Сумма полей arr[i].x у ${SHAPES_SAMPLE} объектов, время на объект. ${nodeVersion()}, ${machine()}`,
     vbars({
       digits: 2,
       unit: 'нс',
@@ -2511,14 +2528,16 @@ const dictionaryCounts = variant => recordCounts(
   'extra/howto-node-dictionary.txt', variant, `в режиме словаря N из ${REAL_SAMPLE}, из них без b N, всего без b N`);
 
 charts['20-node-branch'] = () => {
+  const header = lines('node/branch.txt')[0];
+  expect('20', header.startsWith('1 млн чисел '), 'в опыте Node.js 1 млн чисел', header);
   const java = [false, true].map(sorted => branchBench('sumIfLarge', sorted) / 1e6);
   const ms = label => node('branch', label) / 1e6;
   const branch = [ms('случайный, с if'), ms('отсортированный, с if')];
   const branchless = [ms('случайный, без if'), ms('отсортированный, без if')];
   expect('20', branch[0] > branch[1] * 2, 'в Node сортировка ускоряет цикл с условием больше чем вдвое', ...branch);
-  const unaffected = Math.max(...branchless) < Math.min(...branchless) * (1 + NODE_SPREAD);
+  const unaffected = within(branchless.map(msHundredths), NODE_SPREAD_PERCENT);
   const unaffectedClaim = `в Node без if времена на двух порядках данных различаются меньше чем на ${
-    100 * NODE_SPREAD} %`;
+    NODE_SPREAD_PERCENT} %`;
   expect('20', unaffected, unaffectedClaim, ...branchless);
   expectNoGainFromSorting('20', 'в Java', java);
   const group = (label, values, step) => ({ label, bars: orderPair(values), step });
@@ -2586,7 +2605,7 @@ charts['21-node-gc'] = () => {
   const [oldBefore, oldAfter] = [groups[0].bars[1].value, groups[0].bars[2].value];
   const [youngBefore, youngAfter] = [groups[1].bars[1].value, groups[1].bars[2].value];
   const youngCreated = groups[1].bars[0].value;
-  expect('21', Math.abs(youngAfter / youngCreated - 1) < 0.2,
+  expect('21', Math.abs(msHundredths(youngAfter) - msHundredths(youngCreated)) * 5 < msHundredths(youngCreated),
     'с большим молодым поколением после сборки и в порядке создания времена различаются меньше чем на 20 %',
     youngAfter, youngCreated);
   expect(
@@ -2624,7 +2643,7 @@ charts['22-node-stride'] = () => {
   const steps = [1, 2, 4, 8, 16, 32, 64, 128];
   const ms = nodeStrides('100 млн чисел', steps).map(ns => ns / 1e6);
   const [near, far] = [NODE_NEAR_STRIDE, NODE_FAR_STRIDE].map(stride => ms[steps.indexOf(stride)]);
-  expect('22', far > near * 1.15,
+  expect('22', msHundredths(far) * 100 > msHundredths(near) * 115,
     `время шага ${NODE_FAR_STRIDE} превышает время шага ${NODE_NEAR_STRIDE} более чем в 1,15 раза`, far, near);
   return frame(
     `Int32Array на 100 млн, мс. В int 4 байта: 128 байт — шаг 32. ${nodeVersion()}, ${machine()}`,
@@ -2642,6 +2661,10 @@ charts['22-node-stride'] = () => {
     }),
   );
 };
+
+// The opening of a block of the class answer in slides.md, whatever quotes, spaces, line breaks and other classes it
+// has. HTML ignores the case of the name of an attribute, but not of the name of a class.
+const ANSWER_BLOCK = /\b[Cc][Ll][Aa][Ss][Ss]\s*=\s*(?:(["'])(?:[^"']*\s)?answer(?:\s[^"']*)?\1|answer(?=[\s>]))/;
 
 // The titles of the slides that show the measurements of the votes and the right option of each vote.
 // The option follows from the measurement, and its letter is the one on the slide of the question.
@@ -2747,9 +2770,8 @@ function slideLines() {
   const inMemory = javaStrides(MEMORY_LONGS);
   const q5 = times(inCache[0] / inCache[3]);
   const q6 = times(inMemory[0] / inMemory[3]);
-  const sixteen = stepSixteen(inMemory[4] / inMemory[3]);
-  const stepSixteenLine =
-    `**Что видим.** Шаг 16 читает из каждых 128 байт один \`long\` вместо двух, а идёт ${sixteen}.`;
+  const stepSixteenLine = '**Что видим.** Шаг 16 читает из каждых 128 байт один `long` вместо двух, а идёт даже'
+    + ' медленнее шага 8.';
 
   const periodRow = probeLookup('extra/cache-probe.txt');
   // In the run with the period 16384 and the offset of 64 bytes CacheProbe.extra reads one long per block of 128 bytes,
@@ -2800,7 +2822,7 @@ function slideLines() {
   // Two answers of one slide cover each other, so the viewer reads the last one
   const rows = slidesWithoutComments().split('\n');
   const answered = slideRanges().map(([start, end]) => rows.slice(start, end))
-    .flatMap(slide => slide.filter(row => row.includes('class="answer"'))
+    .flatMap(slide => [...slide.join('\n').matchAll(new RegExp(ANSWER_BLOCK.source, 'g'))]
       .map(() => slide.find(row => row.startsWith('## '))));
   const titles = votes.map(([title]) => title);
   expect('slides', answered.toSorted().join('\n') === titles.toSorted().join('\n'),
@@ -3867,6 +3889,32 @@ function instructions(name) {
   });
 }
 
+// The operands of an instruction of a listing
+function operands(row) {
+  return row.args.split(', ');
+}
+
+// The registers that an instruction writes: both targets of ldp and the first operand of the others that write
+function written(row) {
+  if (row.op === 'ldp') return operands(row).slice(0, 2);
+  return /^(cmp|cmn|tst|ccmp|ccmn|fcmp|str\w*|stur\w*|stp|nop|ret|bl|blr|br|b|b\.\w+|cbz|cbnz|tbz|tbnz)$/.test(row.op)
+    ? [] : operands(row).slice(0, 1);
+}
+
+// Whether two names are one register: w8 is the lower half of x8
+function sameRegister(a, b) {
+  return a.replace(/^[xw](\d+)$/, '$1') === b.replace(/^[xw](\d+)$/, '$1');
+}
+
+// The innermost loops of a listing: for every jump back that holds no other jump back,
+// the instructions from its target to the jump
+function innermostLoops(rows) {
+  const jumps = rows.filter(row => JUMP.test(row.op) && row.target !== null && row.target < row.at);
+  return jumps
+    .filter(jump => !jumps.some(inner => inner !== jump && inner.target >= jump.target && inner.at <= jump.at))
+    .map(jump => rows.filter(row => row.at >= jump.target && row.at <= jump.at));
+}
+
 // The number of an immediate operand like #0x10, #16 or #-0x8
 function immediate(operand) {
   const match = operand.match(/^#(-?)(0x[0-9a-f]+|\d+)$/);
@@ -4090,16 +4138,54 @@ function v8BranchClaims() {
       && row.target < row.at);
     return rows.filter(row => row.at >= back?.target && row.at <= back?.at);
   };
-  // The comparisons of an element with 128, each with the instructions behind it
-  const compared = rows => rows.flatMap((row, i) => (row.op === 'cmp' && /^w\d+, #0x80\b/.test(row.args)
-    ? [rows.slice(i + 1)] : []));
-  const branched = compared(loop('v8-with-branch'));
-  expect('v8', branched.length > 0 && branched.every(([jump, ...behind]) => jump.op === 'b.lt'
-      && behind.some(row => row.op === 'adds' && row.at < jump.target)),
-    'в цикле Node.js с if за сравнением элемента стоит переход через сложение', branched.length);
+  const elementRead = row => row.op === 'ldr' && /^w\d+, \[x\d+, [xw]\d+, (?:lsl|uxtw|sxtw) #2\]$/.test(row.args);
+  // The comparisons of an element with 128, each with the instructions behind it.
+  // The list also names the compared registers and tells whether each element of the loop is compared after its first
+  // read, before the next element is read: the comparison takes the register that the read wrote.
+  // A read in the code that the jump after a comparison skips reads the same element again, so it does not count.
+  const compared = rows => {
+    const at = rows.flatMap((row, i) => (row.op === 'cmp' && /^w\d+, #0x80\b/.test(row.args) ? [i] : []));
+    const skipped = row => at.map(i => rows[i + 1])
+      .some(jump => JUMP.test(jump?.op) && jump.at < row.at && row.at < jump.target);
+    const reads = rows.flatMap((row, i) => (elementRead(row) && !skipped(row) ? [i] : []));
+    const register = i => rows[i].args.split(', ')[0];
+    const each = reads.length === at.length && reads.every((read, n) => read < at[n] && !(reads[n + 1] < at[n])
+      && register(read) === register(at[n]));
+    return Object.assign(at.map(i => rows.slice(i + 1)),
+      { elements: at.map(register), each, reads: reads.map(i => rows[i]) });
+  };
+  // The register of the index of a read of an element
+  const index = read => read.args.split(', ')[2];
+  // Whether a register keeps its value between two rows of a loop
+  const kept = (rows, register, from, to) => !rows.some(row => row.at > from.at && row.at < to.at
+    && written(row).some(each => sameRegister(each, register)));
+  // The jump b.lt after a comparison skips an adds that takes the compared element:
+  // the element is read again by the same index, which no instruction changes after the first read
+  const addsElement = (rows, first, [jump, ...behind]) => jump.op === 'b.lt' && behind.some(add => add.op === 'adds'
+    && add.at < jump.target && behind.some(again => again.at < add.at && elementRead(again)
+      && index(again) === index(first) && kept(rows, index(first), first, again)
+      && operands(add)[2] === operands(again)[0] && kept(rows, operands(again)[0], again, add)));
+  const withIf = loop('v8-with-branch');
+  const branched = compared(withIf);
+  expect('v8', branched.length > 0 && branched.each
+      && branched.every((behind, n) => addsElement(withIf, branched.reads[n], behind)),
+    'в цикле Node.js с if каждый элемент сравнивается с 128 после первого чтения, до чтения следующего, и за'
+      + ' сравнением стоит переход через сложение, которое берёт этот элемент: его снова читают по тому же индексу',
+    branched.length);
+  // cset turns the result of the comparison into 1 or 0, neg into a mask of all ones or zero, and puts the mask on
+  // the element and adds adds the result to the sum. No jump stands between the comparison and the addition.
   const masked = compared(loop('v8-without-branch'));
-  expect('v8', masked.length > 0 && masked.every(([set]) => set.op === 'cset'),
-    'в цикле Node.js с маской за сравнением элемента стоит cset вместо перехода', masked.length);
+  const chained = ([set, negate, mask, add], element) => {
+    const flag = set.args.match(/^x(\d+), ge$/)?.[1];
+    return set.op === 'cset' && negate.op === 'neg' && negate.args === `w${flag}, w${flag}`
+      && mask.op === 'and' && mask.args === `${element}, ${element}, w${flag}`
+      && add.op === 'adds' && add.args.endsWith(`, ${element}`);
+  };
+  expect('v8', masked.length > 0 && masked.each
+      && masked.every(([set, ...rest], i) => chained([set, ...rest], masked.elements[i])),
+    'в цикле Node.js с маской каждый элемент сравнивается с 128 после чтения, до чтения следующего, за сравнением'
+      + ' стоят cset, neg и and, а сложение берёт элемент после маски: перехода между сравнением и сложением нет',
+    masked.length);
 
   const logPath = 'extra/v8-branch-log.txt';
   const log = lines(logPath);
@@ -4114,7 +4200,7 @@ function v8BranchClaims() {
   const ms = label => Number(log.map(row => row.match(/^(.+?) {2,}([\d.]+) мс +медиана [\d.]+$/))
     .find(match => match?.[1] === label)?.[2]);
   const times = ['случайный, с if', 'отсортированный, с if', 'случайный, без if', 'отсортированный, без if'].map(ms);
-  const sameWithoutIf = Math.max(times[2], times[3]) < Math.min(times[2], times[3]) * (1 + NODE_SPREAD);
+  const sameWithoutIf = within([times[2], times[3]].map(msHundredths), NODE_SPREAD_PERCENT);
   expect('v8', times[0] > times[1] * 2 && sameWithoutIf,
     'в журнале циклов с if и с маской сортировка ускорила больше чем вдвое только цикл с переходом', ...times);
 }
@@ -4237,13 +4323,20 @@ function v8Claims() {
       checks.filter(Boolean).length, checks.length);
   }
   const emptyLoops = loops('empty-loop');
-  // Each counter increment in the loops of emptyLoop, with or without flags, paired with the instruction after it
-  const increments = emptyLoops.flatMap(loop => loop.body.flatMap((row, index) =>
-    (/^adds?$/.test(row.op) && /, #0x1 \(1\)$/.test(row.args)
-      ? [`${row.op}, затем ${loop.body[index + 1]?.op ?? 'конец цикла'}`] : [])));
-  expect('v8', increments.length > 0 && increments.every(pair => pair === 'adds, затем b.vs'),
-    'в пустом цикле после каждого увеличения счётчика стоит переход по переполнению',
+  // Each counter increment of a loop, with or without flags, paired with the instruction after it.
+  // The counter has the width of the register that the increment writes.
+  const counterSteps = body => body.flatMap((row, index) => (/^adds?$/.test(row.op) && /, #0x1 \(1\)$/.test(row.args)
+    ? [`${row.op} ${row.args.startsWith('w') ? 32 : 64} бита, затем ${body[index + 1]?.op ?? 'конец цикла'}`] : []));
+  const increments = emptyLoops.flatMap(loop => counterSteps(loop.body));
+  expect('v8', increments.length > 0 && increments.every(pair => pair === 'adds 32 бита, затем b.vs'),
+    'в пустом цикле после каждого увеличения 32-битного счётчика стоит переход по переполнению',
     `циклов: ${emptyLoops.length}`, `увеличений счётчика: ${increments.length}`, ...increments);
+  // The slide on why V8 computes mix says that the main loop of literalZero checks i++ for overflow
+  const literalSteps = counterSteps(literal.body);
+  expect('v8', literalSteps.length === literal.elements
+      && literalSteps.every(pair => pair === 'adds 32 бита, затем b.vs'),
+    'в основном цикле literalZero 32-битный счётчик увеличивается один раз на каждое чтение элемента, и за каждым'
+      + ' увеличением стоит переход по переполнению', `чтений элемента: ${literal.elements}`, ...literalSteps);
   expect('v8', emptyLoops.every(loop => loop.loads.map(row => row.op).join() === 'ldurb' && loop.multiplications === 0),
     'единственная загрузка в каждом цикле листинга пустого цикла — чтение байта, и умножений в циклах нет',
     `циклов: ${emptyLoops.length}`, ...emptyLoops.map(loop =>
@@ -4266,6 +4359,37 @@ function v8Claims() {
     limitShown, flag?.[0] ?? `адрес чтения байта не разобран: ${byteLoad.args}`);
   expect('v8', literal.elements === param.elements && literal.multiplications === param.multiplications,
     'в основных циклах literalZero и fromParam одинаковые числа чтений и умножений', literal.elements, param.elements);
+
+  // The mask is an and. The accumulation is an eor of two registers without a shift: the eor of mix shift a register.
+  const masks = loop => loop.body.filter(row => row.op === 'and');
+  const accumulations = loop => loop.body.filter(row => row.op === 'eor' && /^w\d+, w\d+, w\d+$/.test(row.args));
+  const named = row => `+0x${row.at.toString(16)}: ${row.op} ${row.args}`;
+  // After every read of an element and before the next one, and puts the mask on the element that mix left in the
+  // register of the read, and eor adds the result of and to the sum. All the reads share the mask and the sum.
+  // No instruction between and and eor writes the register of the result of and.
+  // No instruction of the loop writes the mask, and only these eor write the sum.
+  const masked = loop => {
+    const reads = loop.body.filter(elementLoad);
+    const pieces = reads.map((read, i) => loop.body.filter(row => row.at > read.at && !(row.at >= reads[i + 1]?.at)));
+    const pairs = pieces.map(piece => [piece.filter(row => row.op === 'and'), piece.filter(row => accumulations(loop)
+      .includes(row))]);
+    const [first] = pairs[0]?.[0] ?? [];
+    const [, , mask] = first ? first.args.split(', ') : [];
+    const [sum] = pairs[0]?.[1][0]?.args.split(', ') ?? [];
+    return reads.length > 0 && masks(loop).length === reads.length && accumulations(loop).length === reads.length
+      && pairs.every(([[and, ...moreAnds], [eor, ...moreEors]], i) => and && eor && !moreAnds.length && !moreEors.length
+        && and.at < eor.at && and.args === `${eor.args.split(', ')[2]}, ${reads[i].args.split(', ')[0]}, ${mask}`
+        && eor.args.startsWith(`${sum}, ${sum}, `) && !loop.body.some(row => row.at > and.at && row.at < eor.at
+          && written(row).some(each => sameRegister(each, operands(and)[0]))))
+      && loop.body.every(row => !written(row).some(each => sameRegister(each, mask)
+        || (sameRegister(each, sum) && !accumulations(loop).includes(row))));
+  };
+  expect('v8', masks(literal).length === 0 && accumulations(literal).length === 0 && masked(param),
+    'в основном цикле literalZero нет and и накопления xor, а в основном цикле fromParam после каждого чтения'
+      + ' элемента and накладывает маску на перемешанный элемент и eor копит результат в одной сумме: цикл не меняет'
+      + ' маску, а сумму меняют только эти eor',
+    `literalZero: ${[...masks(literal), ...accumulations(literal)].map(named).join(', ') || 'нет'}`,
+    `fromParam: ${[...masks(param), ...accumulations(param)].map(named).join(', ')}`);
 
   // The node-asm recipe sets MASK to zero for fromConst
   const constant = main('from-const')?.body ?? [];
@@ -4490,22 +4614,178 @@ function asmClaims() {
   const called = log.indexOf('call with 42');
   expect('asm', warm >= 0 && warm < trapped && trapped < called, 'ловушка сработала на вызове с 42, после прогрева');
 
-  // The weight 0.0 of the double is in the code, and a loop still multiplies by it
+  // A counter of ints moves over the array. The number of elements that the instructions move it by.
+  const counted = rows => rows.filter(row => row.op === 'add' && /^(w\d+), \1, #\w+$/.test(row.args))
+    .reduce((total, row) => total + immediate(operands(row)[2]), 0);
+  // The instructions that may run right before a row: the one above it unless that one never goes on,
+  // and every jump to the row
+  const before = (rows, i) => [
+    ...i > 0 && !/^(b|br|ret)$/.test(rows[i - 1].op) ? [i - 1] : [],
+    ...rows.flatMap((each, j) => (JUMP.test(each.op) && each.target === rows[i].at ? [j] : [])),
+  ];
+  // The writes of a register that reach a row. The function walks back along every way to the row and stops each way at
+  // its first write. A way to the entry of the method without a write gives null: the register holds an argument.
+  const reaching = (rows, row, register) => {
+    const writes = new Set();
+    const seen = new Set();
+    const back = at => {
+      if (at === 0) writes.add(null);
+      return before(rows, at);
+    };
+    const queue = back(rows.indexOf(row));
+    while (queue.length > 0) {
+      const at = queue.pop();
+      if (seen.has(at)) continue;
+      seen.add(at);
+      if (written(rows[at]).some(each => sameRegister(each, register))) writes.add(rows[at]);
+      else queue.push(...back(at));
+    }
+    return [...writes];
+  };
+  // The instruction that last wrote a register before a row, in the order of the listing
+  const writer = (rows, row, register) => rows.slice(0, rows.indexOf(row)).findLast(each => written(each)
+    .includes(register));
+  // A read of a long of the array. Its address is the start of the array plus the counter shifted by 3 bits.
+  // Before a loop the first element may be read right from the array, past its header of 16 bytes.
+  const indexed = row => row.op === 'add' && /^x\d+, x\d+, w\d+, sxtw #3$/.test(row.args);
+  const arrayRead = (rows, row) => {
+    const address = /^\w+, (?:\w+, )?\[(x\d+), #(0x[0-9a-f]+|\d+)\]$/;
+    const [, base, offset] = (/^ld(r|p|ur)$/.test(row.op) && row.args.match(address)) || [];
+    if (!base) return false;
+    const start = writer(rows, row, base);
+    return start ? indexed(start)
+      : rows.some(each => indexed(each) && operands(each)[1] === base) && Number(offset) >= 0x10;
+  };
+  // A read that may take an element of the array: a load from anywhere but the frame on the stack, the thread in x28
+  // and the page that a safepoint poll reads into wzr
+  const dataRead = row => /^ld/.test(row.op) && !/^wzr, /.test(row.args) && !/\[(sp|x28)\b/.test(row.args);
+  // The innermost loops that read data or move the counter, whether or not the checks know the form of their reads.
+  // A jump back to the end of the method does neither and is no loop.
+  // The innermost loops whose code overlaps make one loop: C2 may turn a loop so that its jumps back lead to different
+  // rows and the check of a safepoint stands in an outer part of the loop.
+  const arrayLoops = rows => innermostLoops(rows).sort((a, b) => a[0].at - b[0].at).reduce((all, body) => {
+    const last = all.at(-1);
+    if (last && body[0].at <= last.at(-1).at) {
+      const end = Math.max(last.at(-1).at, body.at(-1).at);
+      all[all.length - 1] = rows.filter(row => row.at >= last[0].at && row.at <= end);
+    } else {
+      all.push(body);
+    }
+    return all;
+  }, []).filter(body => counted(body) > 0 || body.some(dataRead));
+
+  // The weight 0.0 of the double is in the code, and every loop over the array still multiplies each element by it
   const trusted = instructions('trust-double');
   const zeros = trusted.filter(row => row.op === 'movi' && /^d\d+, #0+$/.test(row.args));
   const [zero] = zeros.map(row => row.args.split(',')[0]);
-  const multiplied = trusted.filter(backward).some(jump => trusted.some(row => row.at >= jump.target && row.at < jump.at
-    && row.op === 'fmul' && row.args.endsWith(`, ${zero}`)));
+  const trustLoops = arrayLoops(trusted);
+  const byZero = body => body.filter(row => row.op === 'fmul' && row.args.endsWith(`, ${zero}`)).length;
   expect('asm', zeros.length === 1 && trusted.filter(row => row.args.startsWith(`${zero},`)).length === 1
-    && multiplied, 'в staticFinalDouble умножение на константу 0.0 осталось в цикле', zeros.length);
+      && trustLoops.length > 0 && trustLoops.every(body => counted(body) > 0 && byZero(body) === counted(body)),
+    'в staticFinalDouble умножение на константу 0.0 осталось в цикле: в каждом цикле по массиву по одному fmul на'
+      + ' элемент', `констант 0.0: ${zeros.length}`,
+    ...trustLoops.map(body => `умножений на 0.0 ${byZero(body)}, элементов за итерацию ${counted(body)}`));
 
+  // The loops of BranchBench add an element to a sum of longs
+  const sumAdd = row => row.op === 'add' && /^x\d+, x\d+, x\d+$/.test(row.args);
+  // In a loop with csel every element passes through add and csel: add makes the new sum,
+  // and csel picks the earlier sum or the new one. The earlier sum is the one that the csel before picked:
+  // for the first add of the loop, the last csel of the loop.
   const select = row => row.op === 'csel' && /^x\d+, x\d+, x\d+, lt$/.test(row.args);
-  expect('asm', instructions('sum-cmov').some(select), 'по умолчанию C2 выбирает значение через csel');
-  expect('asm', instructions('sum-cmov-sorted').some(select), 'на отсортированных данных C2 тоже выбирает csel');
+  const pairs = body => {
+    const adds = body.filter(sumAdd);
+    const selects = body.filter(select);
+    const linked = adds.length === selects.length && adds.every((add, i) => {
+      const [fresh, ...read] = operands(add);
+      const [, earlier, taken] = operands(selects[i]);
+      const [previous] = operands(selects.at(i - 1));
+      return selects[i].at > add.at && !(selects[i].at > adds[i + 1]?.at) && read.includes(previous)
+        && earlier === previous && taken === fresh;
+    });
+    // No jump of the loop depends on an element: every jump is a conditional one right after a comparison
+    // of the counter
+    const counters = body.filter(row => row.op === 'add' && /^(w\d+), \1, #\w+$/.test(row.args))
+      .map(row => operands(row)[0]);
+    const onCounter = body.filter(row => JUMP.test(row.op)).every(jump => {
+      const compare = body[body.indexOf(jump) - 1];
+      return /^b\.\w+$/.test(jump.op) && compare?.op === 'cmp' && counters.includes(operands(compare)[0]);
+    });
+    return { adds: adds.length, selects: selects.length, elements: counted(body), linked, onCounter };
+  };
+  for (const [name, data] of [['sum-cmov', 'случайных'], ['sum-cmov-sorted', 'отсортированных']]) {
+    const loops = arrayLoops(instructions(name)).map(pairs);
+    expect('asm', loops.length > 0 && loops.every(loop => loop.elements > 0 && loop.linked && loop.onCounter
+        && loop.adds === loop.selects && loop.adds === loop.elements),
+      `по умолчанию на ${data} данных в каждом внутреннем цикле C2 на каждый элемент приходятся add и csel: add`
+        + ' прибавляет элемент к сумме, csel выбирает прежнюю или новую сумму, а следующее add читает выбранную.'
+        + ' Переходы цикла идут только по сравнению счётчика',
+      ...loops.map(loop => `сложений ${loop.adds}, csel ${loop.selects}, элементов за итерацию ${loop.elements},`
+        + ` цепочка ${loop.linked ? 'сходится' : 'не сходится'},`
+        + ` переходы ${loop.onCounter ? 'только по счётчику' : 'не только по счётчику'}`));
+  }
+
+  // Whether all the writes of a register that reach a row put a constant into it: mov of a number,
+  // or movk that changes 16 bits of a register that holds a constant itself
+  const constant = (rows, row, register, seen = new Set()) => {
+    const writes = reaching(rows, row, register);
+    return writes.length > 0 && writes.every(each => each !== null && /^[xw]\d+, #/.test(each.args)
+      && (each.op === 'mov' || (each.op === 'movk' && !seen.has(each)
+        && constant(rows, each, register, new Set([...seen, each])))));
+  };
+  // The key of the value that a read wrote into a register
+  const element = (read, register) => `${read.at}:${register.replace(/^[xw]/, '')}`;
+  // Whether the value of a register at a row comes from the elements with these keys: every write that reaches the
+  // row is one of their reads, or an instruction that is no load and takes such a value from one of its operands
+  const fromElement = (rows, row, register, elements, seen = new Set()) => {
+    const writes = reaching(rows, row, register);
+    return writes.length > 0 && writes.every(each => each !== null && (elements.has(element(each, register))
+      || (!/^ld/.test(each.op) && !seen.has(each) && operands(each).slice(1).some(operand => /^[xw]\d+$/.test(operand)
+        && fromElement(rows, each, operand, elements, new Set([...seen, each]))))));
+  };
+  // Whether a comparison of an element decides if the instruction runs.
+  // Either a jump b.lt right after the comparison skips the block of the instruction,
+  // or the block follows a jump without condition and a jump b.ge after the comparison is the only way into it.
+  // The comparison of an element compares a register that a read of the array wrote with a constant.
+  // Every write of these registers that reaches the comparison must be such a read and such a constant.
+  // The jumps of the loop bring the read to the comparison, so the read may stand after it in the listing.
+  // The instruction works on the compared element: one of the registers it reads holds the element or a value made
+  // from it.
+  const decided = (rows, row) => {
+    const targets = new Set(rows.filter(each => JUMP.test(each.op)).map(each => each.target));
+    let start = rows.indexOf(row);
+    while (start > 0 && !JUMP.test(rows[start - 1].op) && !targets.has(rows[start].at)) start--;
+    const before = rows[start - 1];
+    const into = rows.filter(each => JUMP.test(each.op) && each.target === rows[start].at);
+    const onElement = jump => {
+      const compared = rows[rows.indexOf(jump) - 1];
+      const [value, bound] = compared?.op === 'cmp' && /^x\d+, x\d+$/.test(compared.args) ? operands(compared) : [];
+      if (!value) return false;
+      const loads = reaching(rows, compared, value);
+      const read = loads.length > 0 && loads.every(each => each && arrayRead(rows, each));
+      if (!read || !constant(rows, compared, bound)) return false;
+      const elements = new Set(loads.map(each => element(each, value)));
+      return operands(row).slice(1).some(operand => /^[xw]\d+$/.test(operand)
+        && fromElement(rows, row, operand, elements));
+    };
+    const skipped = into.length === 0 && before?.op === 'b.lt' && before.target > row.at && onElement(before);
+    const entered = before?.op === 'b' && into.length === 1 && into[0].op === 'b.ge' && onElement(into[0]);
+    return skipped || entered;
+  };
+  const shown = row => `+0x${row.at.toString(16)}: ${row.op} ${row.args}`;
   const kept = instructions('sum-if');
-  expect('asm', !kept.some(select), 'при запрете cmov csel с условием нет');
-  expect('asm', kept.some(row => row.op === 'b.lt' && row.target === row.at + 8),
-    'при запрете cmov стоит переход через одну инструкцию');
+  expect('asm', !kept.some(row => row.op === 'csel' && row.args.startsWith('x')),
+    'при запрете cmov csel для суммы нет');
+  // For every loop over the array: the number of additions of an element and the number of elements of a step
+  const steps = rows => arrayLoops(rows).map(body => ({ adds: body.filter(sumAdd).length, elements: counted(body) }));
+  const stepped = loops => loops.length > 0 && loops.every(loop => loop.elements > 0 && loop.adds === loop.elements);
+  const stepsShown = loops => loops.map(loop => `сложений ${loop.adds}, сдвиг счётчика ${loop.elements}`);
+  const keptAdds = kept.filter(sumAdd);
+  const free = keptAdds.filter(row => !decided(kept, row));
+  const keptLoops = steps(kept);
+  expect('asm', keptAdds.length > 0 && stepped(keptLoops) && free.length === 0,
+    'при запрете cmov в каждом цикле по массиву сложений элементов столько, на сколько элементов цикл сдвигает'
+      + ' счётчик, и каждое сложение выполняется, только если переход по сравнению элемента его не обходит',
+    ...stepsShown(keptLoops), ...free.map(shown));
 
   // The same steps of a chain, a given number of times
   const repeated = (count, ...steps) => Array.from({ length: count }, () => steps).flat().join('; ');
@@ -4524,11 +4804,7 @@ function asmClaims() {
   // The additions form a chain only if each one reads the result of the previous addition.
   // The diagnostic lists the additions that do not read their destination register.
   const vectorLoop = name => {
-    const rows = instructions(name);
-    const jumps = rows.filter(backward);
-    const [body = []] = jumps
-      .filter(jump => !jumps.some(inner => inner !== jump && inner.target >= jump.target && inner.at <= jump.at))
-      .map(jump => rows.filter(row => row.at >= jump.target && row.at <= jump.at))
+    const [body = []] = innermostLoops(instructions(name))
       .sort((a, c) => c.filter(vectorAdd).length - a.filter(vectorAdd).length);
     const adds = body.filter(vectorAdd).map(row => row.args.split(', '));
     return {
@@ -4556,6 +4832,14 @@ function asmClaims() {
     'циклы одной векторной суммы и шага 1 с флагом делают поровну векторных сложений за итерацию',
     manual.adds, forced.adds);
   expect('asm', !instructions('stride1').some(vectorAdd), 'без этого флага в листинге шага 1 векторных сложений нет');
+  // Chart 31 compares the vector sums with these two plain loops of VectorSumBench
+  const [plainOne, plainTwo] = ['plain-sum-one', 'plain-sum-two'].map(sumLoop);
+  expect('asm', ['plain-sum-one', 'plain-sum-two'].every(name => !instructions(name).some(vectorAdd))
+      && plainOne.everyLong && built(plainOne, 0, repeated(plainOne.step, 'add long'))
+      && plainTwo.everyLong && built(plainTwo, 0, ...Array(2).fill(repeated(plainTwo.step / 2, 'add long'))),
+    'в листингах oneSum и twoSums VectorSumBench векторных сложений нет: в цикле oneSum одна сумма, в цикле twoSums'
+      + ' две, и каждое сложение прибавляет один элемент', plainOne.step, plainOne.sums.length, plainTwo.step,
+    plainTwo.sums.length);
 
   const [pair, two, xorOutside, xorInside] = ['pair', 'two', 'xor-outside', 'xor-inside']
     .map(loop => sumLoop(`sum-${loop}`));
@@ -4585,11 +4869,16 @@ function asmClaims() {
   expect('asm', masks.every(mask => mask.startsWith('meetup/cpu/CacheProbe#')),
     'маска в циклах с xor прочитана из поля класса CacheProbe', ...masks);
 
-  // A forward jump of the heavy loop skips the code with the multiplication
+  // In the loop with the heavy body of if a jump on the comparison of an element skips the code with the multiplication
   const mixed = instructions('sum-mixed');
-  const skips = mixed.some(row => row.op === 'b.lt' && row.target > row.at
-    && mixed.some(inside => inside.at > row.at && inside.at < row.target && inside.op === 'mul'));
-  expect('asm', skips, 'в цикле с тяжёлым телом if переход пропускает код с умножением');
+  const products = mixed.filter(row => row.op === 'mul');
+  const unskipped = products.filter(row => !decided(mixed, row));
+  const mixedLoops = steps(mixed);
+  expect('asm', products.length > 0 && unskipped.length === 0 && stepped(mixedLoops),
+    'в листинге цикла с тяжёлым телом if каждое умножение выполняется, только если переход по сравнению элемента'
+      + ' его не обходит, а в каждом цикле по массиву сложений элементов столько, на сколько элементов цикл сдвигает'
+      + ' счётчик',
+    `умножений ${products.length}`, ...stepsShown(mixedLoops), ...unskipped.map(shown));
 }
 
 // ---------- Build ----------
@@ -4707,19 +4996,30 @@ function qrClaim() {
 function slideIndex() {
   const text = slidesWithoutComments().split('\n');
   const index = new Map();
+  // A Markdown image or an img tag. The text of the image may hold escaped brackets and pairs of brackets nested up to
+  // three deep. The names of the tag and of the attribute may be in any case. The attributes of the tag may stand on
+  // several lines, = may have spaces around it, and the value may stand in either quotes or in none.
+  const label = [1, 2, 3].reduce(inner => String.raw`(?:\\.|[^[\]\\]|\[${inner}\])*`, String.raw`(?:\\.|[^[\]\\])*`);
+  const picture = new RegExp(String.raw`!\[${label}\]\(([^)]+)\)`
+    + String.raw`|<img\s(?:[^>]*?\s)?src\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))`, 'gi');
   slideRanges().forEach(([start, end], i) => {
     let title = '';
     let open = null;
+    // The lines outside code blocks, each with the title above it
+    const kept = [];
     for (const row of text.slice(start, end)) {
       const before = open;
       open = afterFence(open, row);
       if (before !== null || open !== null) continue;
       const heading = row.match(/^#{1,2} (.+)/);
       if (heading) title = heading[1];
-      for (const picture of row.matchAll(/!\[[^\]]*\]\(([^)]+)\)|<img [^>]*src="([^"]+)"/g)) {
-        const path = picture[1] ?? picture[2];
-        index.set(path, [...index.get(path) ?? [], { number: i + 1, title }]);
-      }
+      kept.push({ row, title });
+    }
+    const joined = kept.map(each => each.row).join('\n');
+    for (const found of joined.matchAll(picture)) {
+      const path = found.slice(1).find(each => each !== undefined);
+      const line = joined.slice(0, found.index).split('\n').length - 1;
+      index.set(path, [...index.get(path) ?? [], { number: i + 1, title: kept[line].title }]);
     }
   });
   return index;
@@ -4762,6 +5062,8 @@ if (existsSync(`${RESULTS}/incomplete`)) {
 }
 mkdirSync(OUT, { recursive: true });
 let failed = 0;
+// The pictures that this run drew. A chart that the generator no longer draws may still lie in the directory.
+const drawn = new Set();
 for (const [name, build] of Object.entries(charts)) {
   if (wanted.length && !wanted.some(prefix => name.startsWith(prefix))) continue;
   try {
@@ -4770,7 +5072,9 @@ for (const [name, build] of Object.entries(charts)) {
     const pictures = stages(build());
     pictures.forEach((picture, shown) => {
       const last = shown === pictures.length - 1;
-      writeFileSync(`${OUT}/${name}${last ? '' : `.${shown + 1}`}.svg`, picture);
+      const path = `${OUT}/${name}${last ? '' : `.${shown + 1}`}.svg`;
+      writeFileSync(path, picture);
+      drawn.add(path);
     });
     // A chart that lost a click leaves no picture of it behind
     for (let extra = pictures.length; existsSync(`${OUT}/${name}.${extra}.svg`); extra++) {
@@ -4786,11 +5090,14 @@ for (const [name, build] of Object.entries(charts)) {
 if (!wanted.length) {
   try {
     for (const [path, places] of slideIndex()) {
-      if (existsSync(`slides/${path}`)) continue;
+      // A path like ./charts/name.svg names the same file as charts/name.svg
+      const file = posix.join('slides', path);
+      const chart = file.startsWith(`${OUT}/`);
+      if (chart ? drawn.has(file) : existsSync(file)) continue;
+      const missing = chart ? 'график, который этот запуск не построил' : 'несуществующий файл';
       for (const where of places) {
         failed++;
-        console.error(
-          `ОШИБКА   слайд ${where.number} «${where.title}» ссылается на несуществующий файл: slides/${path}`);
+        console.error(`ОШИБКА   слайд ${where.number} «${where.title}» ссылается на ${missing}: ${file}`);
       }
     }
     const visible = visibleLines();
@@ -4813,7 +5120,7 @@ if (!wanted.length) {
       failed++;
       const [heading, , answer] = expected.split('\n');
       const found = slides.filter(slide => `## ${slide.title}` === heading)
-        .flatMap(slide => slide.text.split('\n').filter(row => row.includes('class="answer"')));
+        .flatMap(slide => slide.text.split('\n').filter(row => ANSWER_BLOCK.test(row)));
       console.error(`ОШИБКА   на слайде «${heading.slice(3)}» ${found.includes(answer)
         ? `ответ «${answer}» стоит не сразу после заголовка и пустой строки`
         : `вместо ответа «${answer}» стоит «${found.join('», «')}»`}`);
