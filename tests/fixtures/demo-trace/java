@@ -1,0 +1,16 @@
+#!/bin/bash
+# A stub of the JVM for make demo-trace. It copies the logs of this directory to the paths that the options name
+# and prints the tiered log to the standard error.
+# To the standard output it prints the reports of the demo from REPORTS, or the reports of a demo on time.
+fixtures=$(cd "$(dirname "$0")" && pwd)
+for arg in "$@"; do
+  case $arg in
+    -XX:LogFile=*) cp "$fixtures/compilation.log" "${arg#-XX:LogFile=}" ;;
+    -Xlog:inlinecache=*) file=${arg#*file=}; cp "$fixtures/inlinecache.log" "${file%:uptime}" ;;
+    -Xlog:nmethod+barrier=*) file=${arg#*file=}; cp "$fixtures/osr.log" "${file%:uptime}" ;;
+  esac
+done
+cat "$fixtures/tiered.log" >&2
+printf '%s\n' "${REPORTS:-t=  9.0 с  weight=3        56,659.6 нс/вызов
+t=  9.5 с  weight=0        83,429.5 нс/вызов
+t= 10.0 с  weight=0           131.7 нс/вызов}"

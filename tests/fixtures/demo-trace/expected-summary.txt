@@ -1,0 +1,46 @@
+OSR-версия scoreDynamic от C2: компиляция 251, установлена на 0.196 с, сбросов: 0, зависимостей call_site_target_value: 1
+OSR-версия scoreDynamic от C2: компиляция 308, установлена на 9.192 с, сбросов: 0, зависимостей call_site_target_value: 1
+Обычные версии scoreDynamic от C2, зависимостей call_site_target_value у каждой: 1 1 1 1 1 1 1
+секунда JVM   событий интерпретатора   строк барьера входа
+          0                        1                     0
+          9                        2                     4
+         10                        1                     0
+хронология, время по часам JVM
+   0.197 с  scoreDynamic: установлена обычная версия от C2, компиляция 252
+   3.192 с  scoreDynamic: обычная версия от C2, компиляция 252, сброшена: marked for deoptimization
+   3.193 с  scoreDynamic: установлена обычная версия от C2, компиляция 280
+   6.195 с  scoreDynamic: установлена обычная версия от C2, компиляция 293
+   6.200 с  scoreDynamic: вызов из неизвестного кода, привязан к интерпретатору
+   6.252 с  main: установлена OSR-версия от C1, компиляция 294
+   8.000 с  main: установлена OSR-версия от C1, компиляция 306
+   8.925 с  main: установлена OSR-версия от C2, компиляция 307
+   8.925 с  main: OSR-версия от C1, компиляция 294, сброшена: OSR invalidation of lower level
+   8.950 с  main: установлена OSR-версия от C2, компиляция 313
+   9.188 с  scoreDynamic: установлена обычная версия от C2, компиляция 305
+   9.189 с  scoreDynamic: обычная версия от C2, компиляция 280, сброшена: marked for deoptimization
+   9.191 с  main: OSR-версия от C2, компиляция 313, сброшена: marked for deoptimization
+   9.192 с  scoreDynamic: установлена обычная версия от C2, компиляция 309
+   9.192 с  main: OSR-версия от C1, компиляция 306, сброшена: marked for deoptimization
+   9.193 с  scoreDynamic: обычная версия от C2, компиляция 293, сброшена: marked for deoptimization
+   9.193 с  scoreDynamic: обычная версия от C2, компиляция 252, сброшена: uncommon trap
+   9.193 с  scoreDynamic: вызов из OSR-версии main от C1, компиляция 294, привязан к интерпретатору
+   9.193 с  scoreDynamic: первое событие интерпретатора, не раньше чем за 2 мс до привязки
+   9.195 с  main: OSR-версия от C2, компиляция 307, сброшена: marked for deoptimization
+   9.300 с  scoreDynamic: установлена обычная версия от C2, компиляция 310
+   9.350 с  scoreDynamic: установлена обычная версия от C2, компиляция 311
+   9.473 с  main: уведомление счётчика цикла из кода C1, обратных переходов 651031
+  10.157 с  main: уведомление счётчика цикла из кода C1, обратных переходов 659223
+  10.157 с  scoreDynamic: последнее событие интерпретатора
+  10.200 с  main: событие счётчика цикла в интерпретаторе
+  12.192 с  scoreDynamic: обычная версия от C2, компиляция 310, сброшена: marked for deoptimization
+от первого события после привязки до последнего: событий интерпретатора 3, строк барьера входа 4
+событий интерпретатора до привязки: 1
+событий интерпретатора между первыми двумя уведомлениями main после привязки: 1
+строк журнала inline cache о scoreDynamic после привязки: 1
+строки журналов HotSpot: сброс версий C2, привязка вызова, новая версия scoreDynamic, последнее событие цикла в интерпретаторе
+<make_not_entrant thread='3843' reason='marked for deoptimization' compile_id='293' compiler='c2' level='4' stamp='9.193'/>
+<make_not_entrant thread='3843' reason='marked for deoptimization' compile_id='307' compile_kind='osr' compiler='c2' level='4' stamp='9.195'/>
+<make_not_entrant thread='3843' reason='marked for deoptimization' compile_id='313' compile_kind='osr' compiler='c2' level='4' stamp='9.191'/>
+[9.193s] DC@0x0000000100010100: set to interpreter: {method} {0x000000012f407ae0} 'scoreDynamic' '([J)J' in 'meetup/jit/Scoring': 0x1
+<nmethod compile_id='309' compiler='c2' level='4' size='4096' address='0x0000000100006000' method='meetup.jit.Scoring scoreDynamic ([J)J' stamp='9.192'/>
+10.156820: [loop level=0 [meetup.jit.Scoring.scoreDynamic([J)J] @17 queues=0,0 total=11607,12510208 status=idle mtd: null]

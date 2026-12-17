@@ -374,6 +374,9 @@ demo-trace: $(JAR) ## Компилятор: демо с журналами HotSp
 	@for log in inlinecache tiered; do \
 		test -s $(TRACE)/$$log.log || { echo "Журнала $(TRACE)/$$log.log нет или он пуст" >&2; exit 1; }; \
 	done
+# The window that ends at 9.5 s starts at the report of 9.0 s. A late report would leave a shorter window.
+	@grep -qE 't= +9[.,]0 ' $(TRACE)/demo.txt || { echo "В $(TRACE)/demo.txt нет отчёта на отметке 9,0 с:" \
+		"окно до 9,5 с началось позже и короче 0,5 с. Повторите make demo-trace" >&2; exit 1; }
 	@set -e -o pipefail; { grep -E 't= +9[.,]5 ' $(TRACE)/demo.txt; grep -E 't= +10[.,]0 ' $(TRACE)/demo.txt; \
 		tools/demo-trace-summary.sh $(TRACE); } | tee $(TRACE)/summary.txt
 

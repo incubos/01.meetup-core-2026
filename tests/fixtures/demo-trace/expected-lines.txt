@@ -1,6 +1,0 @@
-<make_not_entrant thread='3843' reason='marked for deoptimization' compile_id='293' compiler='c2' level='4' stamp='9.193'/>
-<make_not_entrant thread='3843' reason='marked for deoptimization' compile_id='307' compile_kind='osr' compiler='c2' level='4' stamp='9.195'/>
-<make_not_entrant thread='3843' reason='marked for deoptimization' compile_id='313' compile_kind='osr' compiler='c2' level='4' stamp='9.191'/>
-[9.193s] DC@0x0000000100010100: set to interpreter: {method} {0x000000012f407ae0} 'scoreDynamic' '([J)J' in 'meetup/jit/Scoring': 0x1
-<nmethod compile_id='309' compiler='c2' level='4' size='4096' address='0x0000000100006000' method='meetup.jit.Scoring scoreDynamic ([J)J' stamp='9.192'/>
-10.156820: [loop level=0 [meetup.jit.Scoring.scoreDynamic([J)J] @17 queues=0,0 total=11607,12510208 status=idle mtd: null]
