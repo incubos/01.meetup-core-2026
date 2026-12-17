@@ -432,6 +432,8 @@ asm: $(JAR) ## Все части: машинный код циклов и лов
 		{ echo "Листинги записаны для ARM64, на $$(uname -m) они были бы другими" >&2; exit 1; }
 	@mkdir -p build/asm
 	$(call static_listing,0)
+	$(call static_listing,1)
+	$(call static_listing,2)
 	$(call static_listing,3)
 	$(call static_listing,5)
 	$(call static_listing,7)

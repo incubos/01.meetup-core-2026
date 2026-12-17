@@ -399,3 +399,6 @@
 - `make probe-weights` показывает значения шести счётчиков процессора для обхода с весом в параметре и в
   `static final`. `make measure-weight-counters` и полный замер сохраняют в `results/extra/weight-counters.txt`
   результаты всех вариантов по умолчанию независимо от `VARIANTS`.
+- Команда `make asm` снимает два новых листинга `scoreStatic` для весов 1 и 2. В заметках к слайду «Контроль: тот же
+  код с весом 3», `RESEARCH.md`, `ANSWERS.md` и `OPEN-QUESTIONS.md` мы сравнили число тактов на элемент по записи
+  `results/extra/weight-counters.txt`.
