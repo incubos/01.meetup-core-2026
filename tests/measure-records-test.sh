@@ -266,6 +266,35 @@ while IFS='|' read -r name built raw files records <&3; do
   unchanged built.sum "make record-$name to preserve the other files in build/" build "$built" $records
 done 3<<< "$targets"
 
+# make asm takes every scoreStatic listing of results/extra/ from a run of AsmScoring with the weight in the file name.
+# The test gives make its own JDK and clears JAVA and MAKEFLAGS, so it knows the whole command of each run.
+env -u JAVA -u MAKEFLAGS make -n --no-print-directory JAVA_HOME="$here/jdk" asm > asm.log 2>&1 \
+  || fail "make -n asm: $(cat asm.log)"
+listings=$(records_of asm | grep '^asm-score-static.*\.s$')
+[ -n "$listings" ] || fail "Expected scoreStatic listings in results/extra/. Got none."
+extract="tools/hsdis-listing.sh 'Scoring::scoreStatic' < "
+for listing in $listings; do
+  weight=${listing#asm-score-static}
+  weight=${weight#-weight}
+  weight=${weight%.s}
+  weight=${weight:-0}
+  [[ $weight =~ ^[0-9]+$ ]] || fail "Expected the name of $listing to end with a weight. Got: $weight"
+  # Only the extraction names the listing
+  extracted=$(grep -F "build/asm/$listing" asm.log)
+  raw=${extracted#"$extract"}
+  raw=${raw%" > build/asm/$listing"}
+  [[ $extracted == "$extract$raw > build/asm/$listing" && $extracted != *$'\n'* ]] \
+    || fail "Expected make asm to name $listing in one extraction of Scoring::scoreStatic. Got: $extracted"
+  # build/asm keeps the output of the last run. So the run with the weight and with the filter that prints scoreStatic
+  # writes the output before the extraction, and no other command names the output.
+  run="\"$here/jdk/bin/java\" -XX:+UnlockDiagnosticVMOptions -XX:CompileCommand=quiet -Dfeature.weight=$weight"
+  run+=" \"-XX:CompileCommand=PrintAssembly,meetup.jit.Scoring::score*\" -cp build/libs/benchmarks.jar"
+  run+=" meetup.jit.AsmScoring > $raw"
+  uses=$(grep -F "$raw" asm.log)
+  [ "$uses" = "$run"$'\n'"$extracted" ] \
+    || fail "Expected $raw only in the run with -Dfeature.weight=$weight and then in the extraction. Got: $uses"
+done
+
 # The scripts print different lines so the test can tell which run produced the record.
 # The first run must create build/v8/v8-toplevel.txt.
 populate
