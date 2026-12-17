@@ -19,9 +19,10 @@ fail() {
   exit 1
 }
 
-# Checks the full file contents, including the final newline
+# Checks the full file contents, including the final newline. The message names the step in $3, if given.
 holds() {
-  printf '%s\n' "$2" | diff -u "$1" - || fail "Expected different contents in $1. See the differences above."
+  printf '%s\n' "$2" | diff -u "$1" - \
+    || fail "Expected different contents in $1${3:+ after $3}. See the differences above."
 }
 
 # The records of the machine of the repository would stop a partial measurement on another machine
@@ -332,18 +333,21 @@ cat > tools/xctrace-counts.sh <<'COUNTS'
 printf -v line '%q ' "$@"
 echo "${line% }" >> counter-calls.txt
 echo "counts of $1 in $2 with ${JAVA:-no JAVA}${VARIANTS:+, variants $VARIANTS}"
-# The stub prints two lines so the test can detect a recipe that saves only the last one
+# The stub prints two lines so the test can detect a recipe that keeps only one of them
 echo "second line of $1"
-[ "$1" != weights ] || [ -z "${WEIGHTS_FAIL:-}" ] || exit 1
+# A line on stderr lets the test detect a recipe that hides the messages of the script
+echo "messages of $1" >&2
+[ -z "${COUNTS_FAIL:-}" ] || exit 1
 [ "$1" != branches ] || [ -n "${BRANCHES_PASS:-}" ]
 COUNTS
 counted="in build/libs/benchmarks.jar with $here/jdk/bin/java"
+# Prints the expected output for mode $1 and the optional list of variants in $2
 stub_lines() {
-  printf 'counts of %s %s\nsecond line of %s' "$1" "$counted" "$1"
+  printf 'counts of %s %s%s\nsecond line of %s' "$1" "$counted" "${2:+, variants $2}" "$1"
 }
 echo old > results/extra/weight-counters.txt
-WEIGHTS_FAIL=1 VARIANTS=static-3 make_fake measure-weight-counters \
-  && fail "Expected make measure-weight-counters to fail with WEIGHTS_FAIL=1. Got exit status 0."
+COUNTS_FAIL=1 VARIANTS=static-3 make_fake measure-weight-counters \
+  && fail "Expected make measure-weight-counters to fail with COUNTS_FAIL=1. Got exit status 0."
 holds results/extra/weight-counters.txt old
 # A partial measurement must not mix results from different processors
 echo 'another processor' > results/machine.txt
@@ -364,33 +368,45 @@ VARIANTS=static-3 make_fake measure-weight-counters \
 holds results/extra/weight-counters.txt "$(stub_lines weights)"
 holds counter-calls.txt 'weights build/libs/benchmarks.jar'
 holds gradlew.calls '-q jar'
-# probe-weights shows the counters and keeps all the records
+# Runs make with the stubs like make_fake, but keeps the output of make apart from its errors.
+# Without -s make prints the recipe lines that lack @.
+# It clears the logs of the stubs first, so the checks see the calls of this run only.
+make_probe() {
+  : > gradlew.calls
+  : > counter-calls.txt
+  env -u JAVA -u MAKEFLAGS BRANCHES_PASS=1 make --no-print-directory JAVA_HOME="$here/jdk" "$@" \
+    > probe.out 2> probe.err
+}
+# Checks what the run named in $3 left: the whole output of the counter stub for mode $1 and variants $2,
+# the message of the stub among the errors, one call of the stub, one build of the JAR and unchanged records
+shows_counters() {
+  holds probe.out "$(stub_lines "$1" "$2")" "$3"
+  matches -xF "messages of $1" probe.err \
+    || fail "Expected the messages of the counter script among the errors of $3. Got: $(cat probe.err)"
+  holds counter-calls.txt "$1 build/libs/benchmarks.jar" "$3"
+  holds gradlew.calls '-q jar' "$3"
+  unchanged records.sum "$3 to preserve the records" results results/extra
+}
+# The probe commands show the counters and keep all the records.
+# Unlike the partial measurements, they also run when results/machine.txt names another processor.
 echo kept > results/extra/weight-counters.txt
-checksums results results/extra > records.sum || fail "Could not compute checksums before make probe-weights"
-: > gradlew.calls
-: > counter-calls.txt
-shown="counts of weights $counted, variants field-3 static-13"
-VARIANTS="field-3 static-13" make_fake probe-weights \
-  || fail "Expected make probe-weights to succeed. Got: $(cat make.log)"
-grep -qxF "$shown" make.log || fail "Expected a line «$shown» from probe-weights. Got: $(cat make.log)"
-holds counter-calls.txt 'weights build/libs/benchmarks.jar'
-holds gradlew.calls '-q jar'
-unchanged records.sum "make probe-weights to preserve the records" results results/extra
-WEIGHTS_FAIL=1 VARIANTS="field-3 static-13" make_fake probe-weights \
-  && fail "Expected make probe-weights to fail with WEIGHTS_FAIL=1. Got exit status 0."
-unchanged records.sum "make probe-weights to preserve the records when the counter script fails" results results/extra
-# A mismatch in results/machine.txt must not prevent probe-weights from calling the counter script
 echo 'another processor' > results/machine.txt
-checksums results results/extra > records.sum || fail "Could not compute checksums before make probe-weights"
-VARIANTS="field-3 static-13" make_fake probe-weights \
-  || fail "Expected make probe-weights to succeed despite the processor mismatch. Got: $(cat make.log)"
-grep -qxF "$shown" make.log \
-  || fail "Expected a line «$shown» from probe-weights despite the processor mismatch. Got: $(cat make.log)"
-(unset VARIANTS; make_fake probe-weights) \
-  || fail "Expected make probe-weights to succeed without VARIANTS. Got: $(cat make.log)"
-grep -qxF "counts of weights $counted" make.log \
-  || fail "Expected a line «counts of weights $counted» from probe-weights without VARIANTS. Got: $(cat make.log)"
-unchanged records.sum "make probe-weights to preserve the records despite the processor mismatch" results results/extra
+checksums results results/extra > records.sum || fail "Could not compute checksums before the probe commands"
+while read -r target mode variants <&3; do
+  VARIANTS=$variants make_probe "$target" \
+    || fail "Expected make $target to exit with status 0. Got status $?: $(cat probe.out probe.err)"
+  shows_counters "$mode" "$variants" "make $target"
+  (unset VARIANTS; make_probe "$target") \
+    || fail "Expected make $target without VARIANTS to exit with status 0. Got status $?: $(cat probe.out probe.err)"
+  shows_counters "$mode" '' "make $target without VARIANTS"
+  COUNTS_FAIL=1 VARIANTS=$variants make_probe "$target" \
+    && fail "Expected make $target to fail with COUNTS_FAIL=1. Got exit status 0."
+  shows_counters "$mode" "$variants" "make $target failed"
+done 3<<'PROBES'
+probe-weights weights field-3 static-13
+probe-misses l1d single step64
+probe-branches branches branch-sorted branch-random
+PROBES
 mkdir sysctl-stub
 printf '#!/bin/sh\necho "$*"\n' > sysctl-stub/sysctl
 chmod +x sysctl-stub/sysctl
