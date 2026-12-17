@@ -105,7 +105,8 @@ TRACE := build/trace
 	native native-baked demo-trace asm howto slides-fit probe-cache probe-overlap probe-gc probe-misses probe-branches \
 	node-constant node-asm node-branch-asm node-shapes node-shapes-real node-toplevel node-branch node-locality \
 	node-stride node-deopt measure-vectorized measure-vector-sums measure-weights clean \
-	record-asm record-howto record-node-asm record-node-branch-asm record-node-toplevel
+	record-asm record-howto record-node-asm record-node-branch-asm record-node-toplevel probe-weights \
+	measure-weight-counters
 
 help: ## Показать этот список
 	@awk -F ':.*## ' '/^[a-z0-9-]+:.*## / { printf "  make %-18s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
@@ -332,7 +333,13 @@ measure-weights: $(JAR) results/machine.txt ## Время обхода с шес
 	sed -E 's#("jvm" : )"[^"]*"#\1"java"#' $(NEW)/ToggleWeights.json > $(NEW)/ToggleWeights.json.tmp; \
 	mv $(NEW)/ToggleWeights.json.tmp results/extra/ToggleWeights.json
 
-measure-extra: measure-vectorized measure-vector-sums measure-weights
+measure-weight-counters: $(JAR) results/machine.txt ## Счётчики при обходе с весом в results/extra/, нужны Xcode и jq
+	@mkdir -p $(NEW) results/extra
+	@set -e -o pipefail; \
+	VARIANTS= JAVA="$(JAVA)" tools/xctrace-counts.sh weights $(JAR) | tee $(NEW)/weight-counters.txt; \
+	mv $(NEW)/weight-counters.txt results/extra/weight-counters.txt
+
+measure-extra: measure-vectorized measure-vector-sums measure-weights measure-weight-counters
 
 charts: ## Перерисовать графики в slides/charts/ по результатам из results/
 	node charts/build.mjs
@@ -413,6 +420,9 @@ probe-misses: $(JAR) ## Память: промахи L1D при чтении в 
 
 probe-branches: $(JAR) ## Процессор: ошибки предсказателя с запретом cmov и по умолчанию, нужны Xcode и jq, минуты
 	@JAVA="$(JAVA)" tools/xctrace-counts.sh branches $(JAR)
+
+probe-weights: $(JAR) ## Процессор: такты, инструкции и ещё четыре события при обходе с весом, нужны Xcode и jq, минуты
+	@JAVA="$(JAVA)" tools/xctrace-counts.sh weights $(JAR)
 
 # make record-asm moves these files and leaves the raw output in build/asm/
 ASM_FILES := asm-*.s asm-guard-log.txt asm-sums-log.txt

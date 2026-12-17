@@ -396,3 +396,6 @@
 - Подсказки «Повторить» указывают пути к файлам в `build/asm/` и `build/howto/`, а для `make node-asm` — каталог
   `build/v8/`. На слайде «Почему векторная сумма не вдвое быстрее» заменили `make measure-vector-sums` на
   `make bench BENCH=VectorSumBench` и убрали путь к листингу.
+- `make probe-weights` показывает значения шести счётчиков процессора для обхода с весом в параметре и в
+  `static final`. `make measure-weight-counters` и полный замер сохраняют в `results/extra/weight-counters.txt`
+  результаты всех вариантов по умолчанию независимо от `VARIANTS`.

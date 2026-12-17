@@ -33,8 +33,8 @@
 | Chrome, Edge или Firefox | `make pdf` | |
 | Google Chrome и команда `timeout` | `make slides-fit` и `make test` | `brew install coreutils` для `timeout` |
 | GraalVM с поддержкой Java 25 | `make native`, `make native-baked` и полный замер `make measure` | `brew install graalvm` |
-| Xcode | `make probe-misses`, `make probe-branches` и полный замер `make measure` | из App Store |
-| `jq` | `make probe-misses`, `make probe-branches`, `make measure` и `make test` | `brew install jq` |
+| Xcode | `make probe-misses`, `make probe-branches`, `make probe-weights`, `make measure-weight-counters` и полный замер `make measure` | из App Store |
+| `jq` | `make probe-misses`, `make probe-branches`, `make probe-weights`, `make measure-weight-counters`, `make measure` и `make test` | `brew install jq` |
 | `qrencode` | `make qr` | `brew install qrencode` |
 
 Gradle ставить не нужно: его скачивает `./gradlew`. Формула `graalvm` не кладёт `native-image` в `PATH`, поэтому
@@ -46,9 +46,9 @@ Marp CLI 4.5.1, Gradle 9.6.1 и GraalVM из формулы Homebrew `graalvm` 2
 слайдах получены на этой машине. На другом железе они будут другими: сравнивайте форму графиков.
 
 Часть команд идёт не на любой машине. `make asm`, `make node-asm` и `make node-branch-asm` рассчитаны на машинный код
-ARM64 и на другой архитектуре завершаются с ошибкой. `make probe-misses`, `make probe-branches` и полный замер
-`make measure` идут только на macOS с Xcode, потому что счётчики процессора читает `xctrace`. Полному замеру нужны ещё
-размеры кэшей P- и E-ядер из `sysctl`, то есть процессор Apple Silicon.
+ARM64 и на другой архитектуре завершаются с ошибкой. Команды из строки «Xcode» работают только на macOS: счётчики
+процессора читает `xctrace`. Полному замеру нужны ещё размеры кэшей P- и E-ядер из `sysctl`, то есть процессор Apple
+Silicon.
 
 Все команды собраны в `Makefile`. Список с описаниями показывает `make help`.
 
@@ -120,6 +120,7 @@ jar`. Даже когда JAR актуален, Gradle без демона пр�
 | `make probe` | «Чего мы пока не знаем», «На 100 млн чисел шаг 16 медленнее шага 8: что мы знаем» | проба: что не объясняет медленный шаг 16 | секунды |
 | `make probe-misses` | «Как увидеть: промахи кэша» | промахи L1D при чтении в быстром и медленном режиме шага 128 байт, нужны Xcode и jq | минуты |
 | `make probe-branches` | «Процессор угадывает переход по истории», «Как увидеть самим: процессор», «Цикл с переходом и цикл с cmov в тактах» | счётчики ошибок предсказания и тактов с запретом cmov и по умолчанию, нужны Xcode и jq | минуты |
+| `make probe-weights` | «Контроль: тот же код с весом 3» | шесть счётчиков процессора при обходе массива из 1000 чисел. В режиме `field` цикл получает вес как параметр, а в режиме `static` берёт его из поля `static final`. Нужны Xcode и jq | минуты |
 | `make node-stride` | «В Node.js на 100 млн чисел шаг 32 медленнее шага 16» | каждый N-й элемент, нужен 1 ГБ памяти | секунды |
 | `make branch` | «Отсортируем числа. Ускорится ли цикл с if?», «Почему в Java сортировка не помогла» | `long[]` на 1 млн: случайный и отсортированный, с cmov, с переходом и с тяжёлым телом условия | секунды |
 | `make node-branch` | «Цикл с if до и после сортировки» | в Node сортировка ускоряет цикл с условием | секунды |
@@ -199,6 +200,7 @@ make measure-live
 make measure-vectorized
 make measure-vector-sums
 make measure-weights
+make measure-weight-counters
 make charts
 ```
 

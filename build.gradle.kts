@@ -29,6 +29,8 @@ tasks.test {
     maxHeapSize = "1g"
     // The test of VectorSumBench runs its loops, which use the Vector API
     jvmArgs("--add-modules=jdk.incubator.vector")
+    // WeightProbeTest needs a nonzero weight to detect a skipped call to scoreStatic
+    systemProperty("feature.weight", "5")
 }
 
 tasks.withType<JavaCompile>().configureEach {

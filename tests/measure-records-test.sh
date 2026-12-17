@@ -50,10 +50,20 @@ if [ "$bench" = Bad ] || [ -n "${FAIL:-}" ]; then
 fi
 JAVA
 chmod +x fake-java
-# A stub of Gradle stands for the build of the jar, which some targets run
-printf '#!/bin/sh\nexit 0\n' > gradlew
+# The Gradle stub logs its arguments so the test can check which targets build the JAR.
+# The stub escapes spaces with printf %q to show where each argument ends in the log.
+cat > gradlew << GRADLEW
+#!/bin/bash
+printf -v line '%q ' "\$@"
+echo "\${line% }" >> "$here/gradlew.calls"
+GRADLEW
+# The recipes find the Java stub through JAVA_HOME.
+# Make does not export JAVA here, so each recipe must pass it to the counter script.
+# make_fake clears MAKEFLAGS so the outer make cannot override the test values of JAVA and VARIANTS.
+mkdir -p jdk/bin
+cp fake-java jdk/bin/java
 make_fake() {
-  make -s JAVA="$here/fake-java" "$@" > make.log 2>&1
+  env -u JAVA -u MAKEFLAGS make -s JAVA_HOME="$here/jdk" "$@" > make.log 2>&1
 }
 
 # The first script of Node passes, and the second one prints a line and fails
@@ -317,10 +327,70 @@ chmod +x "$image"
 IMAGE
 chmod +x fake-native-image
 cat > tools/xctrace-counts.sh <<'COUNTS'
-#!/bin/sh
-echo "counts of $1"
+#!/bin/bash
+# The stub escapes spaces with printf %q to show where each argument ends in the log
+printf -v line '%q ' "$@"
+echo "${line% }" >> counter-calls.txt
+echo "counts of $1 in $2 with ${JAVA:-no JAVA}${VARIANTS:+, variants $VARIANTS}"
+# The stub prints two lines so the test can detect a recipe that saves only the last one
+echo "second line of $1"
+[ "$1" != weights ] || [ -z "${WEIGHTS_FAIL:-}" ] || exit 1
 [ "$1" != branches ] || [ -n "${BRANCHES_PASS:-}" ]
 COUNTS
+counted="in build/libs/benchmarks.jar with $here/jdk/bin/java"
+stub_lines() {
+  printf 'counts of %s %s\nsecond line of %s' "$1" "$counted" "$1"
+}
+echo old > results/extra/weight-counters.txt
+WEIGHTS_FAIL=1 VARIANTS=static-3 make_fake measure-weight-counters \
+  && fail "Expected make measure-weight-counters to fail with WEIGHTS_FAIL=1. Got exit status 0."
+holds results/extra/weight-counters.txt old
+# A partial measurement must not mix results from different processors
+echo 'another processor' > results/machine.txt
+: > counter-calls.txt
+VARIANTS=static-3 make_fake measure-weight-counters \
+  && fail "measure-weight-counters succeeded despite the processor mismatch"
+{ grep -qF results/machine.txt make.log && grep -qF 'another processor' make.log; } \
+  || fail "Expected make to report the mismatch in results/machine.txt. Got: $(cat make.log)"
+[ ! -s counter-calls.txt ] \
+  || fail "measure-weight-counters ran the counter script despite the processor mismatch: $(cat counter-calls.txt)"
+holds results/extra/weight-counters.txt old
+rm results/machine.txt
+# probe-weights passes VARIANTS to the script, but measure-weight-counters clears it
+: > gradlew.calls
+: > counter-calls.txt
+VARIANTS=static-3 make_fake measure-weight-counters \
+  || fail "Expected make measure-weight-counters to succeed. Got: $(cat make.log)"
+holds results/extra/weight-counters.txt "$(stub_lines weights)"
+holds counter-calls.txt 'weights build/libs/benchmarks.jar'
+holds gradlew.calls '-q jar'
+# probe-weights shows the counters and keeps all the records
+echo kept > results/extra/weight-counters.txt
+checksums results results/extra > records.sum || fail "Could not compute checksums before make probe-weights"
+: > gradlew.calls
+: > counter-calls.txt
+shown="counts of weights $counted, variants field-3 static-13"
+VARIANTS="field-3 static-13" make_fake probe-weights \
+  || fail "Expected make probe-weights to succeed. Got: $(cat make.log)"
+grep -qxF "$shown" make.log || fail "Expected a line «$shown» from probe-weights. Got: $(cat make.log)"
+holds counter-calls.txt 'weights build/libs/benchmarks.jar'
+holds gradlew.calls '-q jar'
+unchanged records.sum "make probe-weights to preserve the records" results results/extra
+WEIGHTS_FAIL=1 VARIANTS="field-3 static-13" make_fake probe-weights \
+  && fail "Expected make probe-weights to fail with WEIGHTS_FAIL=1. Got exit status 0."
+unchanged records.sum "make probe-weights to preserve the records when the counter script fails" results results/extra
+# A mismatch in results/machine.txt must not prevent probe-weights from calling the counter script
+echo 'another processor' > results/machine.txt
+checksums results results/extra > records.sum || fail "Could not compute checksums before make probe-weights"
+VARIANTS="field-3 static-13" make_fake probe-weights \
+  || fail "Expected make probe-weights to succeed despite the processor mismatch. Got: $(cat make.log)"
+grep -qxF "$shown" make.log \
+  || fail "Expected a line «$shown» from probe-weights despite the processor mismatch. Got: $(cat make.log)"
+(unset VARIANTS; make_fake probe-weights) \
+  || fail "Expected make probe-weights to succeed without VARIANTS. Got: $(cat make.log)"
+grep -qxF "counts of weights $counted" make.log \
+  || fail "Expected a line «counts of weights $counted» from probe-weights without VARIANTS. Got: $(cat make.log)"
+unchanged records.sum "make probe-weights to preserve the records despite the processor mismatch" results results/extra
 mkdir sysctl-stub
 printf '#!/bin/sh\necho "$*"\n' > sysctl-stub/sysctl
 chmod +x sysctl-stub/sysctl
@@ -337,17 +407,19 @@ holds results/extra/overlap-probe.txt 'new passes'
 holds results/extra/steady.txt 'new output'
 holds results/extra/native.txt 'new image of toggles-native'
 holds results/extra/native-baked.txt 'new image of toggles-native-baked'
-holds results/extra/l1d-misses.txt 'counts of l1d'
+holds results/extra/l1d-misses.txt "$(stub_lines l1d)"
 holds results/extra/branch-misses.txt old
 echo old > results/extra/StrideVectorized.json
 echo old > results/extra/VectorSums.json
 echo old > results/extra/ToggleWeights.json
+echo old > results/extra/weight-counters.txt
 BRANCHES_PASS=1 PATH="$here/sysctl-stub:$PATH" make_fake -o check-tools -o demo-trace -o probe-gc measure-extra \
   NATIVE_IMAGE="$here/fake-native-image" || fail "measure-extra with passing counters: $(cat make.log)"
-holds results/extra/branch-misses.txt 'counts of branches'
+holds results/extra/branch-misses.txt "$(stub_lines branches)"
 holds results/extra/StrideVectorized.json '[ { "jvm" : "java", "new" : true } ]'
 holds results/extra/VectorSums.json '[ { "jvm" : "java", "new" : true } ]'
 holds results/extra/ToggleWeights.json '[ { "jvm" : "java", "new" : true } ]'
+holds results/extra/weight-counters.txt "$(stub_lines weights)"
 rm results/machine.txt
 
 # A full measurement checks its tools before the first of its parts runs

@@ -4,13 +4,17 @@
 # The script needs Xcode with xctrace and jq. It does not need root.
 #   l1d       loads that missed the first level data cache, variants of MissProbe, mode L1D Miss Sampling
 #   branches  mispredicted conditional branches, variants of BranchProbe, mode Discarded Sampling
-# Usage: xctrace-counts.sh l1d|branches <jar> [passes]
+#   weights   six processor events for WeightProbe, selected in manual mode
+# Usage: xctrace-counts.sh l1d|branches|weights <jar> [passes]
 # The rows go to the standard output, the traces to a new directory in build/.
-# The mode branches runs every variant twice, with the given number of passes and with twice as many.
-# It prints a row for each run.
-# The generator divides the difference of the counts by the number of extra iterations of the longer run.
-# The result estimates the cycles and the mispredicted branches per element.
+# In branches and weights mode, the script prints one row for N passes and another for 2N passes per variant.
+# For branches, the chart generator subtracts the first row from the second.
+# It divides the extra cycles and branch misses by the extra iterations to estimate both counts per element.
 # The start of the JVM and the preparation of the data cancel only as far as the two runs spend the same on them.
+# In weights mode, the script sums the counters for each thread of the launched process
+# across samples from performance cores. It prints the totals for the thread with the most cycles.
+# Background load can shift samples to other threads and lower the counts per iteration.
+# Compare the instruction count per element with the loop listing before using the results.
 # The variable VARIANTS replaces the list of the variants.
 # The chains chain, chain-neighbour and chain-neighbour-every-64 are not in the default list of l1d
 # because the recording of a chain once did not end and grew to 10 GB.
@@ -21,7 +25,7 @@
 set -o pipefail
 
 usage() {
-  echo "Использование: xctrace-counts.sh l1d|branches <jar> [число проходов]" >&2
+  echo "Использование: xctrace-counts.sh l1d|branches|weights <jar> [число проходов]" >&2
   exit 2
 }
 
@@ -59,6 +63,20 @@ case $mode in
     title="Discarded Sampling"
     metric="Incorrectly-predicted Conditional Branches"
     column="branch misses"
+    ;;
+  weights)
+    passes=${3:-2000000}
+    # The second run of a variant makes twice as many passes
+    max_passes=$((max_int / 2))
+    # A variant has the form <source>-<weight>
+    known="field-3 static-1 static-2 static-3 static-5 static-7 static-9 static-11 static-13"
+    variants=${VARIANTS:-$known}
+    probe=meetup.jit.WeightProbe
+    heap=1g
+    # Keep the column labels in the order of the events so each count gets the right label
+    events="FIXED_CYCLES FIXED_INSTRUCTIONS RETIRE_UOP MAP_STALL_DISPATCH BRANCH_MISPRED_NONSPEC"
+    events+=" L1D_CACHE_MISS_LD_NONSPEC"
+    columns="cycles|instructions|uops|cycles stalled at dispatch|branch misses|L1D load misses"
     ;;
   *)
     usage
@@ -121,11 +139,54 @@ stop_probes() {
 }
 trap stop_probes EXIT
 
-# Takes the options of the CPU Counters template and sets in them the counting mode of the requested events
-xcrun xctrace record --template 'CPU Counters' --show-recording-options \
-  | jq --arg counting "$counting" --arg title "$title" \
-    '."CPU Counters".selectedCountingMode = {"analysisMode": "bottleneck", "countingMode": $counting}
-     | ."CPU Counters".selectedCountingModeDisplayName = $title' > "$work/options.json" || exit 1
+# The CPU Counters template in Xcode 27 expects a Base64-encoded keyed archive for each event.
+# This function builds an XRCountersSetupEventOrFormula archive from the event name in /usr/share/kpep.
+event_archive() {
+  local event=$1
+  base64 << ARCHIVE | tr -d '\n'
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>\$archiver</key><string>NSKeyedArchiver</string>
+<key>\$version</key><integer>100000</integer>
+<key>\$top</key><dict><key>root</key><dict><key>CF\$UID</key><integer>1</integer></dict></dict>
+<key>\$objects</key><array>
+<string>\$null</string>
+<dict>
+<key>\$class</key><dict><key>CF\$UID</key><integer>3</integer></dict>
+<key>_displayName</key><dict><key>CF\$UID</key><integer>2</integer></dict>
+<key>_aliasOrMnemonic</key><dict><key>CF\$UID</key><integer>2</integer></dict>
+<key>_mnemonic</key><dict><key>CF\$UID</key><integer>2</integer></dict>
+<key>_explanation</key><dict><key>CF\$UID</key><integer>0</integer></dict>
+<key>_formulaText</key><dict><key>CF\$UID</key><integer>0</integer></dict>
+<key>_formulaEvaluator</key><dict><key>CF\$UID</key><integer>0</integer></dict>
+<key>_beingEdited</key><false/>
+</dict>
+<string>$event</string>
+<dict>
+<key>\$classname</key><string>XRCountersSetupEventOrFormula</string>
+<key>\$classes</key><array><string>XRCountersSetupEventOrFormula</string><string>NSObject</string></array>
+</dict>
+</array>
+</dict></plist>
+ARCHIVE
+}
+
+# In weights mode the script selects individual events. The other modes use a preset.
+if [ "$mode" = weights ]; then
+  archives='[]'
+  for event in $events; do
+    archives=$(jq -c --arg archive "$(event_archive "$event")" '. + [$archive]' <<< "$archives") || exit 1
+  done
+  xcrun xctrace record --template 'CPU Counters' --show-recording-options \
+    | jq --argjson archives "$archives" \
+      '."CPU Counters".configurationType = {"manual": {}} | ."CPU Counters".allEventsAndFormulas = $archives' \
+      > "$work/options.json" || exit 1
+else
+  xcrun xctrace record --template 'CPU Counters' --show-recording-options \
+    | jq --arg counting "$counting" --arg title "$title" \
+      '."CPU Counters".selectedCountingMode = {"analysisMode": "bottleneck", "countingMode": $counting}
+       | ."CPU Counters".selectedCountingModeDisplayName = $title' > "$work/options.json" || exit 1
+fi
 
 # Records one run of the probe into the trace $work/<name>.trace and then stops the probe if it still runs.
 # The arguments are the name of the recording, the first argument of the probe, its number of passes and the JVM flags.
@@ -169,6 +230,115 @@ record() {
   return "$stopped"
 }
 
+# Prints the counter totals for one run in weights mode.
+# On a retry, name includes the .retry suffix, but run keeps the original name for diagnostics.
+# The script reads each counter as the change since the preceding sample on the same core.
+# Repeated XML elements refer to their first occurrence by ID.
+event_sums() {
+  local name=$1 variant=$2 run=$3 iterations=$4
+  local trace="$work/$name.trace" log="$work/$name.export.log" table="$work/$name.counters.xml" toc pid
+  if ! toc=$(xcrun xctrace export --input "$trace" --toc 2> "$log"); then
+    echo "Запуск $run: не удалось выгрузить оглавление трассы $trace. См. $log" >&2
+    exit 1
+  fi
+  # The script reads the probe PID from the table of contents to exclude samples from other processes
+  pid=$(grep -o '<process [^>]*type="launched"[^>]*>' <<< "$toc" | grep -o ' pid="[0-9]*"' | tr -dc '0-9')
+  if [ -z "$pid" ]; then
+    echo "Запуск $run: не удалось найти PID запущенного процесса в оглавлении трассы $trace" >&2
+    exit 1
+  fi
+  # The script checks that the export succeeded before running awk to avoid printing totals from a partial table
+  if ! xcrun xctrace export --input "$trace" \
+    --xpath '/trace-toc/run[@number="1"]/data/table[@schema="counters-profile"]' > "$table" 2> "$log"; then
+    echo "Запуск $run: не удалось выгрузить таблицу счётчиков из трассы $trace. См. $log" >&2
+    exit 1
+  fi
+  sed 's/<row>/\n<row>/g' "$table" \
+    | awk -v variant="$variant" -v run="$run" -v iterations="$iterations" -v columns="$columns" -v pid="$pid" '
+        # Reads fmt from the element or looks it up by ID for a reference
+        function label(tag, known,    token, id, text) {
+          if (!match($0, "<" tag " (id=\"[0-9]+\" fmt=\"[^\"]*\"|ref=\"[0-9]+\")")) {
+            return ""
+          }
+          token = substr($0, RSTART, RLENGTH)
+          id = token
+          if (token ~ / ref=/) {
+            gsub(/[^0-9]/, "", id)
+            if (!(id in known)) {
+              broken = "не найден элемент " tag " с id=" id
+              exit 1
+            }
+            return known[id]
+          }
+          sub(/^[^"]*"/, "", id)
+          sub(/".*/, "", id)
+          text = token
+          sub(/.* fmt="/, "", text)
+          sub(/"$/, "", text)
+          known[id] = text
+          return text
+        }
+        BEGIN {
+          events = split(columns, column, "|")
+        }
+        /^<row>/ {
+          thread = label("thread", threads)
+          core = label("core", cores)
+          if (match($0, /<pmc-events id="[0-9]+" fmt="[^"]*">[0-9 ]+</)) {
+            values = substr($0, RSTART, RLENGTH - 1)
+            id = values
+            sub(/^[^"]*"/, "", id)
+            sub(/".*/, "", id)
+            sub(/.*>/, "", values)
+            counts[id] = values
+          } else if (match($0, /<pmc-events ref="[0-9]+"\/>/)) {
+            id = substr($0, RSTART, RLENGTH)
+            gsub(/[^0-9]/, "", id)
+            if (!(id in counts)) {
+              broken = "не найден элемент pmc-events с id=" id
+              exit 1
+            }
+            values = counts[id]
+          } else {
+            # A row without counters can still define a thread for later samples
+            next
+          }
+          if (index(thread, ", pid: " pid ")") == 0 || core ~ /\(E Core\)/) {
+            next
+          }
+          found = split(values, value, " ")
+          if (found != events) {
+            broken = "ожидалось значений счётчиков: " events ", получено: " found
+            exit 1
+          }
+          for (i = 1; i <= events; i++) {
+            sum[thread, i] += value[i]
+          }
+          sampled[thread] = 1
+        }
+        END {
+          if (broken == "") {
+            for (thread in sampled) {
+              if (busiest == "" || sum[thread, 1] > sum[busiest, 1]) {
+                busiest = thread
+              }
+            }
+            if (busiest == "") {
+              broken = "нет выборок со счётчиками для процесса с PID " pid " на производительных ядрах"
+            }
+          }
+          if (broken != "") {
+            print "Запуск " run ": не удалось прочитать счётчики: " broken > "/dev/stderr"
+            exit 1
+          }
+          printf "  %-28s %12d iterations", variant, iterations
+          for (i = 1; i <= events; i++) {
+            printf " %14.0f %s", sum[busiest, i], column[i]
+          }
+          printf "\n"
+        }' || exit 1
+}
+
 # Records one run of the probe and prints its row. The arguments are the variant and the number of passes.
 count() {
   local variant=$1 runs=$2
@@ -178,6 +348,13 @@ count() {
     # The name of a variant is the code that C2 is expected to make and the order of the data
     argument=${variant#*-}
     [ "${variant%-*}" = branch ] && flags=(-XX:ConditionalMoveLimit=0)
+  fi
+  if [ "$mode" = weights ]; then
+    run=$variant-$runs
+    argument=${variant%-*}
+    # Keep Scoring.score and Scoring.scoreStatic as separate calls so their loops can be compared with C2 listings
+    flags=("-Dfeature.weight=${variant#*-}" -XX:CompileCommand=quiet)
+    flags+=("-XX:CompileCommand=dontinline,meetup.jit.Scoring::score*")
   fi
 
   local name=$run
@@ -192,6 +369,10 @@ count() {
   if ! [[ $iterations =~ ^[1-9][0-9]*$ ]]; then
     echo "Число итераций запуска $run должно быть целым больше нуля: '$iterations'" >&2
     exit 1
+  fi
+  if [ "$mode" = weights ]; then
+    event_sums "$name" "$variant" "$run" "$iterations"
+    return
   fi
 
   # Sums of the metrics over all the rows of the process: the name of a metric is the second string of a row
@@ -275,7 +456,7 @@ count() {
 
 for variant in $variants; do
   count "$variant" "$passes"
-  if [ "$mode" = branches ]; then
+  if [ "$mode" != l1d ]; then
     count "$variant" $((passes * 2))
   fi
 done
