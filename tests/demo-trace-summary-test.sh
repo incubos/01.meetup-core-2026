@@ -4,6 +4,8 @@
 # For each condition of the choice of the log lines at the end of the summary the logs have a line that fails only
 # that condition. After the last binding the log of the inline cache has a line about scoreDynamic and a line about
 # another method, so a count that skips the first one or takes the second one differs from the expected count.
+# The log resets the OSR version of scoreDynamic from compilation 308 at 12.195 s and has no reset of the one from
+# compilation 251, so a count of resets that does not tell the two versions apart is wrong for one of them.
 set -u -o pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 # The script writes a file next to the logs, so it gets a copy of them

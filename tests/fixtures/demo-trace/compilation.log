@@ -44,6 +44,7 @@
 <make_not_entrant thread='3843' reason='marked for deoptimization' compile_id='252' compiler='c2' level='4' stamp='3.192'/>
 <make_not_entrant thread='3843' reason='marked for deoptimization' compile_id='280' compiler='c2' level='4' stamp='9.189'/>
 <make_not_entrant thread='3843' reason='marked for deoptimization' compile_id='310' compiler='c2' level='4' stamp='12.192'/>
+<make_not_entrant thread='3843' reason='marked for deoptimization' compile_id='308' compile_kind='osr' compiler='c2' level='4' stamp='12.195'/>
 <make_not_entrant thread='3843' reason='marked for deoptimization' compile_id='307' compile_kind='osr' compiler='c2' level='4' stamp='9.195'/>
 <make_not_entrant thread='3843' reason='marked for deoptimization' compile_id='293' compiler='c2' level='4' stamp='9.193'/>
 <make_not_entrant thread='3843' reason='marked for deoptimization' compile_id='400' compiler='c2' level='4' stamp='9.192'/>
