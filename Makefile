@@ -393,6 +393,11 @@ demo-trace: $(JAR) ## Компилятор: демо с журналами HotSp
 	@grep -B1 -F '>>> feature.weight -> 0' $(TRACE)/demo.txt | grep -qE 't= +9[.,]0 ' \
 		|| { echo "В $(TRACE)/demo.txt перед переключением веса на 0 нет отчёта на отметке 9,0 с:" \
 		"окно до 9,5 с началось позже и короче 0,5 с. Повторите make demo-trace" >&2; exit 1; }
+# The summary starts with the reports that end the slow window and the next one
+	@for mark in 9,5 10,0; do \
+		grep -qE "t= +$${mark%,*}[.,]$${mark#*,} " $(TRACE)/demo.txt || { echo "В $(TRACE)/demo.txt нет отчёта" \
+			"на отметке $$mark с: отчёт вышел позже. Повторите make demo-trace" >&2; exit 1; }; \
+	done
 	@set -e -o pipefail; { grep -E 't= +9[.,]5 ' $(TRACE)/demo.txt; grep -E 't= +10[.,]0 ' $(TRACE)/demo.txt; \
 		tools/demo-trace-summary.sh $(TRACE); } | tee $(TRACE)/summary.txt
 

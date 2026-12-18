@@ -60,6 +60,22 @@ $window"; then
     || { echo "FAIL  make demo-trace with a late report: $(cat "$logs/make.log")"; exit 1; }
 done
 echo "OK    make demo-trace keeps the window that ends at 9.5 s only after the report of 9.0 s"
+# A late report after the switch leaves no report of 9.5 s or of 10.0 s, and the message names the missing one
+for mark in 9,5 10,0; do
+  case $mark in
+    9,5) late=${window/t=  9.5 с/t=  9.6 с} ;;
+    *) late=${window/t= 10.0 с/t= 10.1 с} ;;
+  esac
+  if trace "t=  9.0 с  weight=3        56,659.6 нс/вызов
+$switch
+$late"; then
+      echo "FAIL  make demo-trace passes without the report of $mark s"
+      exit 1
+  fi
+  grep -qF "нет отчёта на отметке $mark с" "$logs/make.log" \
+    || { echo "FAIL  make demo-trace without the report of $mark s: $(cat "$logs/make.log")"; exit 1; }
+done
+echo "OK    make demo-trace names a missing report of the window"
 # A failed run of the demo shows the end of its log and names the files
 if DEMO_FAILS=1 trace ''; then
     echo "FAIL  make demo-trace passes with a failing JVM"
