@@ -6,6 +6,9 @@
 # another method, so a count that skips the first one or takes the second one differs from the expected count.
 # The log resets the OSR version of scoreDynamic from compilation 308 at 12.195 s and has no reset of the one from
 # compilation 251, so a count of resets that does not tell the two versions apart is wrong for one of them.
+# The task of compilation 251 has no dependency on the target of a call site, the task of 252 has one such line twice,
+# and the task of 280 has two different targets and a dependency of another type, so a count that takes the lines
+# of another task, counts repeated lines or counts other types differs from the expected one.
 set -u -o pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 # The script writes a file next to the logs, so it gets a copy of them

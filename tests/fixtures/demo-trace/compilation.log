@@ -15,7 +15,6 @@
 <nmethod compile_id='309' compiler='c2' level='4' size='4096' address='0x0000000100006000' method='meetup.jit.Scoring scoreDynamic ([J)J' stamp='9.192'/>
 <nmethod compile_id='311' compiler='c2' level='4' size='4096' address='0x000000010000a000' method='meetup.jit.Scoring scoreDynamic ([J)J' stamp='9.350'/>
 <task compile_id='251' method='meetup.jit.Scoring scoreDynamic ([J)J' bytes='49' stamp='0.100'>
-<dependency type='call_site_target_value' x0='1425' x='1437'/>
 </task>
 <task compile_id='311' method='meetup.jit.Scoring scoreDynamic ([J)J' bytes='49' stamp='0.100'>
 <dependency type='call_site_target_value' x0='1425' x='1437'/>
@@ -25,9 +24,12 @@
 </task>
 <task compile_id='252' method='meetup.jit.Scoring scoreDynamic ([J)J' bytes='49' stamp='0.100'>
 <dependency type='call_site_target_value' x0='1425' x='1437'/>
+<dependency type='call_site_target_value' x0='1425' x='1437'/>
 </task>
 <task compile_id='280' method='meetup.jit.Scoring scoreDynamic ([J)J' bytes='49' stamp='0.100'>
 <dependency type='call_site_target_value' x0='1425' x='1437'/>
+<dependency type='call_site_target_value' x0='1425' x='1440'/>
+<dependency type='leaf_type' ctxk='1450'/>
 </task>
 <task compile_id='293' method='meetup.jit.Scoring scoreDynamic ([J)J' bytes='49' stamp='0.100'>
 <dependency type='call_site_target_value' x0='1425' x='1437'/>

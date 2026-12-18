@@ -1,6 +1,6 @@
-OSR-версия scoreDynamic от C2: компиляция 251, установлена на 0.196 с, сбросов: 0, зависимостей call_site_target_value: 1
+OSR-версия scoreDynamic от C2: компиляция 251, установлена на 0.196 с, сбросов: 0, зависимостей call_site_target_value: 0
 OSR-версия scoreDynamic от C2: компиляция 308, установлена на 9.192 с, сбросов: 1, зависимостей call_site_target_value: 1
-Обычные версии scoreDynamic от C2, зависимостей call_site_target_value у каждой: 1 1 1 1 1 1 1
+Обычные версии scoreDynamic от C2, зависимостей call_site_target_value у каждой: 1 2 1 1 1 1 1
 секунда JVM   событий интерпретатора   строк барьера входа
           0                        1                     0
           9                        2                     4
