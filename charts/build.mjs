@@ -1819,7 +1819,7 @@ charts['09-list-sum-times'] = () => {
     sorted, inOrder);
   // The notes of the slide say that the long[] of the same length did not get slower after the sort
   const arraySorted = localityMs('primitiveSum', 'SORTED');
-  expect('09', arraySorted < array * 1.1, 'после сортировки обход long[] занимает меньше 110 % времени до сортировки',
+  expect('09', arraySorted < array * 1.05, 'после сортировки обход long[] занимает меньше 105 % времени до сортировки',
     arraySorted, array);
   const objects = ['объекты в порядке создания', 'объекты после сортировки']
     .map(label => nodePassMs('09', label, 'Настройки по умолчанию'));

@@ -612,6 +612,8 @@ const quoteUnknownSecondSlide = named('quote unknown second slide title on two l
   text => `${text}\nСлайды «${talkHeading.replace(/^# /, '')}» и «${UNKNOWN_SLIDE.replace(' ', '\n')}».\n`);
 
 const slower = time => time * 1.4;
+// Slower by 7 %: within the old bound of 110 % and past the bound of 105 %
+const sevenPercentSlower = time => time * 1.07;
 // Moves the last event of the interpreter in the timeline of make demo-trace to a time after the last binding
 const lastEventAfter = seconds => named(`last event ${seconds} s after binding`, text => {
   const bound = [...text.matchAll(/^ +([\d.]+) с {2}scoreDynamic: вызов из .*, привязан к интерпретатору$/gm)]
@@ -1190,6 +1192,10 @@ const cases = [
   { file: 'results/jmh/LocalityBench.json',
     changes: [retimed('sumIfLargeBranchy', { order: 'SORTED_THEN_YOUNG_GC', size: '10000000' }, fiveTimesSlower)],
     expected: 'обход в порядке добавления более чем втрое дольше обхода после сортировки', args: ['11'] },
+  // After the sort the long[] takes 7 % longer, while the notes say that the sort did not slow it down
+  { file: 'results/jmh/LocalityBench.json',
+    changes: [retimed('primitiveSum', { order: 'SORTED', size: '10000000' }, sevenPercentSlower)],
+    expected: 'после сортировки обход long[] занимает меньше 105 % времени до сортировки', args: ['09'] },
   // One case changes the measured ratio for 10,000 objects. The other changes the ratio in the speaker notes.
   { file: 'results/jmh/LocalityBench.json', changes: [retimed('sum', { order: 'SORTED', size: '10000' }, slower)],
     expected: noted },
