@@ -2,6 +2,7 @@
 # A stub of the JVM for make demo-trace. It copies the logs of this directory to the paths that the options name
 # and prints the tiered log to the standard error.
 # To the standard output it prints the reports of the demo from REPORTS, or the reports of a demo on time.
+# With DEMO_FAILS set it ends with an error after the tiered log, as a JVM that refuses an option would.
 fixtures=$(cd "$(dirname "$0")" && pwd)
 for arg in "$@"; do
   case $arg in
@@ -11,6 +12,10 @@ for arg in "$@"; do
   esac
 done
 cat "$fixtures/tiered.log" >&2
+if [ -n "${DEMO_FAILS:-}" ]; then
+  echo 'Error: the stub of the JVM refuses to start' >&2
+  exit 1
+fi
 printf '%s\n' "${REPORTS:-t=  9.0 с  weight=3        56,659.6 нс/вызов
 >>> feature.weight -> 0
 t=  9.5 с  weight=0        83,429.5 нс/вызов

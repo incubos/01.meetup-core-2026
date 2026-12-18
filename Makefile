@@ -382,7 +382,9 @@ demo-trace: $(JAR) ## Компилятор: демо с журналами HotSp
 		-XX:+PrintTieredEvents -XX:+DisplayVMOutputToStderr \
 		-Xlog:inlinecache=trace:file=$(TRACE)/inlinecache.log:uptime \
 		-Xlog:nmethod+barrier=trace:file=$(TRACE)/osr.log:uptime \
-		-cp $(JAR) meetup.jit.ToggleLiveDemo 100000 12 > $(TRACE)/demo.txt 2> $(TRACE)/tiered.log
+		-cp $(JAR) meetup.jit.ToggleLiveDemo 100000 12 > $(TRACE)/demo.txt 2> $(TRACE)/tiered.log \
+		|| { tail -n 20 $(TRACE)/tiered.log >&2; echo "Демо завершилось с ошибкой: выше конец $(TRACE)/tiered.log," \
+			"вывод демо в $(TRACE)/demo.txt" >&2; exit 1; }
 	@for log in inlinecache tiered; do \
 		test -s $(TRACE)/$$log.log || { echo "Журнала $(TRACE)/$$log.log нет или он пуст" >&2; exit 1; }; \
 	done

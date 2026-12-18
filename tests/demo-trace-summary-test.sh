@@ -57,3 +57,12 @@ $window"; then
     || { echo "FAIL  make demo-trace with a late report: $(cat "$logs/make.log")"; exit 1; }
 done
 echo "OK    make demo-trace keeps the window that ends at 9.5 s only after the report of 9.0 s"
+# A failed run of the demo shows the end of its log and names the files
+if DEMO_FAILS=1 trace ''; then
+    echo "FAIL  make demo-trace passes with a failing JVM"
+    exit 1
+fi
+grep -qF 'Error: the stub of the JVM refuses to start' "$logs/make.log" \
+  && grep -qF "выше конец $logs/trace/tiered.log, вывод демо в $logs/trace/demo.txt" "$logs/make.log" \
+  || { echo "FAIL  make demo-trace hides the failure of the JVM: $(cat "$logs/make.log")"; exit 1; }
+echo "OK    make demo-trace shows the end of the log of a failed demo"
