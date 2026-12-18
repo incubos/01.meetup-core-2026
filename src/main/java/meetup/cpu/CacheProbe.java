@@ -60,7 +60,8 @@ public final class CacheProbe {
     /**
      * A period so long that no pass reaches it: the extra read never happens.
      */
-    private static final int NEVER = 1 << 30;
+    @VisibleForTesting
+    static final int NEVER = 1 << 30;
 
     private static final int EVERY_64 = 64;
 
@@ -72,7 +73,8 @@ public final class CacheProbe {
     /**
      * The number of longs of the large array, the same as the large array of {@link StrideBench}: 800 MB.
      */
-    private static final int LARGE_LONGS = 100_000_000;
+    @VisibleForTesting
+    static final int LARGE_LONGS = 100_000_000;
 
     private static final String LARGE_IN_TITLE = LARGE_LONGS / 1_000_000 + " million longs";
 
