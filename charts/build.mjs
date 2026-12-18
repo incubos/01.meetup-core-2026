@@ -2740,6 +2740,13 @@ function voteOptions(title) {
   const found = slideRanges().map(([start, end]) => rows.slice(start, end)).filter(slide => slide.includes(title));
   if (found.length !== 1) throw new Error(`Слайдов с заголовком «${title}»: ${found.length}`);
   const listed = found[0].filter(row => /^\s*[-*] /.test(row));
+  // A line right after an item would continue its text, so the generator would check only a part of the option
+  const continued = found[0].find((row, i) => i > 0 && /^\s*[-*] /.test(found[0][i - 1]) && row.trim() !== ''
+    && !/^\s*[-*] /.test(row));
+  if (continued !== undefined) {
+    throw new Error(`На слайде «${title}» строка после варианта ответа продолжает его: «${continued}».`
+      + ' Отделите список пустой строкой');
+  }
   const options = listed.map(row => {
     const option = row.match(/^- \*\*([A-D])\*\* (.+)$/);
     if (!option) throw new Error(`На слайде «${title}» строка списка не вариант ответа: «${row}»`);
@@ -5048,9 +5055,12 @@ function slideIndex() {
   // A Markdown image or an img tag. The text of the image may hold escaped brackets and pairs of brackets nested up to
   // three deep. The names of the tag and of the attribute may be in any case. The attributes of the tag may stand on
   // several lines, = may have spaces around it, and the value may stand in either quotes or in none.
+  // A value in quotes may hold >, as in markdown-it, which passes such a tag to the slide.
   const label = [1, 2, 3].reduce(inner => String.raw`(?:\\.|[^[\]\\]|\[${inner}\])*`, String.raw`(?:\\.|[^[\]\\])*`);
+  const value = String.raw`(?:"[^"]*"|'[^']*'|[^\s"'=<>\`]+)`;
+  const attribute = String.raw`\s+(?!src\s*=)[a-z_:][\w:.-]*(?:\s*=\s*${value})?`;
   const picture = new RegExp(String.raw`!\[${label}\]\(([^)]+)\)`
-    + String.raw`|<img\s(?:[^>]*?\s)?src\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))`, 'gi');
+    + String.raw`|<img(?:${attribute})*\s+src\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>\`]+))`, 'gi');
   slideRanges().forEach(([start, end], i) => {
     let title = '';
     let open = null;

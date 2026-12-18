@@ -982,6 +982,9 @@ const cases = [
       + `- **C** Примерно в ${20 * stride} раз`]], expected: 'не подтверждает ни одного варианта' },
   { file: slides, changes: [['\n- **B** Примерно в 4 раза\n- **C** Примерно в 2 раза', '']],
     expected: 'меньше двух вариантов ответа' },
+  // The next line continues the text of the option
+  { file: slides, changes: [['- **D** В миллионы раз\n', '- **D** В миллионы раз\n  медленнее\n']],
+    expected: 'строка после варианта ответа продолжает его: «  медленнее»' },
   { file: slides, changes: [['<div class="answer">Ответ: C</div>',
     '<div class="answer">Ответ: C</div>\n<div class="answer">Ответ: B</div>']],
     expected: 'каждый слайд результата называет один ответ' },
@@ -1617,6 +1620,13 @@ const cases = [
   { file: slides, changes: [['src="charts/09-list-sum-times.2.svg"', 'src = "charts/09-list-sum-times.7.svg"']],
     expected: `${undrawn}: slides/charts/09-list-sum-times.7.svg` },
   { file: slides, changes: [['src="charts/09-list-sum-times.2.svg"', 'src=charts/09-list-sum-times.7.svg']],
+    expected: `${undrawn}: slides/charts/09-list-sum-times.7.svg` },
+  // An attribute before src holds > in its quotes
+  { file: slides,
+    changes: [['src="charts/09-list-sum-times.2.svg"', 'alt="v >= 1" src="charts/09-list-sum-times.7.svg"']],
+    expected: `${undrawn}: slides/charts/09-list-sum-times.7.svg` },
+  { file: slides,
+    changes: [['src="charts/09-list-sum-times.2.svg"', "alt='a > b' src='charts/09-list-sum-times.7.svg'"]],
     expected: `${undrawn}: slides/charts/09-list-sum-times.7.svg` },
   { file: slides, changes: [['<img data-marpit-fragment src="charts/09-list-sum-times.2.svg">',
     '<img data-marpit-fragment\n  src="charts/09-list-sum-times.7.svg">']],
