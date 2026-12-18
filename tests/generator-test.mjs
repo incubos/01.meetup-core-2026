@@ -1558,6 +1558,16 @@ const cases = [
   // The element read again is overwritten before the addition takes it
   { file: 'results/extra/asm-v8-with-branch.s', changes: [['+0xe0: add x9, x4, x5', '+0xe0: ldr w8, [x9, x8, lsl #2]'],
     ['+0xe4: ldr w8, [x9, x8, lsl #2]', '+0xe4: mov w8, w6']], expected: branchClaim },
+  // The first read writes its index, so the second one takes another element
+  { file: 'results/extra/asm-v8-with-branch.s',
+    changes: [['+0xd4: ldr w9, [x9, x8, lsl #2]', '+0xd4: ldr w8, [x9, x8, lsl #2]'],
+    ['+0xd8: cmp w9, #0x80 (128)', '+0xd8: cmp w8, #0x80 (128)']], expected: branchClaim },
+  // The second read takes the element of another array, or the first read overwrites a part of the start of the array
+  { file: 'results/extra/asm-v8-with-branch.s', changes: [['+0xe0: add x9, x4, x5', '+0xe0: add x9, x4, x10']],
+    expected: branchClaim },
+  { file: 'results/extra/asm-v8-with-branch.s',
+    changes: [['+0xd4: ldr w9, [x9, x8, lsl #2]', '+0xd4: ldr w5, [x9, x8, lsl #2]'],
+    ['+0xd8: cmp w9, #0x80 (128)', '+0xd8: cmp w5, #0x80 (128)']], expected: branchClaim },
   // In fromParam the first and writes the mask, so the next and takes another mask
   { file: 'results/extra/asm-v8-from-param.s',
     changes: [['+0x114: and w13, w12, w10', '+0x114: and w10, w12, w10'],
@@ -1571,6 +1581,16 @@ const cases = [
     changes: [['+0x114: and w13, w12, w10', '+0x114: and w14, w12, w10'],
       ['+0x120: eor w6, w6, w13', '+0x120: eor w6, w6, w14']],
     expected: maskClaim },
+  // and takes the element before the last step of mix, or a step of mix shifts by another number of bits
+  { file: 'results/extra/asm-v8-from-param.s',
+    changes: [['+0x110: eor w12, w12, w12, lsr #16', '+0x110: and w13, w12, w10'],
+      ['+0x114: and w13, w12, w10', '+0x114: eor w12, w12, w12, lsr #16']],
+    expected: maskClaim },
+  { file: 'results/extra/asm-v8-from-param.s',
+    changes: [['+0x108: eor w12, w12, w12, lsr #13', '+0x108: eor w12, w12, w12, lsr #12']], expected: maskClaim },
+  // A multiplication of mix takes another register instead of the element
+  { file: 'results/extra/asm-v8-from-param.s',
+    changes: [['+0x104: mul w12, w12, w7', '+0x104: mul w12, w13, w7']], expected: maskClaim },
   // In doubles 1.12 * 1.25 is 1.4000000000000001, so the check 1.40 < 1.12 * 1.25 wrongly passes
   { file: 'results/extra/v8-branch-log.txt', changes: [steady(after(/(случайный, без if +)[\d.]+/, '1.12')),
     steady(after(/(отсортированный, без if +)[\d.]+/, '1.40'))],
@@ -2082,6 +2102,20 @@ const cases = [
   // csel picks the element instead of the earlier sum
   { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
     changes: [['+0xc4: csel x16, x16, x1, lt', '+0xc4: csel x16, x17, x1, lt']], expected: cmovClaim('случайных') },
+  // A load overwrites the new sum before csel picks it, or an instruction overwrites the earlier sum before csel
+  { file: 'results/extra/asm-sum-cmov-sorted.s', fixture: cmovFixture,
+    changes: [['+0xa8: ldr x17, [x2, #0x18]', '+0xa8: ldp x17, x1, [x2, #0x18]']],
+    expected: cmovClaim('отсортированных') },
+  { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
+    changes: [['+0xb8: movk x8, #8, lsl #16', '+0xb8: mov x16, x8']], expected: cmovClaim('случайных') },
+  // On one way to csel an instruction overwrites the earlier sum, and a jump on the counter skips it on the other way
+  { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
+    changes: [['+0xb4: mov x8, #0x3e8', '+0xb4: cmp w11, w12'], ['+0xb8: movk x8, #8, lsl #16', '+0xb8: b.lt #+0xc0'],
+      ['+0xbc: cmp x17, x8', '+0xbc: mov x16, x17']],
+    expected: cmovClaim('случайных') },
+  // add takes the threshold instead of the element
+  { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
+    changes: [['+0xb0: add x1, x16, x17', '+0xb0: add x1, x16, x8']], expected: cmovClaim('случайных') },
   // The main loop moves its counter with adds, which sets flags
   { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
     changes: [['+0x150: add w11, w11, #8', '+0x150: adds w11, w11, #8']], expected: cmovClaim('случайных') },
@@ -2143,6 +2177,10 @@ const cases = [
     (_, register, offset) => `ldr ${register}, [x16, #${parseInt(offset, 16)}]`)]], expected: null },
   // The loop over the rest of the array loses its addition
   { ...ifListing, changes: [['+0x19c: add x0, x0, x11', '+0x19c: nop']], expected: ifClaim },
+  // An addition behind the jump takes the threshold instead of the element
+  { ...ifListing, changes: [['+0xcc: add x0, x0, x17', '+0xcc: add x0, x0, x8']], expected: ifClaim },
+  // The heavy body adds the multiplier instead of the mixed element
+  { ...mixedListing, changes: [['+0xd8: add x0, x15, x0', '+0xd8: add x0, x2, x0']], expected: mixedClaim },
   { ...ifListing, changes: [['+0x74: nop', '+0x74: csel x0, x0, x1, lt']],
     expected: 'при запрете cmov csel для суммы нет' },
   // In the main loop of the heavy body the multiplication runs whatever the element is
