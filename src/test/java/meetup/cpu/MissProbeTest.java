@@ -15,8 +15,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 /**
  * Checks that a pass of every loop of {@link MissProbe} makes as many iterations as {@code MissProbe.iterations} says.
  *
- * <p>Also checks the sum that a stream gives at each of its two steps, the extra reads of the loops
- * and the iterations that the probe writes for its measured passes.
+ * <p>Also checks the sum of a stream at each of its two steps and the extra reads of the loops.
+ * The probe must run the given number of measured passes and write their iterations.
  */
 // A broken chain keeps a pass running forever, so JUnit stops waiting for a test after a minute and fails it
 @Timeout(value = 1, unit = TimeUnit.MINUTES, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
@@ -257,5 +257,18 @@ class MissProbeTest {
                     Files.readString(result),
                     variant.getKey());
         }
+    }
+
+    @Test
+    void runsWarmUpAndMeasuredPasses(@TempDir Path directory) throws Exception {
+        int passes = 2;
+
+        MissProbe.main(new String[]{"chain", String.valueOf(passes), directory.resolve("chain").toString()});
+
+        // A chain returns one more than its count of hops: 508 hops over the 8 Ki longs in each of the 30 000 calls
+        // of the warm-up and 2 097 148 hops over the 32 Mi longs in each measured pass
+        assertEquals(
+                30_000 * 509L + passes * 2_097_149L,
+                MissProbe.sink);
     }
 }

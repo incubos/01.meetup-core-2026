@@ -1,5 +1,7 @@
 package meetup.cpu;
 
+import org.jetbrains.annotations.VisibleForTesting;
+
 import java.util.SplittableRandom;
 
 /**
@@ -803,7 +805,8 @@ public final class CacheProbe {
      * Reads one long per 128-byte block and, every {@code period} blocks, one more long {@code delta} longs further.
      * The period is a power of two.
      */
-    private static long extra(
+    @VisibleForTesting
+    static long extra(
             long[] a,
             int period,
             int delta) {
