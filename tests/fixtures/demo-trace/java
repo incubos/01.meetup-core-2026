@@ -12,5 +12,6 @@ for arg in "$@"; do
 done
 cat "$fixtures/tiered.log" >&2
 printf '%s\n' "${REPORTS:-t=  9.0 с  weight=3        56,659.6 нс/вызов
+>>> feature.weight -> 0
 t=  9.5 с  weight=0        83,429.5 нс/вызов
 t= 10.0 с  weight=0           131.7 нс/вызов}"

@@ -35,18 +35,25 @@ trace() {
 }
 window='t=  9.5 с  weight=0        83,429.5 нс/вызов
 t= 10.0 с  weight=0           131.7 нс/вызов'
+switch='>>> feature.weight -> 0'
 trace "t=  9.0 с  weight=3        56,659.6 нс/вызов
+$switch
 $window" || { echo "FAIL  make demo-trace with a report on time: $(cat "$logs/make.log")"; exit 1; }
 if ! head -2 "$logs/trace/summary.txt" | diff - <(printf '%s\n' "$window"); then
     echo "FAIL  the summary of make demo-trace starts with other lines: < printed, > expected"
     exit 1
 fi
-# A pause delays the report of 9.0 s, so the window that ends at 9.5 s is shorter
-if trace "t=  9.2 с  weight=3        56,659.6 нс/вызов
+# A pause delays the report of 9.0 s, so the window that ends at 9.5 s is shorter.
+# In the second case the report of 8.5 s comes so late that it shows 9.0 s, and the report before the switch is late.
+for late in "t=  9.2 с  weight=3        56,659.6 нс/вызов" "t=  9.0 с  weight=3        56,524.8 нс/вызов
+t=  9.2 с  weight=3        56,659.6 нс/вызов"; do
+  if trace "$late
+$switch
 $window"; then
-    echo "FAIL  make demo-trace passes with a late report of 9.0 s"
-    exit 1
-fi
-grep -q 'нет отчёта на отметке 9,0 с' "$logs/make.log" \
-  || { echo "FAIL  make demo-trace with a late report: $(cat "$logs/make.log")"; exit 1; }
+      echo "FAIL  make demo-trace passes with a late report before the switch: $late"
+      exit 1
+  fi
+  grep -q 'перед переключением веса на 0 нет отчёта на отметке 9,0 с' "$logs/make.log" \
+    || { echo "FAIL  make demo-trace with a late report: $(cat "$logs/make.log")"; exit 1; }
+done
 echo "OK    make demo-trace keeps the window that ends at 9.5 s only after the report of 9.0 s"
