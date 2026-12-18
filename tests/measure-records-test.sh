@@ -80,6 +80,19 @@ cp fake-java jdk/bin/java
 make_fake() {
   env -u JAVA -u MAKEFLAGS make -s JAVA_HOME="$here/jdk" "$@" > make.log 2>&1
 }
+# Prints checksums under $1. The remaining arguments name a directory and the files to skip in it.
+checksums() {
+  local tree=$1 directory=$2 own
+  shift 2
+  own=$(IFS='|'; echo "$*")
+  find "$tree" -type f -exec cksum {} + | sort -k 3 | grep -v -x -E "[0-9]+ [0-9]+ $directory/($own)"
+}
+# Compares the saved checksums in $1 with the current values. The test states its expectation in $2.
+unchanged() {
+  local saved=$1 claim=$2
+  shift 2
+  checksums "$@" | diff -u "$saved" - || fail "Expected $claim. See the differences above."
+}
 # The classpath of every run of the Java stub
 jar='-cp build/libs/benchmarks.jar'
 # The record that the Java stub writes for the arguments of a run of JMH, with the path of the JVM replaced
@@ -135,10 +148,15 @@ holds results/node/constant.txt kept
 
 echo old > results/jmh/BranchBench.json
 echo old > results/jmh/StrideBench.json
+# The partial measurement writes only the records of BENCHES
+checksums results results/jmh BranchBench.json StrideBench.json > jmh.sum \
+  || fail "Could not compute checksums before make measure-jmh"
 FAILING=StrideBench make_fake measure-jmh BENCHES='BranchBench StrideBench' \
   && fail "measure-jmh passes with a failing benchmark"
 holds results/jmh/BranchBench.json "$(result $benchmarks BranchBench -rf json -rff build/records/BranchBench.json)"
 holds results/jmh/StrideBench.json old
+unchanged jmh.sum 'measure-jmh to keep the records outside BENCHES' results results/jmh BranchBench.json \
+  StrideBench.json
 
 echo old > results/live/toggle.txt
 echo old > results/live/jit.txt
@@ -190,19 +208,6 @@ records_of() {
     node-branch-asm) ls results/extra | grep -E '^asm-v8-with(out)?-branch\.s$|^v8-branch-log\.txt$' ;;
     node-toplevel) echo v8-toplevel.txt ;;
   esac
-}
-# Prints checksums under $1. The remaining arguments name a directory and the files to skip in it.
-checksums() {
-  local tree=$1 directory=$2 own
-  shift 2
-  own=$(IFS='|'; echo "$*")
-  find "$tree" -type f -exec cksum {} + | sort -k 3 | grep -v -x -E "[0-9]+ [0-9]+ $directory/($own)"
-}
-# Compares the saved checksums in $1 with the current values. The test states its expectation in $2.
-unchanged() {
-  local saved=$1 claim=$2
-  shift 2
-  checksums "$@" | diff -u "$saved" - || fail "Expected $claim. See the differences above."
 }
 # Stops the test if grep -q reports an error.
 # Otherwise it returns the status of grep: 0 when a line matches and 1 when none does.
@@ -573,6 +578,7 @@ done
 echo 'old summary' > build/trace/summary.txt
 echo 'old layout' > build/gc-layout.txt
 # The records of the counters hold the default variants, whatever VARIANTS the environment sets
+: > counter-calls.txt
 VARIANTS=branch-sorted BRANCHES_PASS=1 PATH="$here/sysctl-stub:$PATH" make_fake -o check-tools measure-extra \
   NATIVE_IMAGE="$here/fake-native-image" || fail "measure-extra with passing counters: $(cat make.log)"
 holds results/extra/stride-probe.txt "new output of -Xms2g -Xmx2g -XX:+AlwaysPreTouch $jar meetup.cpu.StrideProbe"
@@ -605,6 +611,10 @@ holds results/extra/StrideVectorized.json "$vectorized" 'measure-extra'
 holds results/extra/VectorSums.json "$sums" 'measure-extra'
 holds results/extra/ToggleWeights.json "$weights" 'measure-extra'
 holds results/extra/weight-counters.txt "$(stub_lines weights)"
+# The prerequisite measure-weight-counters runs before the recipe of measure-extra
+holds counter-calls.txt 'weights build/libs/benchmarks.jar
+l1d build/libs/benchmarks.jar
+branches build/libs/benchmarks.jar' 'measure-extra'
 holds results/extra/GcDefault.json "$(result $benchmarks 'LocalityBench.sum$' -p size=10000000 \
   -p order=ALLOCATION,SORTED,SORTED_THEN_YOUNG_GC -jvmArgsAppend -XX:+UseG1GC -Xms3g -Xmx3g \
   -rf json -rff build/records/GcDefault.json)"
