@@ -510,7 +510,8 @@ howto: $(JAR) ## Память и компилятор: примеры вывод
 	@set -e -o pipefail; \
 	matching() { grep "$$@" || [ $$? -eq 1 ]; }; \
 	"$(JAVA)" -Xms64m -Xmx64m -XX:+UseSerialGC -Xlog:gc -cp $(JAR) meetup.memory.GcLogDemo > build/howto/java-gc.txt; \
-	"$(JAVA)" -cp $(JAR) meetup.memory.JolLong > build/howto/jol.txt 2> /dev/null; \
+	"$(JAVA)" -cp $(JAR) meetup.memory.JolLong > build/howto/jol.txt 2> build/howto/jol-errors.txt \
+		|| { cat build/howto/jol-errors.txt >&2; exit 1; }; \
 	node --trace-gc node/howto-gc.js > build/howto/node-gc.txt; \
 	node --trace-opt --trace-deopt node/shapes.js 4 > build/howto/node-trace-opt.txt; \
 	node --no-use-osr --trace-opt --trace-deopt node/howto-deopt.js > build/howto/node-deopt.txt; \
