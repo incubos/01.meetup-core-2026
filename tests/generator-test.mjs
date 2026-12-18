@@ -1385,6 +1385,17 @@ const cases = [
   // The second multiplication of the main loop takes the sum instead of its own element
   { file: 'results/extra/asm-trust-double.s', changes: [['+0x11c: fmul d18, d18, d16', '+0x11c: fmul d18, d17, d16']],
     expected: trustClaim },
+  // The second read of the main loop takes the element of the first one
+  { file: 'results/extra/asm-trust-double.s',
+    changes: [['+0xd0: ldr x10, [x10, #0x18]', '+0xd0: ldr x10, [x10, #0x10]']], expected: trustClaim },
+  // After movi and before the loops an instruction overwrites the zero as the second register of ldp, as the whole
+  // vector register or on one way only
+  { file: 'results/extra/asm-trust-double.s', changes: [['+0x38: cbz', '+0x36: ldp d19, d16, [sp, #0x10]\n+0x38: cbz']],
+    expected: trustClaim },
+  { file: 'results/extra/asm-trust-double.s', changes: [['+0x38: cbz', '+0x36: ldr q16, [sp, #0x10]\n+0x38: cbz']],
+    expected: trustClaim },
+  { file: 'results/extra/asm-trust-double.s', changes: [['+0x90: mov w16, #1', '+0x90: fmov d16, #1.0']],
+    expected: trustClaim },
   // The second multiplication of the listing, in the main loop, gives way to a move of the zero
   { file: 'results/extra/asm-trust-double.s',
     changes: [[/(fmul [^\n]*\n[^]*?)fmul (d\d+), d\d+, (d\d+)/, '$1fmov $2, $3']],
@@ -1531,6 +1542,11 @@ const cases = [
     changes: [[new RegExp('(ldr x\\d+, \\[x\\d+, x\\d+\\][^]*?)blr x\\d+'), '$1nop']],
     expected: fiveShapes },
   { file: shapeListing(5), changes: [[new RegExp(FIVE_READ), '$1ldur $3, [$2, #-1]']], expected: fiveShapes },
+  // The loop copies the reference for the call and loads the shape through the copy before the call
+  { file: shapeListing(5),
+    changes: [[new RegExp(`${FIVE_READ}(${NEXT}b [^\\n]+${NEXT}ldr [^\\n]+${NEXT}ldr cp, [^\\n]+${NEXT})`
+      + 'ldr x2, [^\\n]+'), '$1mov $3, $2$4ldur x9, [$3, #-1]']],
+    expected: fiveShapes },
   { file: shapeListing(5), changes: [firstLoadToStore], expected: fiveShapes },
   { file: shapeListing(5), changes: [oneMoreRead], expected: fiveShapes },
   { file: shapeListing(5), changes: [[new RegExp(FIVE_READ), '$1ldur $3, [x26, #-1]']], expected: null },
@@ -1564,11 +1580,16 @@ const cases = [
   // The addition takes a read by another index, or the index changes between the two reads of the element
   { file: 'results/extra/asm-v8-with-branch.s',
     changes: [['+0xe4: ldr w8, [x9, x8, lsl #2]', '+0xe4: ldr w8, [x9, x7, lsl #2]']], expected: branchClaim },
-  { file: 'results/extra/asm-v8-with-branch.s', changes: [['+0xe0: add x9, x4, x5', '+0xe0: add x8, x8, #0x1 (1)']],
-    expected: branchClaim },
+  { file: 'results/extra/asm-v8-with-branch.s',
+    changes: [['+0xe0: add x9, x4, x5', '+0xe0: add x9, x4, x5\n+0xe2: add x8, x8, #0x1 (1)']], expected: branchClaim },
   // The element read again is overwritten before the addition takes it
-  { file: 'results/extra/asm-v8-with-branch.s', changes: [['+0xe0: add x9, x4, x5', '+0xe0: ldr w8, [x9, x8, lsl #2]'],
-    ['+0xe4: ldr w8, [x9, x8, lsl #2]', '+0xe4: mov w8, w6']], expected: branchClaim },
+  { file: 'results/extra/asm-v8-with-branch.s',
+    changes: [['+0xe8: adds w8, w6, w8', '+0xe6: mov w8, w6\n+0xe8: adds w8, w6, w8']], expected: branchClaim },
+  // A jump after the check of the index also leads to the jump over the addition, past the comparison of the element
+  { file: 'results/extra/asm-v8-with-branch.s', changes: [['+0xcc: b.hs #+0x2e0', '+0xcc: b.hs #+0xdc']],
+    expected: branchClaim },
+  { file: 'results/extra/asm-v8-without-branch.s', changes: [['+0xc4: b.hs #+0x2c8', '+0xc4: b.hs #+0xd4']],
+    expected: csetClaim },
   // The first read writes its index, so the second one takes another element
   { file: 'results/extra/asm-v8-with-branch.s',
     changes: [['+0xd4: ldr w9, [x9, x8, lsl #2]', '+0xd4: ldr w8, [x9, x8, lsl #2]'],
@@ -2152,6 +2173,21 @@ const cases = [
   // Without the second read into x17 two adds take one read of the array
   { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
     changes: [['+0xd8: ldr x17, [x2, #0x28]', '+0xd8: nop ']], expected: cmovClaim('случайных') },
+  // Two reads take the same element
+  { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
+    changes: [['+0xd8: ldr x17, [x2, #0x28]', '+0xd8: ldr x17, [x2, #0x18]']], expected: cmovClaim('случайных') },
+  // A read takes the element at another index, at an offset that no other read of the iteration uses
+  { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
+    changes: [['+0xd8: ldr x17, [x2, #0x28]', '+0xd6: add x3, x14, w15, sxtw #3\n+0xd8: ldr x17, [x3, #0x28]']],
+    expected: cmovClaim('случайных') },
+  // A jump on the counter skips the comparison of the element, so on that way csel reads the flags of the counter
+  { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
+    changes: [['+0xb4: mov x8, #0x3e8', '+0xb4: cmp w11, w15'], ['+0xb8: movk x8, #8, lsl #16', '+0xb8: b.lt #+0xc0']],
+    expected: cmovClaim('случайных') },
+  // Code before the loop jumps to the jump that closes the loop after a comparison of another value
+  { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
+    changes: [['+0x84: nop ', '+0x84: cmp x12, x8'], ['+0x88: nop ', '+0x88: b.lt #+0x15c']],
+    expected: cmovClaim('случайных') },
   // The first add and its comparison take an element that the code reads before the loop
   { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
     changes: [['+0x84: nop ', '+0x84: add x9, x14, w11, sxtw #3'], ['+0x88: nop ', '+0x88: ldr x9, [x9, #0x10]'],
@@ -2240,6 +2276,10 @@ const cases = [
   // An addition behind the jump adds a value made from two elements
   { ...ifListing, changes: [['+0xcc: add x0, x0, x17', '+0xca: eor x17, x2, x17\n+0xcc: add x0, x0, x17']],
     expected: ifClaim },
+  // Another instruction changes the sum after an addition
+  { ...ifListing, changes: [['+0x74: nop', '+0x74: eor x0, x0, x3']], expected: ifClaim },
+  // A jump after the comparison of another element also leads to the jump over an addition
+  { ...ifListing, changes: [['+0xc8: b.lt #+0xd0', '+0xc8: b.lt #+0xdc']], expected: ifClaim },
   // Two additions, each behind a comparison of its element, add the same element, and another element stays unused
   { ...ifListing,
     changes: [['+0xd8: cmp x2, x8', '+0xd8: cmp x17, x8'], ['+0xe0: add x0, x0, x2', '+0xe0: add x0, x0, x17']],
