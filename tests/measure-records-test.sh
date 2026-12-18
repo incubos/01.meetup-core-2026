@@ -28,13 +28,14 @@ holds() {
 # The records of the machine of the repository would stop a partial measurement on another machine
 rm results/machine.txt results/node/version.txt
 
-# With -rff the stub writes a result at the path after it. In every run it writes a file jit.log.
+# With -rff the stub writes a result at the path after it: the result names the arguments of the run.
+# Unless JIT_LOG_LOST is nonempty, every run writes a file jit.log.
 # It logs its arguments so the test can check that a target ran no Java.
 # The stub fails for the argument that FAILING names or when FAIL is nonempty.
 # Like JMH 1.37, the stub reports a failed benchmark by its status only after -foe true.
 # Without that option JMH drops the results of the failed benchmark and still writes the others with status 0.
 # It prints its arguments, so a record shows which command wrote it.
-# For OverlapProbe it prints a line of its own, and it fails when OVERLAP_FAILS is nonempty.
+# It fails for OverlapProbe when OVERLAP_FAILS is nonempty.
 cat > fake-java <<'JAVA'
 #!/bin/bash
 echo "$*" >> java-calls.txt
@@ -45,18 +46,19 @@ failing=
 jmh=
 stops=
 output="new output of $*"
+result="[ { \"jvm\" : \"/path/java\", \"args\" : \"$*\" } ]"
 while [ $# -gt 0 ]; do
   case $1 in
     -jar) jmh=1 ;;
     -foe) stops=$2; shift ;;
-    -rff) printf '[ { "jvm" : "/path/java", "new" : true } ]\n' > "$2"; shift ;;
+    -rff) echo "$result" > "$2"; shift ;;
     "${FAILING:-}") [ -z "${FAILING:-}" ] || failing=1 ;;
-    meetup.cpu.OverlapProbe) output='new passes'; [ -z "${OVERLAP_FAILS:-}" ] || failing=1 ;;
+    meetup.cpu.OverlapProbe) [ -z "${OVERLAP_FAILS:-}" ] || failing=1 ;;
   esac
   shift
 done
 echo "$output"
-echo 'scoreDynamic new event' > jit.log
+[ -n "${JIT_LOG_LOST:-}" ] || echo 'scoreDynamic new event' > jit.log
 if [ -n "$failing" ] || [ -n "${FAIL:-}" ]; then
   echo 'fake-java fails' >&2
   [ -n "$jmh" ] && [ "$stops" != true ] || exit 1
@@ -80,6 +82,17 @@ make_fake() {
 }
 # The classpath of every run of the Java stub
 jar='-cp build/libs/benchmarks.jar'
+# The record that the Java stub writes for the arguments of a run of JMH, with the path of the JVM replaced
+result() {
+  printf '[ { "jvm" : "java", "args" : "%s" } ]' "$*"
+}
+# The start of every run of JMH
+benchmarks='-jar build/libs/benchmarks.jar -foe true'
+vectorized=$(result $benchmarks 'StrideBench.stride1$' -jvmArgsPrepend -XX:+UnlockDiagnosticVMOptions \
+  -XX:AutoVectorizationOverrideProfitability=2 -rf json -rff build/records/StrideVectorized.json)
+sums=$(result $benchmarks VectorSumBench -rf json -rff build/records/VectorSums.json)
+weights=$(result $benchmarks 'TogglesBench.(beanField|staticFinal)' -p weight=3,5,7,9,11,13 -p size=10000000 \
+  -rf json -rff build/records/ToggleWeights.json)
 
 # The first script of Node passes, and the second one prints a line and fails
 printf "console.log('new constant, MASK ' + process.env.MASK);\n" > node/constant.js
@@ -102,6 +115,9 @@ grep -qF "Версия Node изменилась: в results/node/version.txt з
   make.log || fail "measure-node with another version of Node: $(cat make.log)"
 holds results/node/version.txt v0.0.1
 holds results/node/constant.txt kept
+# FULL=1 on the command line, as make measure passes it to its parts, replaces the recorded version
+make_fake measure-node NODE_SCRIPTS=constant FULL=1 || fail "measure-node with FULL=1: $(cat make.log)"
+holds results/node/version.txt "$(node --version)" 'measure-node with FULL=1'
 echo "$recorded" > results/node/version.txt
 
 # A partial measurement refuses the names whose records the charts do not read and runs no Java and no Node.js
@@ -121,7 +137,7 @@ echo old > results/jmh/BranchBench.json
 echo old > results/jmh/StrideBench.json
 FAILING=StrideBench make_fake measure-jmh BENCHES='BranchBench StrideBench' \
   && fail "measure-jmh passes with a failing benchmark"
-holds results/jmh/BranchBench.json '[ { "jvm" : "java", "new" : true } ]'
+holds results/jmh/BranchBench.json "$(result $benchmarks BranchBench -rf json -rff build/records/BranchBench.json)"
 holds results/jmh/StrideBench.json old
 
 echo old > results/live/toggle.txt
@@ -135,25 +151,32 @@ make_fake measure-live || fail "measure-live: $(cat make.log)"
 holds results/live/toggle.txt "new output of -XX:+UnlockDiagnosticVMOptions -XX:-DisplayVMOutput -XX:+LogVMOutput \
 -XX:LogFile=jit.log -XX:+PrintCompilation $jar meetup.jit.ToggleLiveDemo 100000 12"
 holds results/live/jit.txt 'scoreDynamic new event'
+# A demo that writes no log of the JIT fails, so the records stay and no event of an earlier demo reaches them
+echo old > results/live/toggle.txt
+echo old > results/live/jit.txt
+echo 'scoreDynamic old event' > jit.log
+JIT_LOG_LOST=1 make_fake measure-live && fail "measure-live passes without a new jit.log"
+holds results/live/toggle.txt old 'measure-live without a new jit.log'
+holds results/live/jit.txt old 'measure-live without a new jit.log'
 
 echo old > results/extra/StrideVectorized.json
 FAIL=1 make_fake measure-vectorized && fail "measure-vectorized passes with a failing benchmark"
 holds results/extra/StrideVectorized.json old
 make_fake measure-vectorized || fail "measure-vectorized: $(cat make.log)"
-holds results/extra/StrideVectorized.json '[ { "jvm" : "java", "new" : true } ]'
+holds results/extra/StrideVectorized.json "$vectorized"
 
 echo old > results/extra/VectorSums.json
 FAIL=1 make_fake measure-vector-sums && fail "measure-vector-sums passes with a failing benchmark"
 holds results/extra/VectorSums.json old
 make_fake measure-vector-sums || fail "measure-vector-sums: $(cat make.log)"
-holds results/extra/VectorSums.json '[ { "jvm" : "java", "new" : true } ]'
+holds results/extra/VectorSums.json "$sums"
 
 echo old > results/extra/ToggleWeights.json
 FAIL=1 make_fake measure-weights \
   && fail "Expected make measure-weights to fail after a benchmark error, but make exited with status 0"
 holds results/extra/ToggleWeights.json old
 make_fake measure-weights || fail "Expected make measure-weights to succeed, but it failed: $(cat make.log)"
-holds results/extra/ToggleWeights.json '[ { "jvm" : "java", "new" : true } ]'
+holds results/extra/ToggleWeights.json "$weights"
 
 # The test compares the recipes with make -n so it can run without a JDK or an ARM64 build of Node.js.
 # It supplies the files in build/ and uses make -o to run the recording step on its own.
@@ -454,6 +477,13 @@ for target in measure-jmh measure-node measure-live measure-extra measure-vector
     || fail "$target measured despite the processor mismatch: $(cat counter-calls.txt java-calls.txt node-calls.txt)"
   unchanged records.sum "$target to keep the records despite the processor mismatch" results results/extra
 done
+# FULL=1 on the command line, as make measure passes it to its parts, replaces the recorded processor
+rm results/machine.txt
+make_fake results/machine.txt || fail "make results/machine.txt: $(cat make.log)"
+machine=$(cat results/machine.txt)
+other_processor
+make_fake results/machine.txt FULL=1 || fail "results/machine.txt with FULL=1: $(cat make.log)"
+holds results/machine.txt "$machine" 'results/machine.txt with FULL=1'
 rm results/machine.txt
 # probe-weights passes VARIANTS to the script, but measure-weight-counters clears it
 : > gradlew.calls
@@ -524,7 +554,9 @@ grep -q 'fake-java fails' make.log || fail "make.log has no failure of fake-java
 holds results/extra/overlap-probe.txt old
 PATH="$here/sysctl-stub:$PATH" make_fake -o check-tools -o demo-trace -o probe-gc measure-extra \
   NATIVE_IMAGE="$here/fake-native-image" && fail "measure-extra passes with failing counters"
-holds results/extra/overlap-probe.txt 'new passes'
+overlap="new output of -XX:CompileCommand=quiet -XX:CompileCommand=dontinline,meetup.cpu.OverlapProbe::sum* \
+$jar meetup.cpu.OverlapProbe"
+holds results/extra/overlap-probe.txt "$overlap"
 holds results/extra/steady.txt "new output of -Dfeature.weight=0 $jar meetup.jit.ToggleSteadyMain"
 holds results/extra/native.txt 'new image of toggles-native'
 holds results/extra/native-baked.txt 'new image of toggles-native-baked'
@@ -546,7 +578,7 @@ VARIANTS=branch-sorted BRANCHES_PASS=1 PATH="$here/sysctl-stub:$PATH" make_fake 
 holds results/extra/stride-probe.txt "new output of -Xms2g -Xmx2g -XX:+AlwaysPreTouch $jar meetup.cpu.StrideProbe"
 holds results/extra/cache-probe.txt "new output of -Xms3g -Xmx3g -XX:+AlwaysPreTouch -XX:CompileCommand=quiet \
 -XX:CompileCommand=dontinline,meetup.cpu.CacheProbe::sum* $jar meetup.cpu.CacheProbe"
-holds results/extra/overlap-probe.txt 'new passes' 'measure-extra'
+holds results/extra/overlap-probe.txt "$overlap" 'measure-extra'
 holds results/extra/cache-sizes.txt \
   'hw.perflevel0.l1dcachesize hw.perflevel0.l2cachesize hw.perflevel1.l1dcachesize hw.perflevel1.l2cachesize'
 demo="$jar meetup.jit.ToggleLiveDemo 100000 12"
@@ -569,12 +601,15 @@ holds results/extra/native.txt 'new image of toggles-native' 'measure-extra'
 holds results/extra/native-baked.txt 'new image of toggles-native-baked' 'measure-extra'
 holds results/extra/l1d-misses.txt "$(stub_lines l1d)" 'measure-extra'
 holds results/extra/branch-misses.txt "$(stub_lines branches)"
-holds results/extra/StrideVectorized.json '[ { "jvm" : "java", "new" : true } ]'
-holds results/extra/VectorSums.json '[ { "jvm" : "java", "new" : true } ]'
-holds results/extra/ToggleWeights.json '[ { "jvm" : "java", "new" : true } ]'
+holds results/extra/StrideVectorized.json "$vectorized" 'measure-extra'
+holds results/extra/VectorSums.json "$sums" 'measure-extra'
+holds results/extra/ToggleWeights.json "$weights" 'measure-extra'
 holds results/extra/weight-counters.txt "$(stub_lines weights)"
-holds results/extra/GcDefault.json '[ { "jvm" : "java", "new" : true } ]'
-holds results/extra/BranchNoSuperWord.json '[ { "jvm" : "java", "new" : true } ]'
+holds results/extra/GcDefault.json "$(result $benchmarks 'LocalityBench.sum$' -p size=10000000 \
+  -p order=ALLOCATION,SORTED,SORTED_THEN_YOUNG_GC -jvmArgsAppend -XX:+UseG1GC -Xms3g -Xmx3g \
+  -rf json -rff build/records/GcDefault.json)"
+holds results/extra/BranchNoSuperWord.json "$(result $benchmarks 'BranchBench.sumIfLarge$' \
+  -jvmArgsAppend -Xms1g -Xmx1g -XX:-UseSuperWord -rf json -rff build/records/BranchNoSuperWord.json)"
 rm results/machine.txt
 
 # A full measurement checks its tools before the first of its parts runs
@@ -623,7 +658,9 @@ holds make-args.txt 'FULL=1 measure-jmh measure-node measure-live measure-extra'
 for record in results/jmh/*.json; do echo old > "$record"; done
 make_fake measure-jmh || fail "measure-jmh without BENCHES: $(cat make.log)"
 for record in results/jmh/*.json; do
-  holds "$record" '[ { "jvm" : "java", "new" : true } ]' 'measure-jmh without BENCHES'
+  bench=$(basename "$record" .json)
+  holds "$record" "$(result $benchmarks "$bench" -rf json -rff "build/records/$bench.json")" \
+    'measure-jmh without BENCHES'
 done
 for record in results/node/*.txt; do
   script=$(basename "$record" .txt)
