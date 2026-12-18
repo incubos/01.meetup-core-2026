@@ -4165,8 +4165,9 @@ function v8BranchClaims() {
       .some(jump => JUMP.test(jump?.op) && jump.at < row.at && row.at < jump.target);
     const reads = rows.flatMap((row, i) => (elementRead(row) && !skipped(row) ? [i] : []));
     const register = i => rows[i].args.split(', ')[0];
+    // No instruction between the read and the comparison writes the register of the element
     const each = reads.length === at.length && reads.every((read, n) => read < at[n] && !(reads[n + 1] < at[n])
-      && register(read) === register(at[n]));
+      && register(read) === register(at[n]) && kept(rows, register(read), rows[read], rows[at[n]]));
     return Object.assign(at.map(i => rows.slice(i + 1)),
       { elements: at.map(register), each, reads: reads.map(i => rows[i]) });
   };
@@ -4209,9 +4210,11 @@ function v8BranchClaims() {
   // cset turns the result of the comparison into 1 or 0, neg into a mask of all ones or zero, and puts the mask on
   // the element and adds adds the result to the sum. No jump stands between the comparison and the addition.
   const masked = compared(loop('v8-without-branch'));
+  // The flag takes a register of its own, so and puts the mask on the element and not on the mask itself
   const chained = ([set, negate, mask, add], element) => {
     const flag = set.args.match(/^x(\d+), ge$/)?.[1];
-    return set.op === 'cset' && negate.op === 'neg' && negate.args === `w${flag}, w${flag}`
+    return set.op === 'cset' && !sameRegister(`w${flag}`, element) && negate.op === 'neg'
+      && negate.args === `w${flag}, w${flag}`
       && mask.op === 'and' && mask.args === `${element}, ${element}, w${flag}`
       && add.op === 'adds' && add.args.endsWith(`, ${element}`);
   };
@@ -4722,22 +4725,56 @@ function asmClaims() {
     return all;
   }, []).filter(body => counted(body) > 0 || body.some(dataRead));
 
-  // The weight 0.0 of the double is in the code, and every loop over the array still multiplies each element by it
+  // The key of the value that a read wrote into a register
+  const element = (read, register) => `${read.at}:${register.replace(/^[xw]/, '')}`;
+  // The keys of the reads of the array that the value of a register at a row may come from. The walk follows the
+  // writes that reach the row back through every instruction but a load, so a value made from a sum names all the
+  // elements of the sum.
+  const origins = (rows, row, register) => {
+    const keys = new Set();
+    const seen = new Set();
+    const queue = [[row, register]];
+    while (queue.length > 0) {
+      const [at, name] = queue.pop();
+      for (const write of reaching(rows, at, name)) {
+        if (write === null || seen.has(element(write, name))) continue;
+        seen.add(element(write, name));
+        if (arrayRead(rows, write)) keys.add(element(write, name));
+        else if (!/^ld/.test(write.op)) {
+          queue.push(...operands(write).slice(1).filter(operand => /^[xwdsqv]\d+$/.test(operand))
+            .map(operand => [write, operand]));
+        }
+      }
+    }
+    return keys;
+  };
+  // The one read of the array in the body that the value of an operand comes from, or null for a value made from
+  // several reads of the body or from none
+  const elementOf = (rows, body, row, operand) => {
+    const own = [...origins(rows, row, operand)].filter(key => body.some(each => key.startsWith(`${each.at}:`)));
+    return own.length === 1 ? own[0] : null;
+  };
+  // Whether every instruction of a list takes an element of its own
+  const distinct = keys => keys.every(key => key !== null) && new Set(keys).size === keys.length;
+
+  // The weight 0.0 of the double is in the code, and every loop over the array still multiplies each element by it:
+  // each fmul by the zero takes a value made from one read of the loop, and no two of them take the same read
   const trusted = instructions('trust-double');
   const zeros = trusted.filter(row => row.op === 'movi' && /^d\d+, #0+$/.test(row.args));
   const [zero] = zeros.map(row => row.args.split(',')[0]);
   const trustLoops = arrayLoops(trusted);
-  const byZero = body => body.filter(row => row.op === 'fmul' && row.args.endsWith(`, ${zero}`)).length;
+  const byZero = body => body.filter(row => row.op === 'fmul' && row.args.endsWith(`, ${zero}`))
+    .map(row => elementOf(trusted, body, row, operands(row)[1]));
   expect('asm', zeros.length === 1 && trusted.filter(row => row.args.startsWith(`${zero},`)).length === 1
-      && trustLoops.length > 0 && trustLoops.every(body => counted(body) > 0 && byZero(body) === counted(body)),
+      && trustLoops.length > 0 && trustLoops.every(body => counted(body) > 0 && byZero(body).length === counted(body)
+        && distinct(byZero(body))),
     'в staticFinalDouble умножение на константу 0.0 осталось в цикле: в каждом цикле по массиву по одному fmul на'
-      + ' элемент', `констант 0.0: ${zeros.length}`,
-    ...trustLoops.map(body => `умножений на 0.0 ${byZero(body)}, элементов за итерацию ${counted(body)}`));
+      + ' элемент, и каждое умножает свой элемент', `констант 0.0: ${zeros.length}`,
+    ...trustLoops.map(body => `умножений на 0.0 ${byZero(body).length}, элементов за итерацию ${counted(body)},`
+      + ` свои элементы: ${distinct(byZero(body)) ? 'да' : 'нет'}`));
 
   // The loops of BranchBench add an element to a sum of longs: an add of three registers of 64 bits
   const sumAdd = row => row.op === 'add' && /^x\d+, x\d+, x\d+$/.test(row.args);
-  // The key of the value that a read wrote into a register
-  const element = (read, register) => `${read.at}:${register.replace(/^[xw]/, '')}`;
   // Whether the value of a register at a row comes from the elements with these keys: every write that reaches the
   // row is one of their reads, or an instruction that takes such a value from one of its operands.
   // A load and an add of a sum make no such value: an element passes only through the other instructions.
@@ -4748,40 +4785,57 @@ function asmClaims() {
         .some(operand => /^[xw]\d+$/.test(operand)
           && fromElement(rows, each, operand, elements, new Set([...seen, each]))))));
   };
-  // The keys of the values that the reads of the array in the rows write
-  const elements = rows => new Set(rows.filter(row => arrayRead(rows, row))
-    .flatMap(row => written(row).map(register => element(row, register))));
-  // An add of a sum that takes an element of the array or a value made from one
-  const elementAdd = (rows, row) => sumAdd(row) && operands(row).slice(1)
-    .some(operand => fromElement(rows, row, operand, elements(rows)));
+  // The element that an add of a sum takes, or null. The add reads the sum and one value made from exactly one
+  // read of the array in the body. The sum is the register that the add writes, unless the caller names another one.
+  const addedElement = (rows, body, row, sum = operands(row)[0]) => {
+    const other = operands(row).slice(1).filter(operand => operand !== sum);
+    return sumAdd(row) && other.length === 1 ? elementOf(rows, body, row, other[0]) : null;
+  };
+  // Whether all the writes of a register that reach a row put a constant into it: mov of a number,
+  // or movk that changes 16 bits of a register that holds a constant itself
+  const constant = (rows, row, register, seen = new Set()) => {
+    const writes = reaching(rows, row, register);
+    return writes.length > 0 && writes.every(each => each !== null && /^[xw]\d+, #/.test(each.args)
+      && (each.op === 'mov' || (each.op === 'movk' && !seen.has(each)
+        && constant(rows, each, register, new Set([...seen, each])))));
+  };
+  // The instructions that set the flags which a conditional instruction reads
+  const FLAGS = /^(cmp|cmn|tst|ccmp|ccmn|adds|subs|ands|bics|negs|fcmp|fcmpe)$/;
   // In a loop with csel every element passes through add and csel: add makes the new sum,
   // and csel picks the earlier sum or the new one. The earlier sum is the one that the csel before picked:
   // for the first add of the loop, the last csel of the loop.
   const select = row => row.op === 'csel' && /^x\d+, x\d+, x\d+, lt$/.test(row.args);
   // The values follow the registers: the earlier sum that csel reads is the one that the csel before wrote,
   // and no other instruction of the loop writes it on the way. The add between the two csel reads the same register,
-  // so it reads the same sum. Only add writes the new sum that csel reads. Every add takes an element of the array
-  // besides the sum.
+  // so it reads the same sum. Only add writes the new sum that csel reads. Every add takes an element of its own
+  // besides the sum, and the flags that its csel reads come from a comparison of that element with a constant.
   const pairs = (rows, body) => {
-    const adds = body.filter(row => elementAdd(rows, row));
+    const adds = body.filter(row => sumAdd(row) && operands(row).slice(1)
+      .some(operand => elementOf(rows, body, row, operand) !== null));
     const selects = body.filter(select);
-    const linked = adds.length === selects.length && adds.every((add, i) => {
+    const taken = adds.map((add, i) => addedElement(rows, body, add, operands(selects.at(i - 1) ?? add)[0]));
+    const linked = adds.length === selects.length && distinct(taken) && adds.every((add, i) => {
       const [fresh, ...read] = operands(add);
-      const [, earlier, taken] = operands(selects[i]);
+      const [, earlier, picked] = operands(selects[i]);
       const [previous] = operands(selects.at(i - 1));
-      const made = reaching(rows, selects[i], taken);
+      const made = reaching(rows, selects[i], picked);
       const kept = reaching(rows, selects[i], earlier);
+      const flags = body.filter(row => row.at < selects[i].at).findLast(row => FLAGS.test(row.op));
+      const [value, bound] = flags?.op === 'cmp' && /^x\d+, x\d+$/.test(flags.args) ? operands(flags) : [];
       return selects[i].at > add.at && !(selects[i].at > adds[i + 1]?.at) && read.includes(previous)
-        && earlier === previous && taken === fresh && made.length === 1 && made[0] === add
-        && kept.includes(selects.at(i - 1)) && kept.every(each => each === selects.at(i - 1) || !body.includes(each));
+        && earlier === previous && picked === fresh && made.length === 1 && made[0] === add
+        && kept.includes(selects.at(i - 1)) && kept.every(each => each === selects.at(i - 1) || !body.includes(each))
+        && value !== undefined && constant(rows, flags, bound) && elementOf(rows, body, flags, value) === taken[i];
     });
     // No jump of the loop depends on an element: every jump is a conditional one right after a comparison
-    // of the counter
+    // of the counter with a number or with a register that the loop does not write
     const counters = body.filter(row => row.op === 'add' && /^(w\d+), \1, #\w+$/.test(row.args))
       .map(row => operands(row)[0]);
+    const fixed = bound => !body.some(row => written(row).some(each => sameRegister(each, bound)));
     const onCounter = body.filter(row => JUMP.test(row.op)).every(jump => {
       const compare = body[body.indexOf(jump) - 1];
-      return /^b\.\w+$/.test(jump.op) && compare?.op === 'cmp' && counters.includes(operands(compare)[0]);
+      const [counter, bound] = compare?.op === 'cmp' ? operands(compare) : [];
+      return /^b\.\w+$/.test(jump.op) && counters.includes(counter) && bound !== undefined && fixed(bound);
     });
     return { adds: adds.length, selects: selects.length, elements: counted(body), linked, onCounter };
   };
@@ -4798,14 +4852,6 @@ function asmClaims() {
         + ` переходы ${loop.onCounter ? 'только по счётчику' : 'не только по счётчику'}`));
   }
 
-  // Whether all the writes of a register that reach a row put a constant into it: mov of a number,
-  // or movk that changes 16 bits of a register that holds a constant itself
-  const constant = (rows, row, register, seen = new Set()) => {
-    const writes = reaching(rows, row, register);
-    return writes.length > 0 && writes.every(each => each !== null && /^[xw]\d+, #/.test(each.args)
-      && (each.op === 'mov' || (each.op === 'movk' && !seen.has(each)
-        && constant(rows, each, register, new Set([...seen, each])))));
-  };
   // Whether a comparison of an element decides if the instruction runs.
   // Either a jump b.lt right after the comparison skips the block of the instruction,
   // or the block follows a jump without condition and a jump b.ge after the comparison is the only way into it.
@@ -4839,11 +4885,17 @@ function asmClaims() {
   const kept = instructions('sum-if');
   expect('asm', !kept.some(row => row.op === 'csel' && row.args.startsWith('x')),
     'при запрете cmov csel для суммы нет');
-  // For every loop over the array: the number of additions of an element and the number of elements of a step
-  const steps = rows => arrayLoops(rows)
-    .map(body => ({ adds: body.filter(row => elementAdd(rows, row)).length, elements: counted(body) }));
-  const stepped = loops => loops.length > 0 && loops.every(loop => loop.elements > 0 && loop.adds === loop.elements);
-  const stepsShown = loops => loops.map(loop => `сложений ${loop.adds}, сдвиг счётчика ${loop.elements}`);
+  // For every loop over the array: the number of additions of an element and the number of elements of a step.
+  // An addition of an element adds a value made from one read of the loop to the sum in the register that it writes,
+  // and no two additions take the same read.
+  const steps = rows => arrayLoops(rows).map(body => {
+    const taken = body.filter(sumAdd).map(row => addedElement(rows, body, row)).filter(key => key !== null);
+    return { adds: taken.length, own: distinct(taken), elements: counted(body) };
+  });
+  const stepped = loops => loops.length > 0
+    && loops.every(loop => loop.elements > 0 && loop.adds === loop.elements && loop.own);
+  const stepsShown = loops => loops.map(loop => `сложений ${loop.adds}, сдвиг счётчика ${loop.elements},`
+    + ` свои элементы: ${loop.own ? 'да' : 'нет'}`);
   const keptAdds = kept.filter(sumAdd);
   const free = keptAdds.filter(row => !decided(kept, row));
   const keptLoops = steps(kept);
@@ -4866,16 +4918,23 @@ function asmClaims() {
 
   const vectorAdd = row => row.op === 'add' && /^v\d+\.2d, v\d+\.2d, v\d+\.2d$/.test(row.args);
   // The main vector loop of a listing: the innermost loop with the most additions of vectors of two longs.
-  // The additions form a chain only if each one reads the result of the previous addition.
-  // The diagnostic lists the additions that do not read their destination register.
+  // The additions form a chain only if each one reads the result of the previous addition and no other instruction
+  // of the loop writes the register of the sum under any of its names, such as q16 for v16.
+  // The diagnostic lists the additions that do not read their destination register and the other writes of the sum.
+  const vectorNumber = register => register.match(/^[vqdshb](\d+)\b/)?.[1];
   const vectorLoop = name => {
     const [body = []] = innermostLoops(instructions(name))
       .sort((a, c) => c.filter(vectorAdd).length - a.filter(vectorAdd).length);
     const adds = body.filter(vectorAdd).map(row => row.args.split(', '));
+    const sums = new Set(adds.map(([written]) => vectorNumber(written)));
     return {
       adds: adds.length,
       sums: [...new Set(adds.map(([written]) => written))],
-      stray: adds.filter(([written, ...read]) => !read.includes(written)).map(args => `add ${args.join(', ')}`),
+      stray: [
+        ...adds.filter(([written, ...read]) => !read.includes(written)).map(args => `add ${args.join(', ')}`),
+        ...body.filter(row => !vectorAdd(row) && written(row).some(register => sums.has(vectorNumber(register))))
+          .map(row => `${row.op} ${row.args}`),
+      ],
       steps: body.filter(row => row.op === 'add' && /^(w\d+), \1, #\w+$/.test(row.args))
         .map(row => immediate(row.args.split(', ')[2])),
     };

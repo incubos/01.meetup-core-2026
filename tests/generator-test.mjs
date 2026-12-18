@@ -1382,6 +1382,9 @@ const cases = [
   { file: 'results/extra/asm-trust-double.s', changes: [[/: add (w\d+), \1, #2$/m, ': adds $1, $1, #2'],
     ...Array(2).fill([/(fmul [^\n]*\n[^]*?)fmul (d\d+), d\d+, (d\d+)/, '$1fmov $2, $3'])],
     expected: trustClaim },
+  // The second multiplication of the main loop takes the sum instead of its own element
+  { file: 'results/extra/asm-trust-double.s', changes: [['+0x11c: fmul d18, d18, d16', '+0x11c: fmul d18, d17, d16']],
+    expected: trustClaim },
   // The second multiplication of the listing, in the main loop, gives way to a move of the zero
   { file: 'results/extra/asm-trust-double.s',
     changes: [[/(fmul [^\n]*\n[^]*?)fmul (d\d+), d\d+, (d\d+)/, '$1fmov $2, $3']],
@@ -1604,6 +1607,15 @@ const cases = [
     steady(after(/(отсортированный, без if +)[\d.]+/, '1.40'))],
     expected: 'сортировка ускорила больше чем вдвое только цикл с переходом' },
   { file: 'results/extra/asm-v8-without-branch.s', changes: [[/cset/g, 'csinc']], expected: csetClaim },
+  // The flag takes the register of the element, so and puts the mask on the mask itself
+  { file: 'results/extra/asm-v8-without-branch.s',
+    changes: [['+0xd4: cset x9, ge', '+0xd4: cset x8, ge'], ['+0xd8: neg w9, w9', '+0xd8: neg w8, w8'],
+      ['+0xdc: and w8, w8, w9', '+0xdc: and w8, w8, w8']],
+    expected: csetClaim },
+  // An instruction changes the element between its read and the comparison
+  { file: 'results/extra/asm-v8-with-branch.s',
+    changes: [['+0xd8: cmp w9, #0x80 (128)', '+0xd6: eor w9, w9, #0x80\n+0xd8: cmp w9, #0x80 (128)']],
+    expected: branchClaim },
   // The flag of the last comparison, inside the main loop, picks a jump over the zeroing of the element
   // instead of the mask
   { file: 'results/extra/asm-v8-without-branch.s',
@@ -2083,6 +2095,9 @@ const cases = [
     expected: 'с AutoVectorizationOverrideProfitability=2 цикл шага 1 прибавляет все векторы к одному регистру' },
   { ...sumListing, changes: [['+0xc4: add v16.2d, v18.2d, v16.2d', '+0xc4: add v19.2d, v18.2d, v19.2d']],
     expected: 'цикл с одной векторной суммой прибавляет все векторы к одному регистру' },
+  // A load overwrites the sum between two additions under another name of its register
+  { ...sumListing, changes: [['+0xc8: ldr q18, [x11, #0x40]', '+0xc8: ldr q16, [x11, #0x40]']],
+    expected: 'цикл с одной векторной суммой прибавляет все векторы к одному регистру' },
   // One vector addition writes the register of the sum but does not read it, and the message shows that addition
   { ...sumListing, changes: [['+0xc4: add v16.2d, v18.2d, v16.2d', '+0xc4: add v16.2d, v18.2d, v17.2d']],
     expected: 'все векторы к одному регистру». Значения: v16.2d, add v16.2d, v18.2d, v17.2d' },
@@ -2131,6 +2146,27 @@ const cases = [
   // add takes the threshold instead of the element
   { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
     changes: [['+0xb0: add x1, x16, x17', '+0xb0: add x1, x16, x8']], expected: cmovClaim('случайных') },
+  // Without the second read into x17 two adds take one read of the array
+  { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
+    changes: [['+0xd8: ldr x17, [x2, #0x28]', '+0xd8: nop ']], expected: cmovClaim('случайных') },
+  // The first add and its comparison take an element that the code reads before the loop
+  { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
+    changes: [['+0x84: nop ', '+0x84: add x9, x14, w11, sxtw #3'], ['+0x88: nop ', '+0x88: ldr x9, [x9, #0x10]'],
+      ['+0x98: add x1, x0, x16', '+0x98: add x1, x0, x9'], ['+0xa4: cmp x16, x8', '+0xa4: cmp x9, x8']],
+    expected: cmovClaim('случайных') },
+  // The second add and its comparison take the long at the index that the element holds, not the element
+  { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
+    changes: [['+0xb0: add x1, x16, x17', '+0xae: ldr x17, [x14, x17, lsl #3]\n+0xb0: add x1, x16, x17']],
+    expected: cmovClaim('случайных') },
+  // csel reads the flags of a comparison of the sum instead of the added element
+  { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
+    changes: [['+0xbc: cmp x17, x8', '+0xbc: cmp x16, x8']], expected: cmovClaim('случайных') },
+  // csel reads the flags of a comparison of the element with the sum instead of the threshold
+  { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
+    changes: [['+0xbc: cmp x17, x8', '+0xbc: cmp x17, x16']], expected: cmovClaim('случайных') },
+  // The jump that closes the loop compares the counter with an element
+  { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
+    changes: [['+0x158: cmp w11, w15', '+0x158: cmp w11, w17']], expected: cmovClaim('случайных') },
   // The main loop moves its counter with adds, which sets flags
   { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
     changes: [['+0x150: add w11, w11, #8', '+0x150: adds w11, w11, #8']], expected: cmovClaim('случайных') },
@@ -2196,6 +2232,17 @@ const cases = [
   { ...ifListing, changes: [['+0xcc: add x0, x0, x17', '+0xcc: add x0, x0, x8']], expected: ifClaim },
   // The heavy body adds the multiplier instead of the mixed element
   { ...mixedListing, changes: [['+0xd8: add x0, x15, x0', '+0xd8: add x0, x2, x0']], expected: mixedClaim },
+  // An addition behind the jump adds the element to the threshold instead of the sum
+  { ...ifListing, changes: [['+0xcc: add x0, x0, x17', '+0xcc: add x0, x8, x17']], expected: ifClaim },
+  // An addition behind the jump adds a value made from two elements
+  { ...ifListing, changes: [['+0xcc: add x0, x0, x17', '+0xca: eor x17, x2, x17\n+0xcc: add x0, x0, x17']],
+    expected: ifClaim },
+  // Two additions, each behind a comparison of its element, add the same element, and another element stays unused
+  { ...ifListing,
+    changes: [['+0xd8: cmp x2, x8', '+0xd8: cmp x17, x8'], ['+0xe0: add x0, x0, x2', '+0xe0: add x0, x0, x17']],
+    expected: ifClaim },
+  // The heavy body adds the mixed element to the threshold instead of the sum
+  { ...mixedListing, changes: [['+0xd8: add x0, x15, x0', '+0xd8: add x0, x15, x8']], expected: mixedClaim },
   { ...ifListing, changes: [['+0x74: nop', '+0x74: csel x0, x0, x1, lt']],
     expected: 'при запрете cmov csel для суммы нет' },
   // In the main loop of the heavy body the multiplication runs whatever the element is
