@@ -5,14 +5,19 @@
 // Run from the project root:  node node/howto-young.js     (needs about 2 GB of free memory)
 const { execFileSync } = require('node:child_process');
 
+// The size of each semi-space of the large young generation in megabytes, as in node/locality.js.
+// The label of the line names it.
+const SEMI_SPACE_MB = 512;
+
 if (process.argv[2] === undefined) {
   // The generator compares the printed version with results/node/version.txt, the version of the recorded times
   console.log('Node', process.version);
   // The same flags as in node/locality.js
   const base = ['--allow-natives-syntax', '--expose-gc', '--max-old-space-size=1800'];
-  const bigYoung = ['--min-semi-space-size=512', '--max-semi-space-size=512'];
+  const bigYoung = [`--min-semi-space-size=${SEMI_SPACE_MB}`, `--max-semi-space-size=${SEMI_SPACE_MB}`];
   execFileSync(process.execPath, [...base, __filename, 'настройки по умолчанию'], { stdio: 'inherit' });
-  execFileSync(process.execPath, [...base, ...bigYoung, __filename, 'semi-space 512 МБ'], { stdio: 'inherit' });
+  const label = `semi-space ${SEMI_SPACE_MB} МБ`;
+  execFileSync(process.execPath, [...base, ...bigYoung, __filename, label], { stdio: 'inherit' });
 } else {
   const n = 10_000_000;
   const step = 1000;

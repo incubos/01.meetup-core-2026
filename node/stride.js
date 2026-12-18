@@ -12,7 +12,9 @@ for (const st of STRIDES) {
   fns[st] = new Function('a', `let s = 0; for (let i = 0; i < a.length; i += ${st}) s ^= a[i]; return s;`);
 }
 
-function run(n, label, unit, div) {
+// The heading of each line names the number of elements, so a record of another size has another heading
+function run(n, unit, div) {
+  const label = n >= 1e6 ? `${n / 1e6} млн чисел` : `${n} чисел`;
   const a = new Int32Array(n);
   for (let i = 0; i < n; i++) a[i] = Math.imul(i, 2654435761);
   const reps = Math.max(5, Math.min(20000, (2e8 / n) | 0));
@@ -44,7 +46,7 @@ if (process.argv[2] === undefined) {
   const { execFileSync } = require('node:child_process');
   for (const size of ['small', 'big']) execFileSync(process.execPath, [__filename, size], { stdio: 'inherit' });
 } else if (process.argv[2] === 'small') {
-  run(4000, '4000 чисел', 'мкс', 1e3);         // 16 000 bytes: fits into the cache
+  run(4000, 'мкс', 1e3);         // 16 000 bytes: fits into the cache
 } else {
-  run(100000000, '100 млн чисел', 'мс', 1e6);  // 400 MB: far larger than the L2 caches of the measured machine
+  run(100000000, 'мс', 1e6);  // 400 MB: far larger than the L2 caches of the measured machine
 }

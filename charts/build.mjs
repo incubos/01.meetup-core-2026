@@ -2563,11 +2563,13 @@ charts['20-node-branch'] = () => {
 
 // The number of objects that node/howto-young.js samples
 const YOUNG_SAMPLE = 10000;
+// The size of each semi-space of the large young generation of node/locality.js and node/howto-young.js, in megabytes
+const NODE_SEMI_SPACE_MB = 512;
 // The counts that node/howto-young.js reports for the default settings and for a semi-space of 512 MB.
 // A pair holds the numbers of sampled objects in the young generation: after the sort and after the young collection.
 function nodeYoung() {
   const form = `в молодом поколении после сортировки N из ${YOUNG_SAMPLE}, после сборки N из ${YOUNG_SAMPLE}`;
-  return ['настройки по умолчанию', 'semi-space 512 МБ']
+  return ['настройки по умолчанию', `semi-space ${NODE_SEMI_SPACE_MB} МБ`]
     .map(label => recordCounts('extra/howto-node-young.txt', label, form));
 }
 
@@ -2588,6 +2590,13 @@ function recordCounts(path, label, form) {
 charts['21-node-gc'] = () => {
   const defaults = 'Настройки по умолчанию';
   const young = 'Молодое поколение увеличено';
+  // The slide names the flags of the large young generation
+  const youngFlags = `${young}: --min-semi-space-size=${NODE_SEMI_SPACE_MB}`
+    + ` --max-semi-space-size=${NODE_SEMI_SPACE_MB}`;
+  const youngHeading = lines('node/locality.txt').find(row => row.startsWith(young));
+  expect('21', youngHeading === youngFlags,
+    `в опыте Node.js у большого молодого поколения semi-space ${NODE_SEMI_SPACE_MB} МБ`,
+    youngHeading ?? `нет строки «${young}»`);
   const ms = (label, section) => nodePassMs('21', label, section);
   const group = (label, section, step) => ({
     label,

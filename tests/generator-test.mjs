@@ -1110,6 +1110,11 @@ const cases = [
     expected: noted },
   { file: young, changes: [[/^Node v[\d.]+$/m, 'Node v0.0.1']],
     expected: 'молодое поколение проверено той же версией Node.js', args: ['21'] },
+  // The record of node/locality.js comes from another size of the young generation than the slide names
+  { file: 'results/node/locality.txt',
+    changes: [['--min-semi-space-size=512 --max-semi-space-size=512',
+      '--min-semi-space-size=768 --max-semi-space-size=768']],
+    expected: 'в опыте Node.js у большого молодого поколения semi-space 512 МБ', args: ['21'] },
   { file: 'results/extra/howto-node-ic.txt', changes: [['  arr[i].x: P -> N', '  arr[i].x: P -> P']],
     expected: 'на пятой форме становится мегаморфным', args: ['19'] },
   // The records of Node.js come from arrays of another size than the charts name
