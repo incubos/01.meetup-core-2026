@@ -116,6 +116,12 @@ echo old > results/node/stride.txt
 MASK=7 make_fake measure-node NODE_SCRIPTS='constant stride' && fail "measure-node passes with a failing script"
 holds results/node/constant.txt 'new constant, MASK 0'
 holds results/node/stride.txt old
+# A partial measurement without constant writes no other record. The old record differs from the output of the script.
+echo old > results/node/constant.txt
+checksums results results/node stride.txt > node.sum || fail "Could not compute checksums before make measure-node"
+make_fake measure-node NODE_SCRIPTS=stride && fail "measure-node passes with a failing script"
+unchanged node.sum 'measure-node to keep the records outside NODE_SCRIPTS' results results/node stride.txt
+holds results/node/stride.txt old
 MASK=7 make_fake node-constant || fail "node-constant: $(cat make.log)"
 grep -q '^new constant, MASK 0$' make.log || fail "node-constant passes another mask: $(cat make.log)"
 # A partial measurement refuses a version of Node other than the recorded one and keeps the record.
@@ -593,6 +599,11 @@ holds results/extra/demo-single-compiler.txt "new output of -XX:-TieredCompilati
 holds results/extra/demo-notify10.txt "new output of -XX:Tier3BackedgeNotifyFreqLog=10 $demo"
 holds results/extra/demo-interp-notify11.txt "new output of -XX:Tier0BackedgeNotifyFreqLog=11 $demo"
 holds results/extra/demo-interp-notify12.txt "new output of -XX:Tier0BackedgeNotifyFreqLog=12 $demo"
+# The run of the demo with the logs of HotSpot takes the size and the duration of the main demo
+holds <(grep -F -- -Xlog:inlinecache= java-calls.txt) "-XX:+UnlockDiagnosticVMOptions -XX:+LogCompilation \
+-XX:LogFile=build/trace/compilation.log -XX:+PrintTieredEvents -XX:+DisplayVMOutputToStderr \
+-Xlog:inlinecache=trace:file=build/trace/inlinecache.log:uptime \
+-Xlog:nmethod+barrier=trace:file=build/trace/osr.log:uptime $demo" 'measure-extra'
 # The stub of the demo prints the reports of 9.5 s and 10.0 s, and the summary comes from the logs of the fixtures
 holds results/extra/demo-trace.txt "t=  9.5 с  weight=0        83,429.5 нс/вызов
 t= 10.0 с  weight=0           131.7 нс/вызов
