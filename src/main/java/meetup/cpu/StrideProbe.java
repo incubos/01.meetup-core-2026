@@ -1,5 +1,7 @@
 package meetup.cpu;
 
+import org.jetbrains.annotations.VisibleForTesting;
+
 import java.util.SplittableRandom;
 
 /**
@@ -357,7 +359,8 @@ public final class StrideProbe {
     /**
      * Follows a chain in which every element holds the index of the next one, so a read waits for the previous one.
      */
-    private static long chase(long[] chain) {
+    @VisibleForTesting
+    static long chase(long[] chain) {
         int i = 0;
         long reads = 0;
         while (i < chain.length) {
@@ -367,7 +370,8 @@ public final class StrideProbe {
         return reads;
     }
 
-    private static long[] chain(
+    @VisibleForTesting
+    static long[] chain(
             int longs,
             int step) {
         long[] chain = new long[longs];
@@ -375,6 +379,29 @@ public final class StrideProbe {
             chain[i] = (long) i + step;
         }
         return chain;
+    }
+
+    /**
+     * The number of reads of a chain over {@code longs} longs with a step of {@code step} longs.
+     * The chain also reads the last, shorter step of the array.
+     */
+    @VisibleForTesting
+    static long chainReads(
+            int longs,
+            int step) {
+        return Math.ceilDiv(longs, step);
+    }
+
+    /**
+     * The number of 128-byte blocks that one read every {@code step} longs touches in an array of whole blocks.
+     * A step of up to one block touches every block. A longer step touches one block per read,
+     * the last, shorter step of the array included.
+     */
+    @VisibleForTesting
+    static long touchedBlocks(
+            int longs,
+            int step) {
+        return step <= BLOCK_LONGS ? longs / BLOCK_LONGS : Math.ceilDiv(longs, step);
     }
 
     // ---- The measurement ----
@@ -411,7 +438,9 @@ public final class StrideProbe {
         }
 
         sink = total;
-        double reads = array.length / (double) step;
+        long reads = chainReads(
+                array.length,
+                step);
         System.out.printf(
                 "  %-26s %8.3f ms   %5.2f ns per read%n",
                 "step " + step * 8 + " B",
@@ -435,9 +464,9 @@ public final class StrideProbe {
         }
 
         sink = total;
-        // A step of up to one block touches every block. A longer step skips blocks.
-        double allBlocks = array.length / (double) BLOCK_LONGS;
-        double touched = variant.step() <= BLOCK_LONGS ? allBlocks : allBlocks * BLOCK_LONGS / variant.step();
+        long touched = touchedBlocks(
+                array.length,
+                variant.step());
         System.out.printf(
                 "  %-26s %8.3f ms   %5.2f ns per block%n",
                 variant.name(),
