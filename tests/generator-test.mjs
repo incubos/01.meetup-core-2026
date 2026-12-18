@@ -1645,6 +1645,9 @@ const cases = [
   { file: slides,
     changes: [['src="charts/09-list-sum-times.2.svg"', "alt='a > b' src='charts/09-list-sum-times.7.svg'"]],
     expected: `${undrawn}: slides/charts/09-list-sum-times.7.svg` },
+  // On a volume that ignores the case of names the path opens the chart, but another volume has no such file
+  { file: slides, changes: [['src="charts/09-list-sum-times.2.svg"', 'src="Charts/09-list-sum-times.2.svg"']],
+    expected: `${undrawn}: slides/Charts/09-list-sum-times.2.svg` },
   { file: slides, changes: [['<img data-marpit-fragment src="charts/09-list-sum-times.2.svg">',
     '<img data-marpit-fragment\n  src="charts/09-list-sum-times.7.svg">']],
     expected: `${undrawn}: slides/charts/09-list-sum-times.7.svg` },

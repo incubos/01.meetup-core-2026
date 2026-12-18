@@ -5217,9 +5217,10 @@ for (const [name, build] of Object.entries(charts)) {
 if (!wanted.length) {
   try {
     for (const [path, places] of slideIndex()) {
-      // A path like ./charts/name.svg names the same file as charts/name.svg
+      // A path like ./charts/name.svg names the same file as charts/name.svg. On a volume that ignores the case of
+      // names Charts/name.svg names it too, so such a path counts as a chart and must match a drawn one exactly.
       const file = posix.join('slides', path);
-      const chart = file.startsWith(`${OUT}/`);
+      const chart = file.toLowerCase().startsWith(`${OUT.toLowerCase()}/`);
       if (chart ? drawn.has(file) : existsSync(file)) continue;
       const missing = chart ? 'график, который этот запуск не построил' : 'несуществующий файл';
       for (const where of places) {
