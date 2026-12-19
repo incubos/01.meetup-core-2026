@@ -1,15 +1,19 @@
 package meetup.cpu;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 import java.util.HashSet;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * Checks the numbers of reads and of blocks that {@link StrideProbe} divides the time of a pass by.
  */
+// A chain with a loop keeps chase running forever, so JUnit stops waiting for a test after a minute and fails it
+@Timeout(value = 1, unit = TimeUnit.MINUTES, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 class StrideProbeTest {
 
     /**
