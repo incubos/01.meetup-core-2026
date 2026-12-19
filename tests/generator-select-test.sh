@@ -32,8 +32,9 @@ passed=$(grep -c '^OK ' <<<"$out")
 [ "$passed" -eq "$one" ] || fail "expected the number of OK lines to be $one but got $passed"
 other=$(grep '^OK ' <<<"$out" | grep -v howto-jol)
 [ -z "$other" ] || fail "a case without howto-jol ran: $other"
+first=$(grep '^OK ' <<<"$out")
 
-# The second argument adds cases with "the generator passes" in the report line
+# The second argument adds cases with "the generator passes" in the report line and keeps the cases of the first one
 out=$(node tests/generator-test.mjs howto-jol 'the generator passes' 2>&1) \
   || fail "the test failed with two arguments: $out"
 two=$(selected "$out")
@@ -41,5 +42,7 @@ two=$(selected "$out")
   || fail "expected the second argument to raise the count above $one: $(tail -1 <<<"$out")"
 other=$(grep '^OK ' <<<"$out" | grep -v -e howto-jol -e 'the generator passes')
 [ -z "$other" ] || fail "neither argument appears in this report line: $other"
+lost=$(grep -v -x -F -f <(grep '^OK ' <<<"$out") <<<"$first")
+[ -z "$lost" ] || fail "the second argument drops a case of the first one: $lost"
 
 echo "Тест генератора выбирает случаи по тексту"

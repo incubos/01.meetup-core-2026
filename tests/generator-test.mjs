@@ -4,9 +4,11 @@
 // and the generator must succeed.
 // Every case changes one input file of a copy of the repository.
 // A case with a chart that must stay also writes a marker into the chart, so a chart drawn anew is seen.
-// The changes find their places by the structure of the files, so they survive a new measurement.
+// Most changes find their places by the structure of the files and survive a new measurement. A change of a listing
+// may name its exact addresses and registers: when a new listing no longer has that text, the case fails as STALE.
 // Usage: node tests/generator-test.mjs [text]...
-// Each argument selects the cases whose report lines contain it. Without arguments the test runs all the cases.
+// Each argument selects the cases whose description contains it: the report line of the case without its leading OK
+// or FAIL. Without arguments the test runs all the cases.
 // The exit code is 1 when a case fails or when an argument selects no case.
 import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -32,12 +34,16 @@ const maskClaim = 'в основном цикле literalZero нет and и на
   + ' чтения элемента and накладывает маску';
 const trustClaim = 'в staticFinalDouble умножение на константу 0.0 осталось в цикле';
 const plainClaim = 'в листингах oneSum и twoSums VectorSumBench векторных сложений нет';
+const vectorReads = 'цикл с одной векторной суммой прибавляет векторы своих чтений';
 const csetClaim = 'в цикле Node.js с маской каждый элемент сравнивается с 128 после чтения, до чтения следующего, за'
   + ' сравнением стоят cset, neg и and';
 const branchClaim = 'в цикле Node.js с if каждый элемент сравнивается с 128 после первого чтения, до чтения'
   + ' следующего, и за сравнением стоит переход';
 const emptyClaim = 'в пустом цикле после каждого увеличения 32-битного счётчика стоит переход по переполнению';
 const literalClaim = 'в основном цикле literalZero 32-битный счётчик увеличивается один раз на каждое чтение элемента';
+const originClaim = 'в основном цикле fromParam каждое чтение элемента берёт адрес из двух полей одного объекта'
+  + ' и индекса';
+const literalOrigin = originClaim.replace('fromParam', 'literalZero');
 const probeRows = 'в каждой строке записей проб время на чтение или блок сходится с общим временем';
 const undrawn = 'ссылается на график, который этот запуск не построил';
 const overlap = 'results/extra/overlap-probe.txt';
@@ -577,6 +583,10 @@ const shiftedSubChanges = [
   [rewritten('third lsl and sub around counter increment',
     new RegExp(`add (x\\d+), x\\d+, x\\d+(${STEP}${NEXT})add x\\d+, \\1, x\\d+`), 'lsl x9, $1, #3$2sub $1, x9, $1'),
     0, 3],
+  // The second lsl writes the result of the first shift before the first sub reads it, or another instruction writes
+  // the shifted value between the first lsl and its sub
+  [['+0x10c: sub x17, x3, x17\n+0x110: lsl x3, x16, #3', '+0x10c: lsl x3, x16, #3\n+0x110: sub x17, x3, x17'], 0, 1],
+  [['+0x10c: sub x17, x3, x17', '+0x10a: mov x17, x16\n+0x10c: sub x17, x3, x17'], 0, 1],
 ];
 const acceptedSubResults = [
   firstPair('first sub writes to separate register x9',
@@ -760,8 +770,8 @@ const oneShape = 'при одной форме в теле цикла четыр
   + ' каждого чтения одна инструкция сравнивает форму объекта';
 const fourShapes = 'при четырёх формах цикл читает один объект за итерацию без вызовов blr. Форму объекта сравнивают'
   + ' четыре инструкции, но переход b.eq после второй может пропустить последние две';
-const fiveShapes = 'при пяти формах цикл читает один объект за итерацию и вызывает функцию через blr, не загружая форму'
-  + ' объекта';
+const fiveShapes = 'при пяти формах цикл читает один объект за итерацию и в каждом полном обороте вызывает функцию'
+  + ' через blr, не загружая форму объекта';
 // In the inner loop, cmp follows the ldur that loads the shape. Before the loop another load separates them.
 const SHAPE_CHECK = `ldur (x\\d+), \\[x\\d+, #-1\\]${NEXT}cmp \\2, x\\d+${NEXT}`;
 // In the loop for one shape, each of the four indexed loads has a separate shape check
@@ -1048,6 +1058,19 @@ const cases = [
   { file: 'results/extra/asm-sum-xor-outside.s', fixture: 'tests/fixtures/asm-sum-xor-outside.s',
     changes: [['ldr x2, [x15, #0x78]', 'ldr x2, [x1, #0x78]']],
     expected: 'маска в циклах с xor прочитана из поля класса CacheProbe' },
+  // The way back from the end of the outer loop to the inner one loads the mask from the array
+  { file: 'results/extra/asm-sum-xor-outside.s', fixture: 'tests/fixtures/asm-sum-xor-outside.s',
+    changes: [['+0x134: cmp w11, w13', '+0x132: ldr x2, [x14, #0x10]\n+0x134: cmp w11, w13']],
+    expected: 'регистр x2 пишет и код, откуда путь ведёт назад, к +0xc0' },
+  // The end of the outer loop moves the array that the inner one reads from the register of the argument
+  { file: 'results/extra/asm-sum-pair.s',
+    changes: [['+0x108: b.lt #+0x84', '+0x106: add x1, x1, #8\n+0x108: b.lt #+0x84']],
+    expected: 'регистр x1 пишет и код, откуда путь ведёт назад, к +0x' },
+  // A load of a pair writes the mask again before the loop
+  { file: 'results/extra/asm-sum-xor-outside.s', fixture: 'tests/fixtures/asm-sum-xor-outside.s',
+    changes: [['+0x50: sub x12, x12, #1\n+0x54: ldr x2, [x15, #0x78]',
+      '+0x50: ldr x2, [x15, #0x78]\n+0x54: ldnp x16, x2, [x1, #0x10]']],
+    expected: 'регистр x2 до цикла записан несколько раз' },
   { file: 'results/extra/asm-stride1.s', fixture: 'tests/fixtures/asm-stride1.s',
     changes: [['ldr w29, [x1, #0x10]', 'ldr w29, [x1, #16]']], expected: null },
   { file: 'README.md', changes: [['разные формы объектов»', 'равные формы объектов»']],
@@ -1236,7 +1259,7 @@ const cases = [
   { file: 'results/node/constant.txt', changes: [[/(литерал 0 в коде +[\d.]+ мс) +медиана [\d.]+/, '$1']],
     expected: 'строк «литерал 0 в коде» с лучшим временем и медианой' },
   { file: 'results/extra/v8-branch-log.txt', changes: [[/(отсортированный, с if +[\d.]+ мс) +медиана [\d.]+/, '$1']],
-    expected: 'сортировка ускорила больше чем вдвое только цикл с переходом' },
+    expected: 'сортировка ускорила цикл с переходом больше чем вдвое' },
   // The median of a series may exceed the best time by 15 % and not by more.
   // With the median at the bound the generator passes and takes the best time for the slides.
   // Above the bound its message names the command for the script and the series with its section.
@@ -1484,6 +1507,10 @@ const cases = [
   // The second multiplication of the main loop takes the sum instead of its own element
   { file: 'results/extra/asm-trust-double.s', changes: [['+0x11c: fmul d18, d18, d16', '+0x11c: fmul d18, d17, d16']],
     expected: trustClaim },
+  // A jump on the hash of the second element skips its multiplication
+  { file: 'results/extra/asm-trust-double.s',
+    changes: [['+0x11c: fmul d18, d18, d16', '+0x11a: cbz x10, #+0x120\n+0x11c: fmul d18, d18, d16']],
+    expected: trustClaim },
   // The second read of the main loop takes the element of the first one
   { file: 'results/extra/asm-trust-double.s',
     changes: [['+0xd0: ldr x10, [x10, #0x18]', '+0xd0: ldr x10, [x10, #0x10]']], expected: trustClaim },
@@ -1495,6 +1522,17 @@ const cases = [
     expected: trustClaim },
   { file: 'results/extra/asm-trust-double.s', changes: [['+0x90: mov w16, #1', '+0x90: fmov d16, #1.0']],
     expected: trustClaim },
+  // On one way to the second fmul the register of the element gets the zero instead
+  { file: 'results/extra/asm-trust-double.s',
+    changes: [['+0x110: fmul d17, d17, d16',
+      '+0x10d: cbz x10, #+0x110\n+0x10e: fmov d17, d16\n+0x110: fmul d17, d17, d16']],
+    expected: trustClaim },
+  // After movi a move writes the lower lane of the zero register
+  { file: 'results/extra/asm-trust-double.s', changes: [['+0x38: cbz', '+0x36: mov v16.d[0], x1\n+0x38: cbz']],
+    expected: trustClaim },
+  // The main loop moves the counter of the address by one element and another register by one, and multiplies two
+  { file: 'results/extra/asm-trust-double.s',
+    changes: [['+0x120: add w16, w16, #2', '+0x120: add w16, w16, #1\n+0x122: add w9, w9, #1']], expected: trustClaim },
   // The second multiplication of the listing, in the main loop, gives way to a move of the zero
   { file: 'results/extra/asm-trust-double.s',
     changes: [[/(fmul [^\n]*\n[^]*?)fmul (d\d+), d\d+, (d\d+)/, '$1fmov $2, $3']],
@@ -1509,11 +1547,39 @@ const cases = [
     ['make measure', 'l1d-misses.txt'],
   ].flatMap(([command, ...names]) => names.map(name => missingRecord(`results/extra/${name}`, command))),
   // Three changes to the zeroAndStore listing: a multiplication in the loop, a word load in the loop
-  // and no conditional jumps
+  // and no jumps, which leaves no loop
   { file: storeListing, changes: [[/adds (w\d+), (w\d+), #0x1 \(1\)/g, 'mul $1, $2, $2']], expected: noWorkWithStore },
   { file: storeListing, changes: [[/ldurb w(\d+), \[x\d+, #-?\d+\]/g, 'ldr w$1, [x5, x6]']],
     expected: noWorkWithStore },
-  { file: storeListing, changes: [[/\b(?:cbz|cbnz|tbz|tbnz|b\.\w+) .*$/gm, 'nop']], expected: noWorkWithStore },
+  { file: storeListing, changes: [[/\b(?:b|cbz|cbnz|tbz|tbnz|b\.\w+) .*$/gm, 'nop']], expected: noWorkWithStore },
+  // A part of a turn of the loop after the method multiplies or reads an element, in the zeroAndStore listing and in
+  // the emptyLoop one
+  ...['mul w6, w5, w5', 'ldr w6, [x5, x6, lsl #2]'].map(work => ({ file: storeListing,
+    changes: [['+0x170: ldurb w9, [x26, #-207]', '+0x170: ldurb w9, [x26, #-207]\n+0x172: b #+0x2d8'],
+      ['+0x2d4: bl #+0x288', `+0x2d4: bl #+0x288\n+0x2d8: ${work}\n+0x2dc: b #+0x174`]],
+    expected: noWorkWithStore })),
+  // The main loop of zeroAndStore leaves for a loop over the rest of the array, which b closes and which multiplies
+  { file: storeListing,
+    changes: [['+0x100: b.ge #+0x17c', '+0x100: b.ge #+0x2dc'],
+      ['+0x2d4: bl #+0x288', '+0x2d4: bl #+0x288\n+0x2d8: b #+0x288\n+0x2dc: cmp w5, w3\n+0x2e0: b.ge #+0x2f0\n'
+        + '+0x2e4: mul w6, w5, w5\n+0x2e8: add w5, w5, #0x1 (1)\n+0x2ec: b #+0x2dc\n+0x2f0: b #+0x17c']],
+    expected: noWorkWithStore },
+  ...['mul w6, w4, w4', 'ldr w6, [x4, x6, lsl #2]'].map(work => ({ file: emptyListing,
+    changes: [['+0xd4: ldurb w5, [x26, #-207]', '+0xd4: ldurb w5, [x26, #-207]\n+0xd6: b #+0x1f0'],
+      ['+0x1ec: bl #+0x1c0', `+0x1ec: bl #+0x1c0\n+0x1f0: ${work}\n+0x1f4: b #+0xd8`]],
+    expected: 'единственная загрузка в каждом цикле листинга пустого цикла — чтение байта, и умножений в циклах нет',
+  })),
+  // The empty loop leaves for a loop over the rest of the array, which b closes and which multiplies
+  { file: emptyListing,
+    changes: [['+0x98: b.ge #+0xe0', '+0x98: b.ge #+0x1f4'], ['+0x1ec: bl #+0x1c0', '+0x1ec: bl #+0x1c0\n'
+      + '+0x1f0: b #+0x1c0\n+0x1f4: cmp w4, w3\n+0x1f8: b.ge #+0x204\n+0x1fc: mul w6, w4, w4\n+0x200: b #+0x1f4\n'
+      + '+0x204: b #+0xe0']],
+    expected: 'единственная загрузка в каждом цикле листинга пустого цикла — чтение байта, и умножений в циклах нет' },
+  // A part of a turn of the empty loop after the method increments the counter without a jump on overflow
+  { file: emptyListing,
+    changes: [['+0xd4: ldurb w5, [x26, #-207]', '+0xd4: ldurb w5, [x26, #-207]\n+0xd6: b #+0x1f0'],
+      ['+0x1ec: bl #+0x1c0', '+0x1ec: bl #+0x1c0\n+0x1f0: adds w6, w4, #0x1 (1)\n+0x1f4: b #+0xd8']],
+    expected: emptyClaim },
   // Changes to the emptyLoop listing that the generator must refuse. Each case breaks one property of the loop.
   // Every increment of the counter sets flags and is followed by a jump on overflow.
   // The only load of the loop reads a byte, and the loop has no multiplications.
@@ -1522,6 +1588,16 @@ const cases = [
     expected: emptyClaim },
   { file: emptyListing, changes: [[/adds (w\d+, w\d+, #0x1 \(1\))/, 'add $1']],
     expected: emptyClaim },
+  // One or both updates of a register of the counter move it by two from that register, without a jump on overflow
+  { file: emptyListing, changes: [['+0xac: adds w4, w5, #0x1 (1)\n+0xb0: b.vs #+0x1d8',
+    '+0xac: add w4, w4, #0x2 (2)\n+0xb0: nop']], expected: emptyClaim },
+  { file: emptyListing, changes: [['+0xac: adds w4, w5, #0x1 (1)\n+0xb0: b.vs #+0x1d8',
+    '+0xac: add w4, w4, #0x2 (2)\n+0xb0: nop'], ['+0xcc: adds w4, w5, #0x1 (1)\n+0xd0: b.vs #+0x1e0',
+    '+0xcc: add w4, w4, #0x2 (2)\n+0xd0: nop']], expected: emptyClaim },
+  // A load from the stack in the body of the empty loop runs on every turn, not only when the loop is interrupted
+  { file: emptyListing,
+    changes: [['+0xd4: ldurb w5, [x26, #-207]', '+0xd2: ldr x2, [sp, #72]\n+0xd4: ldurb w5, [x26, #-207]']],
+    expected: 'единственная загрузка в каждом цикле листинга пустого цикла — чтение байта, и умножений в циклах нет' },
   { file: emptyListing, changes: [[/(adds w\d+, w\d+, #0x1 \(1\)\n\+0x[0-9a-f]+: )b\.vs #\+0x[0-9a-f]+/, '$1nop']],
     expected: emptyClaim },
   { file: emptyListing, changes: [atLoopStart('ldurb w9, [x26, #-100]')],
@@ -1631,9 +1707,111 @@ const cases = [
   { file: shapeListing(4), changes: [oneMoreRead], expected: fourShapes },
   { file: shapeListing(4), changes: [[new RegExp(`${TWO_OF_FOUR}b\\.eq`), '$1b.ne']], expected: fourShapes },
   { file: shapeListing(4), changes: [jumpBeforeSecond], expected: fourShapes },
+  // b.eq after the second comparison leads past the field load of this object. Another jump after it leads to the
+  // field: b.ne, or b.eq on the same flags, which never jumps
+  ...['b.ne', 'b.eq'].map(jump => ({ file: shapeListing(4),
+    changes: [['+0x144: b.eq #+0x178', `+0x144: b.eq #+0x180\n+0x146: ${jump} #+0x178`]], expected: fourShapes })),
+  // A conditional jump after the load of the shape goes around the first comparison, so on that way b.eq reads the
+  // flags of the first comparison made
+  { file: shapeListing(4),
+    changes: [['+0x138: ldur x14, [x13, #-1]', '+0x138: ldur x14, [x13, #-1]\n+0x13a: cbz x14, #+0x140']],
+    expected: fourShapes },
+  // A conditional jump after the first comparison goes around the second one, and b.eq after the third one leads to the
+  // field: on that way b.eq skips only the fourth comparison
+  { file: shapeListing(4), changes: [['+0x13c: cmp x14, x11', '+0x13c: cmp x14, x11\n+0x13e: b.ne #+0x148'],
+    ['+0x150: cset x15, eq', '+0x150: b.eq #+0x178']], expected: fourShapes },
+  // The third and the fourth comparison move to code after the method that runs between the first two, so b.eq after
+  // the second one in the listing reads the flags of the fourth one on the way
+  { file: shapeListing(4), changes: [['+0x13c: cmp x14, x11', '+0x13c: cmp x14, x11\n+0x13e: b #+0x410'],
+    ['+0x14c: cmp x14, x15', '+0x14c: nop'], ['+0x158: cmp x14, x19', '+0x158: nop'],
+    ['+0x40c: bl #+0x3d8', '+0x40c: bl #+0x3d8\n+0x40e: b #+0x3d8\n+0x410: cmp x14, x15\n+0x414: cmp x14, x19\n'
+      + '+0x418: b #+0x140']],
+  expected: fourShapes },
   { file: shapeListing(4), changes: [jumpAfterThird], expected: fourShapes },
   { file: shapeListing(4), changes: [jumpToFourth], expected: fourShapes },
   { file: shapeListing(4), changes: [jumpToField], expected: null },
+  // The loop of five shapes copies the reference, and the way through the check of an interrupt loads the shape by the
+  // copy before it goes back into the loop
+  { file: shapeListing(5),
+    changes: [['+0x124: cmp x7, x6', '+0x122: mov x10, x7\n+0x124: cmp x7, x6'],
+      ['+0x288: str x4, [sp]', '+0x288: str x4, [sp]\n+0x28a: ldur x9, [x10, #-1]']],
+    expected: fiveShapes },
+  // The way of b.eq to the second field load passes three more comparisons of the shape
+  { file: shapeListing(4),
+    changes: [['+0x178: ldur x13, [x13, #31]', '+0x178: cmp x14, x15\n+0x179: ccmp x14, x19, #nZcv, ne'
+      + '\n+0x17a: cmp x14, x11\n+0x17b: ldur x13, [x13, #31]']],
+    expected: fourShapes },
+  // After the first field load the way goes on to the second one through a comparison of the shape register:
+  // each way ends at its first field load, so the comparison does not count
+  { file: shapeListing(4), changes: [['+0x174: b #+0x180', '+0x172: cmp x14, x11\n+0x174: b #+0x178']],
+    expected: null },
+  // A fifth comparison takes the shape as its second operand, or compares it by ccmn
+  ...['ccmp x20, x14, #nZcv, ne', 'ccmn x14, x20, #nZcv, ne'].map(comparison => ({ file: shapeListing(4),
+    changes: [['+0x15c: cset x14, eq', `+0x15a: ${comparison}\n+0x15c: cset x14, eq`]], expected: fourShapes })),
+  // The way to the field loads the shape again into another register and compares it once more
+  { file: shapeListing(4), changes: [['+0x16c: ldur x13, [x13, #23]',
+    '+0x169: ldur x20, [x13, #-1]\n+0x16a: cmp x20, x11\n+0x16c: ldur x13, [x13, #23]']], expected: fourShapes },
+  // After cset the shape register holds a flag, so a comparison of that register is no comparison of the shape
+  { file: shapeListing(4), changes: [['+0x160: orr w14, w15, w14', '+0x15e: cmp x14, x11\n+0x160: orr w14, w15, w14']],
+    expected: null },
+  // The last copy of the body reads its element by an address that an add makes, compares it with 127 and picks the
+  // sum by csel, so neither the read nor the comparison with 128 is in the pairs of the loop
+  { file: 'results/extra/asm-v8-with-branch.s',
+    changes: [['+0x188: ldr w7, [x7, x8, lsl #2]', '+0x186: add x7, x7, x8, lsl #2\n+0x188: ldr w7, [x7]'],
+      ['+0x18c: cmp w7, #0x80 (128)', '+0x18c: adds w9, w6, w7'],
+      ['+0x190: b.lt #+0x1a8', '+0x190: cmp w7, #0x7f (127)'],
+      ['+0x194: add x7, x4, x5', '+0x194: csel w6, w9, w6, gt'], ['+0x198: ldr w7, [x7, x8, lsl #2]', '+0x198: nop '],
+      ['+0x19c: adds w7, w6, w7', '+0x19c: nop '], ['+0x1a0: b.vs #+0x308', '+0x1a0: nop '],
+      ['+0x1a4: mov x6, x7', '+0x1a4: nop ']],
+    expected: branchClaim },
+  // The second read loads a half of a word by the same index, takes the index with another shift or takes its
+  // address from an add of the index instead of the address itself
+  ...[['+0xe4: ldrh w8, [x9, x8, lsl #2]'], ['+0xe4: ldr w8, [x9, x8, lsl #3]'],
+    ['+0xe2: add x9, x9, x8, lsl #2\n+0xe4: ldr w8, [x9]']]
+    .map(([read]) => ({ file: 'results/extra/asm-v8-with-branch.s',
+      changes: [['+0xe4: ldr w8, [x9, x8, lsl #2]', read]], expected: branchClaim })),
+  // The read again of the first element takes 64 bits, two elements, from the address of the first read
+  { file: 'results/extra/asm-v8-with-branch.s',
+    changes: [['+0xd4: ldr w9, [x9, x8, lsl #2]', '+0xd2: lsl x10, x8, #2\n+0xd4: ldr w9, [x9, x10]'],
+      ['+0xe4: ldr w8, [x9, x8, lsl #2]\n+0xe8: adds w8, w6, w8', '+0xe4: ldr x8, [x9, x10]\n+0xe8: adds x8, x6, x8']],
+    expected: branchClaim },
+  // The read again of the first element takes its address from adds
+  { file: 'results/extra/asm-v8-with-branch.s', changes: [['+0xe0: add x9, x4, x5', '+0xe0: adds x9, x4, x5']],
+    expected: null },
+  // The jump after the first comparison goes around a read of another element as well as the read again of the
+  // compared one
+  { file: 'results/extra/asm-v8-with-branch.s',
+    changes: [['+0xe0: add x9, x4, x5', '+0xe0: add x9, x4, x5\n+0xe2: ldr w10, [x9, #8]']], expected: branchClaim },
+  // The jump after the third comparison goes to a block after the method, which comes back to the increment of the
+  // counter, and the last copy of the body compares its element with 127 and picks the sum by csel: the jump goes
+  // around the read of the next element only by its offsets
+  { file: 'results/extra/asm-v8-with-branch.s',
+    changes: [['+0x154: b.lt #+0x16c', '+0x154: b.lt #+0x29e'], ['+0x29c: nop', '+0x29c: nop\n+0x29e: b #+0x16c'],
+      ['+0x188: ldr w7, [x7, x8, lsl #2]', '+0x186: add x7, x7, x8, lsl #2\n+0x188: ldr w7, [x7]'],
+      ['+0x18c: cmp w7, #0x80 (128)', '+0x18c: adds w9, w6, w7'],
+      ['+0x190: b.lt #+0x1a8', '+0x190: cmp w7, #0x7f (127)'],
+      ['+0x194: add x7, x4, x5', '+0x194: csel w6, w9, w6, gt'], ['+0x198: ldr w7, [x7, x8, lsl #2]', '+0x198: nop '],
+      ['+0x19c: adds w7, w6, w7', '+0x19c: nop '], ['+0x1a0: b.vs #+0x308', '+0x1a0: nop '],
+      ['+0x1a4: mov x6, x7', '+0x1a4: nop ']],
+    expected: branchClaim },
+  // The last copy of the body stands after the method, where it compares its element with 127 and picks the sum by
+  // csel
+  { file: 'results/extra/asm-v8-with-branch.s',
+    changes: [['+0x184: add x7, x4, x5', '+0x184: b #+0x31c'],
+      ...['+0x188: ldr w7, [x7, x8, lsl #2]', '+0x18c: cmp w7, #0x80 (128)', '+0x190: b.lt #+0x1a8',
+        '+0x194: add x7, x4, x5', '+0x198: ldr w7, [x7, x8, lsl #2]', '+0x19c: adds w7, w6, w7', '+0x1a0: b.vs #+0x308',
+        '+0x1a4: mov x6, x7'].map(row => [row, `${row.split(' ')[0]} nop `]),
+      ['+0x318: bl #+0x2c8', '+0x318: bl #+0x2c8\n+0x31c: add x7, x4, x5\n+0x320: ldr w7, [x7, x8, lsl #2]\n'
+        + '+0x324: adds w9, w6, w7\n+0x328: cmp w7, #0x7f (127)\n+0x32c: csel w6, w9, w6, gt\n+0x330: b #+0x1a8']],
+    expected: branchClaim },
+  // b.eq leads to code after the loop, which jumps back to the third comparison
+  { file: shapeListing(4),
+    changes: [['+0x144: b.eq #+0x178', '+0x144: b.eq #+0x37e'],
+      ['+0x37c: b #+0x1e8', '+0x37c: b #+0x1e8\n+0x37e: b #+0x14c']],
+    expected: fourShapes },
+  // b.eq reads the flags of a test of the reference, not of the second comparison
+  { file: shapeListing(4), changes: [['+0x144: b.eq #+0x178', '+0x142: tst x13, #0x1\n+0x144: b.eq #+0x178']],
+    expected: fourShapes },
   // With five shapes, the loop must load one object and call through blr without loading that object's shape.
   // The generator must ignore two other ldur instructions: one uses offset -1 with another base register,
   // and the other uses the object reference with another negative offset.
@@ -1646,6 +1824,50 @@ const cases = [
     changes: [[new RegExp(`${FIVE_READ}(${NEXT}b [^\\n]+${NEXT}ldr [^\\n]+${NEXT}ldr cp, [^\\n]+${NEXT})`
       + 'ldr x2, [^\\n]+'), '$1mov $3, $2$4ldur x9, [$3, #-1]']],
     expected: fiveShapes },
+  // The copy of the reference for the call moves out of the loop, and the loop loads the shape through the copy
+  { file: shapeListing(5),
+    changes: [['+0x12c: mov x1, x7', '+0x12c: b #+0x224'], ['+0x224: lsl x0, x4, #32', '+0x224: mov x1, x7'],
+      ['+0x228: b #+0x1fc', '+0x228: b #+0x138'], ['+0x13c: ldr x2, [x26, #4024]', '+0x13c: ldur x2, [x1, #-1]']],
+    expected: fiveShapes },
+  // The loop loads the shape in code outside the loop on the way from the comparison of the reference to the call,
+  // or a jump after that comparison skips the call
+  { file: shapeListing(5),
+    changes: [['+0x130: b #+0x138', '+0x130: b #+0x224'], ['+0x224: lsl x0, x4, #32', '+0x224: ldur x9, [x1, #-1]'],
+      ['+0x228: b #+0x1fc', '+0x228: b #+0x138']],
+    expected: fiveShapes },
+  { file: shapeListing(5), changes: [['+0x134: ldr x1, [x26, #432]', '+0x134: b #+0x150']], expected: fiveShapes },
+  // Code outside the loop on the way to the call reads the reference again and loads its shape. The address of the
+  // reference is the sum of two registers in the load or in an add before it.
+  { file: shapeListing(5),
+    changes: [['+0x130: b #+0x138', '+0x130: b #+0x222'],
+      ['+0x224: lsl x0, x4, #32', '+0x222: ldur x1, [x4, #15]\n+0x223: ldr x1, [x1, x9]\n+0x224: ldur x10, [x1, #-1]'],
+      ['+0x228: b #+0x1fc', '+0x228: b #+0x138']],
+    expected: fiveShapes },
+  { file: shapeListing(5),
+    changes: [['+0x130: b #+0x138', '+0x130: b #+0x221'], ['+0x224: lsl x0, x4, #32',
+      '+0x221: ldur x1, [x4, #15]\n+0x222: add x1, x1, x9\n+0x223: ldr x1, [x1]\n+0x224: ldur x10, [x1, #-1]'],
+    ['+0x228: b #+0x1fc', '+0x228: b #+0x138']],
+    expected: fiveShapes },
+  // The outer loop reads the first object before the inner loop with an offset in a register: that read is not a turn
+  // of the inner loop
+  { file: shapeListing(5), changes: [['+0x84: ldur x7, [x7, #15]', '+0x84: ldr x7, [x7, x10]']], expected: null },
+  // A load of a byte reads no reference to an object
+  { file: shapeListing(5), changes: [['+0x120: ldr x7, [x7, x9]', '+0x120: ldrb w7, [x7, x9]']], expected: fiveShapes },
+  // A load of a pair reads two objects in one instruction
+  ...[[1, '+0xdc: ldr x12, [x6, x12]', '+0xda: add x12, x6, x12\n+0xdc: ldp x12, x20, [x12]', oneShape],
+    [4, '+0x120: ldr x13, [x6, x13]', '+0x11e: add x13, x6, x13\n+0x120: ldp x13, x20, [x13]', fourShapes],
+    [5, '+0x120: ldr x7, [x7, x9]', '+0x11e: add x7, x7, x9\n+0x120: ldp x7, x20, [x7]', fiveShapes],
+  ].map(([shapes, read, pair, expected]) => ({ file: shapeListing(shapes), changes: [[read, pair]], expected })),
+  // With one shape, code outside the loop loads the shape on the way to its comparison, or compares the shape once
+  // more on the way to the load of the field
+  { file: shapeListing(1),
+    changes: [['+0xf4: ldur x13, [x12, #-1]', '+0xf4: b #+0x329'],
+      ['+0x328: b #+0xc4', '+0x328: b #+0xc4\n+0x329: ldur x13, [x12, #-1]\n+0x32a: b #+0xf8']],
+    expected: null },
+  { file: shapeListing(1),
+    changes: [['+0xfc: b.ne #+0x43c', '+0xfc: b #+0x329'],
+      ['+0x328: b #+0xc4', '+0x328: b #+0xc4\n+0x329: cmp x13, x10\n+0x32a: b.ne #+0x43c\n+0x32b: b #+0x100']],
+    expected: oneShape },
   { file: shapeListing(5), changes: [firstLoadToStore], expected: fiveShapes },
   { file: shapeListing(5), changes: [oneMoreRead], expected: fiveShapes },
   { file: shapeListing(5), changes: [[new RegExp(FIVE_READ), '$1ldur $3, [x26, #-1]']], expected: null },
@@ -1670,12 +1892,65 @@ const cases = [
   // One increment of the counter in the main loop of literalZero goes on without the check of the overflow
   { file: 'results/extra/asm-v8-literal-zero.s', changes: [['+0xec: b.vs #+0x2c4', '+0xec: nop']],
     expected: literalClaim },
+  // Code outside the main loop of literalZero jumps into it past the first read of an element
+  { file: 'results/extra/asm-v8-literal-zero.s', changes: [['+0x274: b #+0xb4', '+0x274: b #+0xd4']],
+    expected: 'в основной цикл literalZero после первого чтения элемента не ведут переходы' },
+  // A jump after the first multiplication leaves the main loop of literalZero and comes back to its start, so the
+  // iteration skips the rest of the loop
+  { file: 'results/extra/asm-v8-literal-zero.s',
+    changes: [['+0xd8: mul w9, w9, w7', '+0xd8: mul w9, w9, w7\n+0xda: cbz w9, #+0x276'],
+      ['+0x274: b #+0xb4', '+0x274: b #+0xb4\n+0x276: b #+0xb4']],
+    expected: 'в основной цикл literalZero после первого чтения элемента не ведут переходы, и каждый полный оборот' },
+  // A part of a turn after the method reads an element again without multiplications
+  { file: 'results/extra/asm-v8-literal-zero.s',
+    changes: [['+0x184: adds w9, w10, #0x1 (1)', '+0x184: b #+0x2ec'],
+      ['+0x2e8: bl #+0x2a8', '+0x2e8: bl #+0x2a8\n+0x2ec: ldr w11, [x6, x10, lsl #2]\n+0x2f0: adds w9, w10, #0x1 (1)\n'
+        + '+0x2f4: b #+0x188']],
+    expected: 'в основном цикле literalZero после каждого чтения элемента идут два умножения' },
+  // Code outside the loop on the way to the first read of a turn reads the array by an index in bytes, puts a mask,
+  // accumulates a sum or increments a counter without a jump on overflow. A jump after the last call of the listing
+  // keeps the way by which the call would return out of this code.
+  ...[['ldr w11, [x6, x10]', 'в основном цикле literalZero каждое чтение элемента берёт адрес из двух полей'],
+    ['and w11, w9, w12', 'в основном цикле literalZero нет and и накопления xor'],
+    ['eor w11, w11, w12', 'в основном цикле literalZero нет and и накопления xor'],
+    ['adds w11, w9, #0x1 (1)', 'в основном цикле literalZero 32-битный счётчик увеличивается один раз на каждое']]
+    .map(([work, expected]) => ({ file: 'results/extra/asm-v8-literal-zero.s',
+      changes: [['+0xc0: mov w9, w6', '+0xc0: b #+0x2f0'], ['+0x2e8: bl #+0x2a8',
+        `+0x2e8: bl #+0x2a8\n+0x2ec: b #+0x2a8\n+0x2f0: ${work}\n+0x2f4: mov w9, w6\n+0x2f8: b #+0xc4`]],
+      expected })),
+  // A third multiplication, a long product with negation, follows the first read of literalZero
+  { file: 'results/extra/asm-v8-literal-zero.s',
+    changes: [['+0xd8: mul w9, w9, w7', '+0xd8: mul w9, w9, w7\n+0xda: smnegl x9, w9, w7']],
+    expected: 'в основном цикле literalZero после каждого чтения элемента идут два умножения' },
   // One increment of the counter in the main loop of literalZero writes a register of 64 bits
   { file: 'results/extra/asm-v8-literal-zero.s',
     changes: [['+0xe8: adds w10, w6, #0x1 (1)', '+0xe8: adds x10, x6, #0x1 (1)']], expected: literalClaim },
-  // The loop with if counts the elements instead of adding them
+  // The loop with if counts the elements instead of adding them, by adding one or the element shifted by 7 bits:
+  // every element from 128 to 255 gives one
   { file: 'results/extra/asm-v8-with-branch.s', changes: [['+0xe8: adds w8, w6, w8', '+0xe8: adds w8, w6, #0x1 (1)']],
     expected: branchClaim },
+  { file: 'results/extra/asm-v8-with-branch.s', changes: [['+0xe8: adds w8, w6, w8', '+0xe8: adds w8, w6, w8, lsr #7']],
+    expected: branchClaim },
+  // The addition adds the element to the index instead of the sum, or to a register that the listing never writes,
+  // or another adds overwrites its result before mov copies it to the sum
+  ...['w7', 'w20'].map(register => ({ file: 'results/extra/asm-v8-with-branch.s',
+    changes: [['+0xe8: adds w8, w6, w8', `+0xe8: adds w8, ${register}, w8`]], expected: branchClaim })),
+  { file: 'results/extra/asm-v8-with-branch.s', changes: [['+0xec: b.vs #+0x2e4', '+0xec: adds w8, w7, w7']],
+    expected: branchClaim },
+  // No mov copies the result of the first addition into the sum, or a mov copies it by the w names of the registers
+  { file: 'results/extra/asm-v8-with-branch.s', changes: [['+0xf0: mov x6, x8', '+0xf0: nop']], expected: branchClaim },
+  { file: 'results/extra/asm-v8-with-branch.s', changes: [['+0xf0: mov x6, x8', '+0xf0: mov w6, w8']], expected: null },
+  // Both reads of an element load four bytes with a sign extension into an x register, which the comparison and the
+  // addition take by its w name
+  { file: 'results/extra/asm-v8-with-branch.s', changes: [['+0xd4: ldr w9, [x9, x8, lsl #2]',
+    '+0xd4: ldrsw x9, [x9, x8, lsl #2]'], ['+0xe4: ldr w8, [x9, x8, lsl #2]', '+0xe4: ldrsw x8, [x9, x8, lsl #2]']],
+  expected: null },
+  { file: 'results/extra/asm-v8-without-branch.s',
+    changes: [['+0xcc: ldr w8, [x9, x8, lsl #2]', '+0xcc: ldrsw x8, [x9, x8, lsl #2]']], expected: null },
+  // One add gives the start of the array to both reads of the element
+  { file: 'results/extra/asm-v8-with-branch.s', changes: [['+0xd0: add x9, x4, x5', '+0xd0: add x10, x4, x5'],
+    ['+0xd4: ldr w9, [x9, x8, lsl #2]', '+0xd4: ldr w9, [x10, x8, lsl #2]'], ['+0xe0: add x9, x4, x5', '+0xe0: nop'],
+    ['+0xe4: ldr w8, [x9, x8, lsl #2]', '+0xe4: ldr w8, [x10, x8, lsl #2]']], expected: null },
   // The addition takes a read by another index, or the index changes between the two reads of the element
   { file: 'results/extra/asm-v8-with-branch.s',
     changes: [['+0xe4: ldr w8, [x9, x8, lsl #2]', '+0xe4: ldr w8, [x9, x7, lsl #2]']], expected: branchClaim },
@@ -1699,14 +1974,68 @@ const cases = [
   { file: 'results/extra/asm-v8-with-branch.s',
     changes: [['+0xd4: ldr w9, [x9, x8, lsl #2]', '+0xd4: ldr w5, [x9, x8, lsl #2]'],
     ['+0xd8: cmp w9, #0x80 (128)', '+0xd8: cmp w5, #0x80 (128)']], expected: branchClaim },
+  // Code outside the loop with if jumps into it between the two reads of an element
+  { file: 'results/extra/asm-v8-with-branch.s', changes: [['+0x298: b #+0xbc', '+0x298: b #+0xe0']],
+    expected: branchClaim },
+  // On one way to the second read its base register keeps the element of the first read
+  { file: 'results/extra/asm-v8-with-branch.s',
+    changes: [['+0xe0: add x9, x4, x5', '+0xde: b.eq #+0xe4\n+0xe0: add x9, x4, x5']], expected: branchClaim },
+  // On one way to the second read its base register holds the counter, and on the other way the start of the array
+  { file: 'results/extra/asm-v8-with-branch.s',
+    changes: [['+0xe0: add x9, x4, x5', '+0xe0: add x9, x4, x5\n+0xe1: b.eq #+0xe4\n+0xe2: mov x9, x7']],
+    expected: branchClaim },
+  // A jump on a bit of the element leaves the loop with if before the comparison and comes back to the increment of
+  // the counter
+  { file: 'results/extra/asm-v8-with-branch.s',
+    changes: [['+0xd8: cmp w9, #0x80 (128)', '+0xd6: tbz w9, #7, #+0x29a\n+0xd8: cmp w9, #0x80 (128)'],
+      ['+0x298: b #+0xbc', '+0x298: b #+0xbc\n+0x29a: b #+0xf4']],
+    expected: branchClaim },
+  // A load between the two reads of the element moves the start of the array by write-back, after the access or
+  // before it
+  { file: 'results/extra/asm-v8-with-branch.s',
+    changes: [['+0xdc: b.lt #+0xf4', '+0xdc: b.lt #+0xf4\n+0xde: ldr w11, [x4], #4']], expected: branchClaim },
+  { file: 'results/extra/asm-v8-with-branch.s',
+    changes: [['+0xdc: b.lt #+0xf4', '+0xdc: b.lt #+0xf4\n+0xde: ldr w11, [x4, #4]!']], expected: branchClaim },
+  // Both reads take the start of the array from x9, and the first read overwrites x9 with the element
+  { file: 'results/extra/asm-v8-with-branch.s',
+    changes: [['+0xd0: add x9, x4, x5', '+0xd0: mov x9, x4'], ['+0xe0: add x9, x4, x5', '+0xe0: nop ']],
+    expected: branchClaim },
+  // A jump on a bit of the element leaves the loop with the mask before the comparison and comes back to the increment
+  // of the counter
+  { file: 'results/extra/asm-v8-without-branch.s',
+    changes: [['+0xd0: cmp w8, #0x80 (128)', '+0xce: tbz w8, #7, #+0x282\n+0xd0: cmp w8, #0x80 (128)'],
+      ['+0x280: b #+0xb4', '+0x280: b #+0xb4\n+0x282: b #+0xe8']],
+    expected: csetClaim },
+  // Code outside the loop with the mask jumps into it: to the comparison past the read of the element, to cset past
+  // the comparison, between cset and the addition or to the addition itself
+  { file: 'results/extra/asm-v8-without-branch.s', changes: [['+0x280: b #+0xb4', '+0x280: b #+0xd0']],
+    expected: csetClaim },
+  { file: 'results/extra/asm-v8-without-branch.s', changes: [['+0x280: b #+0xb4', '+0x280: b #+0xd4']],
+    expected: csetClaim },
+  { file: 'results/extra/asm-v8-without-branch.s', changes: [['+0x280: b #+0xb4', '+0x280: b #+0xdc']],
+    expected: csetClaim },
+  { file: 'results/extra/asm-v8-without-branch.s', changes: [['+0x280: b #+0xb4', '+0x280: b #+0xe0']],
+    expected: csetClaim },
   // In fromParam the first and writes the mask, so the next and takes another mask
   { file: 'results/extra/asm-v8-from-param.s',
     changes: [['+0x114: and w13, w12, w10', '+0x114: and w10, w12, w10'],
       ['+0x120: eor w6, w6, w13', '+0x120: eor w6, w6, w10']],
     expected: maskClaim },
-  // A multiplication of mix writes the register of the sum
-  { file: 'results/extra/asm-v8-from-param.s', changes: [['+0x10c: mul w12, w12, w8', '+0x10c: mul w6, w12, w8']],
-    expected: maskClaim },
+  // An instruction between the steps of mix writes the register of the sum
+  { file: 'results/extra/asm-v8-from-param.s',
+    changes: [['+0x10c: mul w12, w12, w8', '+0x10c: mul w12, w12, w8\n+0x10e: mov w6, w12']], expected: maskClaim },
+  // On the way through the call of the runtime when the loop is interrupted the mask comes back from the slot of the
+  // sum, the sum from the slot of the mask, from the slot where the loop stored it before its last eor or after stp,
+  // from bytes that only overlap the bytes where the way stored it, or another instruction writes the mask, after a
+  // str or an stp of it
+  ...[[['+0x2f4: ldr x10, [sp]', '+0x2f4: ldr x10, [sp, #8]']], [['+0x2d0: ldr x6, [sp, #8]', '+0x2d0: ldr x6, [sp]']],
+    [['+0x2a8: str x10, [sp]', '+0x2a8: stur x10, [sp, #-4]']],
+    [['+0x294: str x6, [sp, #8]', '+0x294: nop '],
+      ['+0x1d4: eor w6, w6, w12', '+0x1d2: str x6, [sp, #8]\n+0x1d4: eor w6, w6, w12']],
+    [['+0x294: str x6, [sp, #8]', '+0x294: stp x6, x7, [sp, #8]']],
+    [['+0x2d8: movn x8, #0x51ca', '+0x2d8: movn x8, #0x51ca\n+0x2d9: movz x10, #0x0']],
+    [['+0x2f4: ldr x10, [sp]', '+0x2f2: stp x10, x11, [sp, #48]\n+0x2f4: movz x10, #0x0']]]
+    .map(changes => ({ file: 'results/extra/asm-v8-from-param.s', changes, expected: maskClaim })),
   // The result of and goes to w14, and adds writes the counter into w14 before eor reads it
   { file: 'results/extra/asm-v8-from-param.s',
     changes: [['+0x114: and w13, w12, w10', '+0x114: and w14, w12, w10'],
@@ -1725,13 +2054,146 @@ const cases = [
   // In doubles 1.12 * 1.25 is 1.4000000000000001, so the check 1.40 < 1.12 * 1.25 wrongly passes
   { file: 'results/extra/v8-branch-log.txt', changes: [steady(after(/(случайный, без if +)[\d.]+/, '1.12')),
     steady(after(/(отсортированный, без if +)[\d.]+/, '1.40'))],
-    expected: 'сортировка ускорила больше чем вдвое только цикл с переходом' },
+    expected: 'времена цикла без перехода на двух порядках данных различаются меньше чем на 25 %' },
   { file: 'results/extra/asm-v8-without-branch.s', changes: [[/cset/g, 'csinc']], expected: csetClaim },
   // The flag takes the register of the element, so and puts the mask on the mask itself
   { file: 'results/extra/asm-v8-without-branch.s',
     changes: [['+0xd4: cset x9, ge', '+0xd4: cset x8, ge'], ['+0xd8: neg w9, w9', '+0xd8: neg w8, w8'],
       ['+0xdc: and w8, w8, w9', '+0xdc: and w8, w8, w8']],
     expected: csetClaim },
+  // A jump after the addition depends on the mask: right, through the flags of a test or through a copy.
+  // A jump on the sum does not count.
+  ...['+0xe2: cbz w9, #+0xe8', '+0xe2: tst w9, #0x1\n+0xe3: b.ne #+0xe8', '+0xe2: mov w10, w9\n+0xe3: cbz w10, #+0xe8']
+    .map(rows => ({ file: 'results/extra/asm-v8-without-branch.s',
+      changes: [['+0xe4: b.vs', `${rows}\n+0xe4: b.vs`]], expected: csetClaim })),
+  { file: 'results/extra/asm-v8-without-branch.s', changes: [['+0xe4: b.vs', '+0xe2: cbz w8, #+0xe8\n+0xe4: b.vs']],
+    expected: null },
+  // Before the loop a jump on the comparison of the first element takes the place of the mask
+  { file: 'results/extra/asm-v8-without-branch.s',
+    changes: [['+0x9c: cset x7, ge', '+0x9c: b.ge #+0xa8'], ['+0xa0: neg w7, w7', '+0xa0: movz x6, #0x0'],
+      ['+0xa4: and w6, w6, w7', '+0xa4: nop ']],
+    expected: csetClaim },
+  // Before the loop ccmp passes on the flags of the comparison of the first element to a jump
+  { file: 'results/extra/asm-v8-without-branch.s',
+    changes: [['+0xa4: and w6, w6, w7', '+0xa4: and w6, w6, w7\n+0xa5: ccmp w3, #0x0, #0x0, ge\n+0xa6: b.eq #+0xa8']],
+    expected: csetClaim },
+  // A jump reads a flag that cset made from a test of the mask. A flag that cset made from a comparison of the index
+  // does not count.
+  { file: 'results/extra/asm-v8-without-branch.s',
+    changes: [['+0xe4: b.vs #+0x2cc',
+      '+0xe4: b.vs #+0x2cc\n+0xe5: tst w9, #0x1\n+0xe6: cset w10, ne\n+0xe7: cbz w10, #+0xe8']],
+    expected: csetClaim },
+  { file: 'results/extra/asm-v8-without-branch.s',
+    changes: [['+0xe4: b.vs #+0x2cc',
+      '+0xe4: b.vs #+0x2cc\n+0xe5: cmp w7, w3\n+0xe6: cset w10, ge\n+0xe7: cbz w10, #+0xe8']],
+    expected: null },
+  // Before the loop the first element is compared with 127, and a jump on that comparison takes the place of the mask.
+  // A jump on a field of the object does not count.
+  { file: 'results/extra/asm-v8-without-branch.s',
+    changes: [['+0x98: cmp w6, #0x80 (128)', '+0x98: cmp w6, #0x7f (127)'],
+      ['+0x9c: cset x7, ge', '+0x9c: b.gt #+0xa8'],
+      ['+0xa0: neg w7, w7', '+0xa0: movz x6, #0x0'], ['+0xa4: and w6, w6, w7', '+0xa4: nop ']],
+    expected: csetClaim },
+  { file: 'results/extra/asm-v8-without-branch.s',
+    changes: [['+0xe4: b.vs #+0x2cc', '+0xe4: b.vs #+0x2cc\n+0xe5: ldur w10, [x2, #79]\n+0xe6: cbz w10, #+0xe8']],
+    expected: null },
+  // Before the loop the first element is read from the base that an add of the two registers of its address wrote,
+  // with or without a shift, an extension of a 32-bit index, an offset and a change of the base, through a copy by mov
+  // or by an add of a number, or by a load of 64 bits, or from such a base on one of two ways, or by an address with
+  // an extension without a shift, and a jump on its comparison takes the place of the mask
+  ...[[['+0x94: ldr w6, [x4, x5]', '+0x92: add x9, x4, x5\n+0x94: ldr w6, [x9]']],
+    [['+0x94: ldr w6, [x4, x5]', '+0x92: add x9, x4, x5, lsl #2\n+0x94: ldur w6, [x9, #-4]']],
+    [['+0x94: ldr w6, [x4, x5]', '+0x92: add x9, x4, w5, uxtw #2\n+0x94: ldr w6, [x9]']],
+    [['+0x94: ldr w6, [x4, x5]', '+0x92: add x9, x4, x5\n+0x94: ldr w6, [x9], #4']],
+    [['+0x94: ldr w6, [x4, x5]', '+0x94: ldr w6, [x4, w5, uxtw]']],
+    [['+0x94: ldr w6, [x4, x5]', '+0x91: add x9, x4, x5\n+0x92: mov x10, x9\n+0x94: ldr w6, [x10]']],
+    [['+0x94: ldr w6, [x4, x5]', '+0x91: add x9, x4, x5\n+0x92: add x10, x9, #0x4 (4)\n+0x94: ldur w6, [x10, #-4]']],
+    [['+0x94: ldr w6, [x4, x5]', '+0x94: ldr x6, [x4, x5, lsl #3]']],
+    [['+0x90: cbz x3, #+0x2c4', '+0x90: cbz x3, #+0x2c4\n+0x91: mov x9, x4\n+0x92: cbz x5, #+0x94\n'
+      + '+0x93: add x9, x4, x5'], ['+0x94: ldr w6, [x4, x5]', '+0x94: ldr w6, [x9]']]]
+    .map(read => ({ file: 'results/extra/asm-v8-without-branch.s',
+      changes: [...read, ['+0x9c: cset x7, ge', '+0x9c: b.ge #+0xa8'], ['+0xa0: neg w7, w7', '+0xa0: movz x6, #0x0'],
+        ['+0xa4: and w6, w6, w7', '+0xa4: nop ']],
+      expected: csetClaim })),
+  // Before the loop a jump tests an element of a second read: its base comes from the base of the first read moved by
+  // a load or by a store, or the second read loads a pair of elements
+  ...['+0x92: add x9, x4, x5\n+0x94: ldr w6, [x9], #4\n+0x95: ldr w10, [x9]\n+0x96: cbnz w10, #+0x98',
+    '+0x92: add x9, x4, x5\n+0x93: str wzr, [x9, #4]!\n+0x94: ldr w6, [x4, x5]\n+0x95: ldr w10, [x9]\n'
+      + '+0x96: cbnz w10, #+0x98',
+    '+0x94: ldr w6, [x4, x5]\n+0x95: add x10, x4, x5\n+0x96: ldpsw x8, x9, [x10]\n+0x97: cbnz w9, #+0x98',
+    '+0x94: ldr w6, [x4, x5]\n+0x95: add x10, x4, x5\n+0x96: ldnp w8, w9, [x10]\n+0x97: cbnz w9, #+0x98']
+    .map(reads => ({ file: 'results/extra/asm-v8-without-branch.s', changes: [['+0x94: ldr w6, [x4, x5]', reads]],
+      expected: csetClaim })),
+  // Before the loop a jump tests an element of a second read, whose base comes from adds of two registers, or from an
+  // add and a copy by adds or subs of a number
+  ...['+0x94: ldr w6, [x4, x5]\n+0x95: adds x10, x4, x5\n+0x96: ldr w9, [x10]\n+0x97: cbnz w9, #+0x98',
+    ...['adds', 'subs'].map(op => '+0x91: ldr w6, [x4, x5]\n+0x92: add x10, x4, x5\n'
+      + `+0x93: ${op} x10, x10, #4\n+0x94: ldr w9, [x10]\n+0x95: cbnz w9, #+0x98`)]
+    .map(reads => ({ file: 'results/extra/asm-v8-without-branch.s', changes: [['+0x94: ldr w6, [x4, x5]', reads]],
+      expected: csetClaim })),
+  // A load of a pair reads the element and the next one, and only the first is compared
+  { file: 'results/extra/asm-v8-without-branch.s',
+    changes: [['+0xcc: ldr w8, [x9, x8, lsl #2]', '+0xca: add x9, x9, x8, lsl #2\n+0xcc: ldp w8, w10, [x9]']],
+    expected: csetClaim },
+  // adds takes the element after the mask without the sum, and the jump after it tests that element
+  { file: 'results/extra/asm-v8-without-branch.s',
+    changes: [['+0xe0: adds w8, w6, w8', '+0xe0: adds w8, wzr, w8'], ['+0xe4: b.vs #+0x2cc', '+0xe4: b.eq #+0x2cc']],
+    expected: csetClaim },
+  // On one way into the first addition of the loop the register of the sum gets the counter
+  { file: 'results/extra/asm-v8-without-branch.s',
+    changes: [['+0xc4: b.hs #+0x2c8', '+0xc4: b.hs #+0x2c8\n+0xc5: cbnz w3, #+0xc8\n+0xc6: mov w6, w7']],
+    expected: csetClaim },
+  // After the call of the runtime that interrupts the loop the register of the sum gets zero, or comes back from the
+  // slot of the counter, and the jump after the first adds tests the element after the mask
+  ...['+0x270: movz x6, #0x0', '+0x270: ldr x6, [sp, #40]'].map(load => ({
+    file: 'results/extra/asm-v8-without-branch.s',
+    changes: [['+0x270: ldr x6, [sp, #8]', load], ['+0xe4: b.vs #+0x2cc', '+0xe4: b.eq #+0x2cc']],
+    expected: csetClaim })),
+  // Before the loop a jump instead of the mask follows a comparison of the first element made through a register of
+  // the vector unit, or through the stack: by a register of the other unit, by an instruction that only sets the
+  // flags, by a store of a pair or of an x register, by a load of a byte of the element, by the base fp, by a load or
+  // a store with a register offset, past stores of the bytes next to the bytes of the load, past a store by the other
+  // base, past a store with a register offset or past a load of the same bytes, or from a store of a part of the bytes
+  // of a load. When sp changes between the store and the load, the load takes other bytes.
+  ...[[['scvtf d0, w6', 'fcmp d0, d1']], [['scvtf d0, w6', 'fcvtzs w9, d0', 'cmp w9, #0x80 (128)']],
+    [['scvtf d0, w6', 'fcmpe d0, d1']], [['scvtf d0, w6', 'fccmp d0, d1, #0x0, ne', 'fcmp d0, d1']],
+    [['scvtf d0, w6', 'fccmpe d0, d1, #0x0, ne', 'fcmp d0, d1']],
+    [['str w6, [sp, #8]', 'ldr w9, [sp, #8]', 'cmp w9, #0x80 (128)']],
+    [['stp x7, x6, [sp, #8]', 'ldr x9, [sp, #16]', 'cmp w9, #0x80 (128)']],
+    [['str x6, [sp, #8]', 'ldrb w9, [sp, #9]', 'cmp w9, #0x80 (128)']],
+    [['stur w6, [fp, #-40]', 'ldur w9, [fp, #-40]', 'cmp w9, #0x80 (128)']],
+    [['str w6, [sp, #8]', 'ldr w9, [sp, x10]', 'cmp w9, #0x80 (128)']],
+    [['str w6, [sp, x10]', 'ldr w9, [sp, #8]', 'cmp w9, #0x80 (128)']],
+    [['str w6, [sp, #8]', 'str wzr, [sp, x10]', 'ldr w9, [sp, #8]', 'cmp w9, #0x80 (128)']],
+    [['str w6, [sp, #8]', 'ldr w10, [sp, #8]', 'ldr w9, [sp, #8]', 'cmp w9, #0x80 (128)']],
+    [['str w6, [sp, #8]', 'str wzr, [sp, #12]', 'str wzr, [sp, #4]', 'ldr w9, [sp, #8]', 'cmp w9, #0x80 (128)']],
+    [['str w6, [sp, #8]', 'strb wzr, [sp, #12]', 'ldrb w9, [sp, #11]', 'cmp w9, #0x80 (128)']],
+    [['str w6, [sp, #8]', 'stur wzr, [fp, #8]', 'ldr w9, [sp, #8]', 'cmp w9, #0x80 (128)']],
+    [['str w6, [sp, #8]', 'str wzr, [sp, #12]', 'ldp w9, w10, [sp, #8]', 'cmp w9, #0x80 (128)']],
+    [['stnp x7, x6, [sp, #8]', 'ldr x9, [sp, #16]', 'cmp w9, #0x80 (128)']],
+    [['stp x6, x7, [sp, #8]', 'ldr x9, [sp, #16]', 'cmp w9, #0x80 (128)'], null],
+    [['stp w6, w3, [sp, #8]', 'ldp w9, w10, [sp, #8]', 'cmp w10, #0x80 (128)'], null],
+    [['stp x6, x6, [sp, #8]', 'ldr x9, [sp, #16]', 'cmp w9, #0x80 (128)']],
+    [['str w6, [sp, #8]', 'str w3, [sp, #8]', 'ldp w9, w10, [sp, #8]', 'cmp w9, #0x80 (128)'], null],
+    [['str w6, [sp, #8]', 'mov x10, x6', 'ldr x10, [sp], #16', 'ldr w9, [sp, #8]', 'cmp w9, #0x80 (128)'], null]]
+    .map(([steps, expected = csetClaim]) => ({ file: 'results/extra/asm-v8-without-branch.s',
+      changes: [['+0x94: ldr w6, [x4, x5]\n+0x98: cmp w6, #0x80 (128)', ['+0x91: ldr w6, [x4, x5]',
+        ...steps.map((step, i) => `+0x${(0x92 + i).toString(16)}: ${step}`)].join('\n')],
+      ['+0x9c: cset x7, ge', '+0x9c: b.ge #+0xa8'], ['+0xa0: neg w7, w7', '+0xa0: movz x6, #0x0'],
+      ['+0xa4: and w6, w6, w7', '+0xa4: nop ']],
+      expected })),
+  // The read of an element loads a signed byte by a byte offset instead of an element of Int32Array
+  { file: 'results/extra/asm-v8-without-branch.s',
+    changes: [['+0xcc: ldr w8, [x9, x8, lsl #2]', '+0xcc: ldrsb w8, [x9, x8]']], expected: csetClaim },
+  // A store of a pair between the read of an element in the loop and its comparison writes no register
+  ...['stp x8, x5, [sp, #16]', 'stnp x8, x5, [sp, #16]'].map(store => ({ file: 'results/extra/asm-v8-without-branch.s',
+    changes: [['+0xcc: ldr w8, [x9, x8, lsl #2]', `+0xcc: ldr w8, [x9, x8, lsl #2]\n+0xce: ${store}`]],
+    expected: null })),
+  // The jump over the addition leads to code after the method, which jumps back to the read before the addition
+  { file: 'results/extra/asm-v8-with-branch.s',
+    changes: [['+0x190: b.lt #+0x1a8', '+0x190: b.lt #+0x29a'],
+      ['+0x298: b #+0xbc', '+0x298: b #+0xbc\n+0x29a: b #+0x194']],
+    expected: branchClaim },
   // An instruction changes the element between its read and the comparison
   { file: 'results/extra/asm-v8-with-branch.s',
     changes: [['+0xd8: cmp w9, #0x80 (128)', '+0xd6: eor w9, w9, #0x80\n+0xd8: cmp w9, #0x80 (128)']],
@@ -1744,7 +2206,7 @@ const cases = [
         + `${after}mov ${element}, wzr`]],
     expected: csetClaim },
   { file: 'results/extra/v8-branch-log.txt', changes: [after(/(отсортированный, с if +)[\d.]+/, '2.90')],
-    expected: 'сортировка ускорила больше чем вдвое только цикл с переходом' },
+    expected: 'сортировка ускорила цикл с переходом больше чем вдвое' },
   otherNode('results/extra/v8-branch-log.txt', 'make record-node-branch-asm'),
   { file: 'results/extra/gc-layout.txt', changes: [['3-bit shift', '4-bit shift']],
     expected: 'сдвиг сжатых ссылок' },
@@ -1920,6 +2382,12 @@ const cases = [
   ...[[oneMadd, 1], [threeMadds, 3]].map(([change, found]) => ({ file: 'results/extra/asm-score.s', changes: [change],
     expected: `в основном цикле score две инструкции madd». Значения: ${found}` })),
   { file: 'results/extra/asm-score.s', changes: [earlierLoop], expected: null },
+  // The main loop and the outer loop of score end with a jump on the sign of a difference
+  { file: 'results/extra/asm-score.s',
+    changes: [['+0x108: cmp w12, w14', '+0x108: sub w9, w12, w14'],
+      ['+0x10c: b.lt #+0xb0', '+0x10c: tbnz w9, #31, #+0xb0'], ['+0x118: cmp w12, w10', '+0x118: sub w9, w12, w10'],
+      ['+0x11c: b.lt #+0x94', '+0x11c: tbnz w9, #31, #+0x94']],
+    expected: null },
   // For each way to multiply, the test tries all changes on one weight and one change on each remaining weight
   ...[[MADD_WEIGHTS[0], oneMadd, 1], [MADD_WEIGHTS[0], threeMadds, 3],
     ...MADD_WEIGHTS.slice(1).map(weight => [weight, oneMadd, 1])].map(([weight, change, found]) => ({
@@ -2374,9 +2842,31 @@ const cases = [
   { file: 'results/extra/asm-flags-plain.s',
     changes: [[/(cbnz w\d+, #\+(0x[0-9a-f]+)\n[^]*?\n\+\2: [^]*?\{runtime_call )UncommonTrapBlob/, '$1OtherBlob']],
     expected: 'в plainField переход для включённого флага ведёт за ret, в вызов UncommonTrapBlob' },
+  // The block at the target of the jump leaves for the return before the call that follows it, or calls another
+  // function before the call of the trap
+  ...[['+0x6c: str w10, [sp]', '+0x6c: b #+0x50'], ['+0x74: mov w1, #-0x92', '+0x74: bl #<outside>']].map(change => ({
+    file: 'results/extra/asm-flags-plain.s', changes: [change],
+    expected: 'в plainField переход для включённого флага ведёт за ret, в вызов UncommonTrapBlob' })),
+
+  ...['mul x0, x0, x0', 'msub x0, x0, x0, x0'].map(product => ({ file: 'results/extra/asm-flags-plain.s',
+    changes: [[/(cbnz w\d+, #\+0x[0-9a-f]+\n\+0x[0-9a-f]+: )[^\n]+/, `$1${product}`]],
+    expected: 'в plainField с выключенным флагом нет умножений и нет циклов' })),
+  // C2 puts a loop after ret, and a check of the array jumps there
   { file: 'results/extra/asm-flags-plain.s',
-    changes: [[/(cbnz w\d+, #\+0x[0-9a-f]+\n\+0x[0-9a-f]+: )[^\n]+/, '$1mul x0, x0, x0']],
-    expected: 'в plainField с выключенным флагом нет умножений и нет переходов назад до ret' },
+    changes: [['+0x40: b.hs #+0x68', '+0x40: b.hs #+0xc0'],
+      [/(\+0xbc: udf #1[^\n]*\n)/, '$1+0xc0: sub w12, w12, #1\n+0xc4: cbnz w12, #+0xc0\n+0xc8: b #+0x4c\n']],
+    expected: 'в plainField с выключенным флагом нет умножений и нет циклов' },
+  { file: 'results/extra/asm-score-static.s',
+    changes: [['+0x38: b.hs #+0x58', '+0x38: b.hs #+0xb0'],
+      [/(\+0xac: udf #0[^\n]*\n)/, '$1+0xb0: sub w10, w10, #1\n+0xb4: cbnz w10, #+0xb0\n+0xb8: b #+0x3c\n']],
+    expected: 'в scoreStatic с весом 0 нет переходов назад до ret и нет циклов' },
+  // C2 puts the block of the entry barrier before ret, the main way jumps over it, and its jump back makes no loop
+  { file: 'results/extra/asm-score-static.s',
+    changes: [['+0x20: b.ne #+0x94', '+0x20: b.ne #+0x3a'],
+      ['+0x3c: mov x0, xzr', '+0x39: b #+0x3c\n+0x3a: b #+0x24\n+0x3c: mov x0, xzr']],
+    expected: 'в scoreStatic с весом 0 нет переходов назад до ret и нет циклов' },
+  { file: 'results/extra/asm-score-static.s', changes: [['+0x44: add sp, sp, #0x30', '+0x42: msub x0, x0, x0, x0\n'
+    + '+0x44: add sp, sp, #0x30']], expected: 'в scoreStatic с весом 0 нет умножений' },
   { file: 'results/extra/asm-stride1-vectorized.s', fixture: 'tests/fixtures/asm-stride1-vectorized.s',
     changes: [['add w13, w13, #0x20', 'add w13, w13, #0x40']],
     expected: 'с AutoVectorizationOverrideProfitability=2 цикл шага 1 складывает векторы из двух long' },
@@ -2389,6 +2879,12 @@ const cases = [
   // A load overwrites the sum between two additions under another name of its register
   { ...sumListing, changes: [['+0xc8: ldr q18, [x11, #0x40]', '+0xc8: ldr q16, [x11, #0x40]']],
     expected: 'цикл с одной векторной суммой прибавляет все векторы к одному регистру' },
+  // The address of the reads starts at the thread in x28 instead of the array
+  { ...sumListing, changes: [['+0xb0: add x11, x10, w13, sxtw #3', '+0xb0: add x11, x28, w13, sxtw #3']],
+    expected: vectorReads },
+  // A move writes the lower lane of the sum between two additions
+  { ...sumListing, changes: [['+0xc8: ldr q18, [x11, #0x40]', '+0xc6: mov v16.d[0], x1\n+0xc8: ldr q18, [x11, #0x40]']],
+    expected: 'цикл с одной векторной суммой прибавляет все векторы к одному регистру' },
   // One vector addition writes the register of the sum but does not read it, and the message shows that addition
   { ...sumListing, changes: [['+0xc4: add v16.2d, v18.2d, v16.2d', '+0xc4: add v16.2d, v18.2d, v17.2d']],
     expected: 'все векторы к одному регистру». Значения: v16.2d, add v16.2d, v18.2d, v17.2d' },
@@ -2398,6 +2894,32 @@ const cases = [
   { ...sumListing,
     changes: [['+0x130: add v16.2d, v18.2d, v16.2d\n', ''], ['add w13, w13, #0x20', 'add w13, w13, #0x1e']],
     expected: 'циклы одной векторной суммы и шага 1 с флагом делают поровну векторных сложений за итерацию' },
+  // Code before the loop with one vector sum jumps into it
+  { ...sumListing, changes: [['+0x88: b.le #+0x150', '+0x88: b.le #+0xc0']],
+    expected: 'все векторы к одному регистру». Значения: v16.2d, переход в цикл: +0x88: b.le #+0xc0' },
+  // Two additions take the vector of one read, a read takes its vector from the stack, from another array
+  // or from beyond the other vectors, or takes 8 bytes
+  { ...sumListing, changes: [['+0xc8: ldr q18, [x11, #0x40]', '+0xc8: nop ']], expected: vectorReads },
+  { ...sumListing, changes: [['+0x128: ldr q18, [x11, #0x100]', '+0x128: ldr q18, [sp, #0x100]']],
+    expected: vectorReads },
+  { ...sumListing,
+    changes: [['+0xc8: ldr q18, [x11, #0x40]', '+0xc6: add x9, x12, w13, sxtw #3\n+0xc8: ldr q18, [x9, #0x40]']],
+    expected: vectorReads },
+  { ...sumListing, changes: [['+0x128: ldr q18, [x11, #0x100]', '+0x128: ldr q18, [x11, #0x110]']],
+    expected: vectorReads },
+  { ...sumListing, changes: [['+0xc8: ldr q18, [x11, #0x40]', '+0xc8: ldr d18, [x11, #0x40]']],
+    expected: vectorReads },
+  // The first addition takes the vector that the loop reads at its end, so in the first iteration it adds a register
+  // that nothing wrote
+  { ...sumListing,
+    changes: [['+0xb4: ldr q17, [x11, #0x10]', '+0xb4: nop '],
+      ['+0xbc: add v16.2d, v17.2d, v16.2d', '+0xbc: add v16.2d, v19.2d, v16.2d'],
+      ['+0x130: add v16.2d, v18.2d, v16.2d', '+0x130: add v16.2d, v18.2d, v16.2d\n+0x132: ldr q19, [x11, #0x110]']],
+    expected: vectorReads },
+  // The loop shrinks to its last two additions, which add the vectors that the code before the loop read
+  { ...sumListing,
+    changes: [['+0x13c: b.lt #+0xb0', '+0x13c: b.lt #+0x12c'], ['add w13, w13, #0x20', 'add w13, w13, #4']],
+    expected: vectorReads },
   { file: 'results/extra/asm-stride1.s', fixture: 'tests/fixtures/asm-stride1.s',
     changes: [['movk x8, #1, lsl #32', 'add v16.2d, v16.2d, v17.2d']],
     expected: 'без этого флага в листинге шага 1 векторных сложений нет' },
@@ -2410,6 +2932,22 @@ const cases = [
   // C2 turns the two sums of twoSums into one, as in the loop of oneSum
   { file: 'results/extra/asm-plain-sum-two.s', fixture: 'results/extra/asm-plain-sum-one.s', changes: [],
     expected: plainClaim },
+  // The main loop and the outer loop end with a jump on the sign of a difference, so only the loop over the rest of
+  // the array ends with b.lt
+  { file: 'results/extra/asm-plain-sum-one.s',
+    changes: [['+0x104: cmp w10, w14', '+0x104: sub w9, w10, w14'],
+      ['+0x108: b.lt #+0x80', '+0x108: tbnz w9, #31, #+0x80'], ['+0x114: cmp w10, w12', '+0x114: sub w9, w10, w12'],
+      ['+0x118: b.lt #+0x58', '+0x118: tbnz w9, #31, #+0x58']],
+    expected: 'Цикл в asm-plain-sum-one.s не разобран: цикл закрывает переход tbnz, разбирается только b.lt' },
+  // Code before the loop of pair jumps into it
+  { file: 'results/extra/asm-sum-pair.s', changes: [['+0x7c: b.le #+0x10c', '+0x7c: b.le #+0xc0']],
+    expected: 'Цикл в asm-sum-pair.s не разобран: в середину цикла ведёт переход' },
+  // The code of the outer loop moves the counter of the main loop back by one on the way around the main loop
+  { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture, changes: [['+0x8c: nop ', '+0x8c: sub w11, w11, #1']],
+    expected: cmovClaim('случайных') },
+  // The code of the outer loop moves the start of the array on the way around the main loop
+  { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture, changes: [['+0x8c: nop ', '+0x8c: add x14, x14, #8']],
+    expected: cmovClaim('случайных') },
   // The main loop with csel loses one csel, while the loop over the rest of the array keeps its csel
   { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
     changes: [['+0xac: csel x16, x0, x1, lt', '+0xac: mov x16, x1']], expected: cmovClaim('случайных') },
@@ -2431,8 +2969,91 @@ const cases = [
     changes: [['+0xb8: movk x8, #8, lsl #16', '+0xb8: mov x16, x8']], expected: cmovClaim('случайных') },
   // On one way to csel an instruction overwrites the earlier sum, and a jump on the counter skips it on the other way
   { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
-    changes: [['+0xb4: mov x8, #0x3e8', '+0xb4: cmp w11, w12'], ['+0xb8: movk x8, #8, lsl #16', '+0xb8: b.lt #+0xc0'],
-      ['+0xbc: cmp x17, x8', '+0xbc: mov x16, x17']],
+    changes: [['+0xbc: cmp x17, x8',
+      '+0xba: cmp w11, w15\n+0xbb: b.lt #+0xbd\n+0xbc: mov x16, x17\n+0xbd: cmp x17, x8']],
+    expected: cmovClaim('случайных') },
+  // On one way to the comparison the compared register holds another value, and a jump on the counter skips it on the
+  // other way
+  { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
+    changes: [['+0xbc: cmp x17, x8',
+      '+0xb9: cmp w11, w15\n+0xba: b.lt #+0xbc\n+0xbb: mov x17, x14\n+0xbc: cmp x17, x8']],
+    expected: cmovClaim('случайных') },
+  // The comparison takes another number than the threshold of the benchmark: mov or movk changes its part, or movk
+  // shifts its part by another number of bits
+  ...[[['+0xb8: movk x8, #8, lsl #16', '+0xb8: movk x8, #9, lsl #16'], 590824],
+    [['+0xb4: mov x8, #0x3e8', '+0xb4: mov x8, #0x3e9'], 525289],
+    [['+0xb8: movk x8, #8, lsl #16', '+0xb8: movk x8, #8, lsl #32'], 34359739368]].map(([change, found]) => ({
+    file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture, changes: [change], expected: cmovClaim('случайных'),
+    line: new RegExp(`элемент сравнивают не с 525288: \\+0xbc с ${found}`) })),
+  // movk replaces the 16 bits that mov set, so the comparison takes the threshold
+  { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
+    changes: [['+0xb4: mov x8, #0x3e8', '+0xb4: mov x8, #0xf03e8']], expected: null },
+  // On one of two ways to the comparison movk gives another number: on the way that falls through a jump on the
+  // counter, or on the way of its target
+  { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
+    changes: [['+0xbc: cmp x17, x8',
+      '+0xb9: cmp w11, w15\n+0xba: b.lt #+0xbc\n+0xbb: movk x8, #9, lsl #16\n+0xbc: cmp x17, x8']],
+    expected: cmovClaim('случайных') },
+  { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
+    changes: [['+0xb8: movk x8, #8, lsl #16\n+0xbc: cmp x17, x8', '+0xb8: movk x8, #9, lsl #16\n+0xb9: cmp w11, w15'
+      + '\n+0xba: b.lt #+0xbc\n+0xbb: movk x8, #8, lsl #16\n+0xbc: cmp x17, x8']],
+    expected: cmovClaim('случайных') },
+  // The loop also moves a register that gives no address: the counter moves by 7 elements and the loop adds 8, or a
+  // jump of the loop compares that register
+  { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
+    changes: [['+0x150: add w11, w11, #8', '+0x150: add w11, w11, #7\n+0x152: add w9, w9, #1']],
+    expected: cmovClaim('случайных') },
+  { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
+    changes: [['+0x150: add w11, w11, #8', '+0x150: add w11, w11, #8\n+0x152: add w9, w9, #1'],
+      ['+0x158: cmp w11, w15', '+0x158: cmp w9, w15']],
+    expected: cmovClaim('случайных') },
+  // The last csel gives way to a jump back into a block that C2 put before the check and that jumps past it: that
+  // jump back makes no loop, so the main loop stays in the check
+  { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
+    changes: [['+0x154: csel x0, x16, x0, lt',
+      '+0x152: b #+0x156\n+0x154: mov x0, x16\n+0x155: b #+0x158\n+0x156: b.lt #+0x154']],
+    expected: cmovClaim('случайных') },
+  // Before a comparison of the loop a jump leads to a block after the method that zeroes the sum and jumps back
+  { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
+    changes: [['+0xb8: movk x8, #8, lsl #16', '+0xb8: movk x8, #8, lsl #16\n+0xb9: cmp w11, w15\n+0xba: b.ge #+0x1b5'],
+      ['+0x1b8: mov x0, xzr', '+0x1b5: mov x16, xzr\n+0x1b6: b #+0xbc\n+0x1b8: mov x0, xzr']],
+    expected: cmovClaim('случайных') },
+  // An addition takes an element or one by csinc. A multiplication takes an element or zero by csel, and its product
+  // goes to the sum or nowhere.
+  { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
+    changes: [['+0x98: add x1, x0, x16', '+0x96: csinc x9, x16, xzr, eq\n+0x98: add x1, x0, x9']],
+    expected: cmovClaim('случайных') },
+  { ...mixedListing,
+    changes: [['+0xc0: b.lt #+0xdc', '+0xc0: b.lt #+0xdc\n+0xc1: cmp x14, x8\n+0xc2: csel x15, x15, xzr, ge']],
+    expected: mixedClaim },
+  { ...mixedListing,
+    changes: [['+0xc0: b.lt #+0xdc', '+0xc0: b.lt #+0xdc\n+0xc1: csel x9, x15, xzr, ge\n+0xc2: mul x9, x9, x2']],
+    expected: mixedClaim },
+  // A jump back to the return from an empty array makes no loop, even when its block loads a value
+  { file: 'results/extra/asm-trust-double.s', changes: [['+0x1b8: fmov d0, d16', '+0x1b8: ldr d0, [x8, #0x10]']],
+    expected: null },
+  // An add makes an address from the other register, but no load takes it, or a load takes the register of that
+  // address after a mov wrote it
+  { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
+    changes: [['+0x150: add w11, w11, #8',
+      '+0x150: add w11, w11, #7\n+0x152: add w9, w9, #1\n+0x153: add x3, x14, w9, sxtw #3']],
+    expected: cmovClaim('случайных') },
+  { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
+    changes: [['+0x150: add w11, w11, #8',
+      '+0x150: add w11, w11, #8\n+0x152: add w9, w9, #1\n+0x153: add x3, x14, w9, sxtw #3'],
+      ['+0x158: cmp w11, w15', '+0x158: cmp w9, w15']],
+    expected: cmovClaim('случайных') },
+  { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
+    changes: [['+0x150: add w11, w11, #8', '+0x150: add w11, w11, #7\n+0x152: add w9, w9, #1'],
+      ['+0x154: csel x0, x16, x0, lt',
+        '+0x154: csel x0, x16, x0, lt\n+0x155: add x3, x14, w9, sxtw #3\n+0x156: mov x3, x2\n'
+          + '+0x157: ldr x4, [x3, #0x10]']],
+    expected: cmovClaim('случайных') },
+  // A load takes its address from a second counter: the counters move by eight elements in all, but the adds take
+  // the elements of the first counter, which moves by seven, so the next iteration reads one of them again
+  { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
+    changes: [['+0x150: add w11, w11, #8', '+0x150: add w11, w11, #7\n+0x151: add w9, w9, #1\n'
+      + '+0x152: add x3, x14, w9, sxtw #3\n+0x153: ldr x4, [x3, #0x10]']],
     expected: cmovClaim('случайных') },
   // add takes the threshold instead of the element
   { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
@@ -2443,6 +3064,9 @@ const cases = [
   // Two reads take the same element
   { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
     changes: [['+0xd8: ldr x17, [x2, #0x28]', '+0xd8: ldr x17, [x2, #0x18]']], expected: cmovClaim('случайных') },
+  // The reads take eight elements of their own, but the last one is the first element of the next iteration
+  { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
+    changes: [['+0x138: ldr x17, [x2, #0x48]', '+0x138: ldr x17, [x2, #0x50]']], expected: cmovClaim('случайных') },
   // A read takes the element at another index, at an offset that no other read of the iteration uses
   { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
     changes: [['+0xd8: ldr x17, [x2, #0x28]', '+0xd6: add x3, x14, w15, sxtw #3\n+0xd8: ldr x17, [x3, #0x28]']],
@@ -2464,6 +3088,12 @@ const cases = [
   { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
     changes: [['+0xb0: add x1, x16, x17', '+0xae: ldr x17, [x14, x17, lsl #3]\n+0xb0: add x1, x16, x17']],
     expected: cmovClaim('случайных') },
+  // An instruction that sets the flags stands between the comparison of the element and csel: an addition or a
+  // subtraction with the carry or a conditional comparison of floating-point numbers
+  ...['adcs x9, x17, xzr', 'sbcs x9, x17, xzr', 'ngcs x9, x17', 'fccmp d0, d1, #0x0, ne', 'fccmpe d0, d1, #0x0, ne']
+    .map(flags => ({ file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
+      changes: [['+0xc0: ldr x0, [x2, #0x20]', `+0xc0: ldr x0, [x2, #0x20]\n+0xc2: ${flags}`]],
+      expected: cmovClaim('случайных') })),
   // csel reads the flags of a comparison of the sum instead of the added element
   { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
     changes: [['+0xbc: cmp x17, x8', '+0xbc: cmp x16, x8']], expected: cmovClaim('случайных') },
@@ -2473,6 +3103,17 @@ const cases = [
   // The jump that closes the loop compares the counter with an element
   { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
     changes: [['+0x158: cmp w11, w15', '+0x158: cmp w11, w17']], expected: cmovClaim('случайных') },
+  // The main loop takes the index of its reads from a register that it never moves, moves its counter by a register
+  // too, or moves the start of the array
+  { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
+    changes: [['+0x90: add x2, x14, w11, sxtw #3', '+0x90: add x2, x14, w12, sxtw #3']],
+    expected: cmovClaim('случайных') },
+  { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
+    changes: [['+0x150: add w11, w11, #8', '+0x150: add w11, w11, #8\n+0x152: add w11, w11, w9']],
+    expected: cmovClaim('случайных') },
+  { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
+    changes: [['+0x150: add w11, w11, #8', '+0x150: add w11, w11, #8\n+0x152: add x14, x14, #0x40']],
+    expected: cmovClaim('случайных') },
   // The main loop moves its counter with adds, which sets flags
   { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
     changes: [['+0x150: add w11, w11, #8', '+0x150: adds w11, w11, #8']], expected: cmovClaim('случайных') },
@@ -2504,6 +3145,13 @@ const cases = [
     changes: [[/ldr x(\d+), \[x2, /g, 'ldr q$1, [x2, '], ['+0x150: add w11, w11, #8', '+0x150: adds w11, w11, #8'],
       [/^(\+0x(?:[9a-f][0-9a-f]|1[0-5][0-9a-f])): (?:csel|add) x\d+, x\d+, x\d+(?:, lt)?$/gm, '$1: nop']],
     expected: cmovClaim('случайных') },
+  // csel reads the flags of a comparison of a value made from the element instead of the element
+  { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
+    changes: [['+0xbc: cmp x17, x8', '+0xba: lsr x9, x17, #1\n+0xbc: cmp x9, x8']], expected: cmovClaim('случайных') },
+  // Code before the loop jumps to the first read of the array with the array itself in the base register
+  { file: 'results/extra/asm-sum-cmov.s', fixture: cmovFixture,
+    changes: [['+0x84: nop ', '+0x84: mov x2, x14'], ['+0x88: nop ', '+0x88: b #+0x94']],
+    expected: cmovClaim('случайных') },
   // The main loop with csel also jumps on the comparison of an element
   { file: 'results/extra/asm-sum-cmov-sorted.s', fixture: cmovFixture,
     changes: [['+0xb4: mov x8, #0x3e8', '+0xb4: cmp x17, x8'], ['+0xb8: movk x8, #8, lsl #16', '+0xb8: b.lt #+0xc0']],
@@ -2516,7 +3164,11 @@ const cases = [
     [/(\+0x(?:9c|d8): )add x0, x\d+, x0/g, '$1nop']], expected: mixedClaim },
   // In the main loop without cmov one addition runs whatever the element is
   { ...ifListing, changes: [['+0xc8: b.lt #+0xd0', '+0xc8: nop']], expected: ifClaim },
-  // The jump over an addition follows a comparison of a counter instead of an element
+  // The counter moves by seven and by one more only on the way that adds the element before the last, so a turn that
+  // skips that addition moves it by seven and the next turn reads its last element again
+  { ...ifListing, changes: [['+0x94: add w13, w13, #8', '+0x94: add w13, w13, #7'],
+    ['+0x74: nop ', '+0x74: add w13, w13, #1']], expected: ifClaim },
+  // The jump over an addition follows a comparison of the low 32 bits of the element and of the threshold
   { ...ifListing, changes: [['+0x88: cmp x1, x8', '+0x88: cmp w1, w8']], expected: ifClaim },
   // The jump over an addition follows a comparison of the threshold with itself
   { ...ifListing, changes: [['+0x88: cmp x1, x8', '+0x88: cmp x8, x8']], expected: ifClaim },
@@ -2527,6 +3179,13 @@ const cases = [
   { ...ifListing, changes: [['+0x74: nop', '+0x74: mov x1, xzr']], expected: ifClaim },
   // The bound gets the element before movk changes 16 of its bits
   { ...ifListing, changes: [['+0xbc: mov x8, #0x3e8', '+0xbc: mov x8, x17']], expected: ifClaim },
+  // The jump over an addition follows a comparison with another number than the threshold
+  { ...ifListing, changes: [['+0xc0: movk x8, #8, lsl #16', '+0xc0: movk x8, #9, lsl #16']], expected: ifClaim },
+  { ...mixedListing, changes: [['+0xb8: movk x8, #8, lsl #16', '+0xb8: movk x8, #9, lsl #16']], expected: mixedClaim },
+  // The jump over an addition leads to code after the method, which jumps back to the jump, in front of the addition
+  { ...ifListing,
+    changes: [['+0xc8: b.lt #+0xd0', '+0xc8: b.lt #+0x218'], ['+0x214: udf #1', '+0x214: udf #1\n+0x218: b #+0xc8']],
+    expected: ifClaim },
   // The jump over the addition of x17 follows the comparison of another element
   { ...ifListing, changes: [['+0xc4: cmp x17, x8', '+0xc4: cmp x2, x8']], expected: ifClaim },
   // The reads of the main loop give their offsets in decimals, and the listing passes
@@ -2538,13 +3197,27 @@ const cases = [
   { ...ifListing, changes: [['+0xcc: add x0, x0, x17', '+0xcc: add x0, x0, x8']], expected: ifClaim },
   // The heavy body adds the multiplier instead of the mixed element
   { ...mixedListing, changes: [['+0xd8: add x0, x15, x0', '+0xd8: add x0, x2, x0']], expected: mixedClaim },
+  // madd multiplies two numbers of mix and only adds the value made from the element
+  { ...mixedListing, changes: [['+0xcc: mul x15, x15, x2', '+0xcc: madd x15, x2, x2, x15']], expected: mixedClaim },
   // An addition behind the jump adds the element to the threshold instead of the sum
   { ...ifListing, changes: [['+0xcc: add x0, x0, x17', '+0xcc: add x0, x8, x17']], expected: ifClaim },
   // An addition behind the jump adds a value made from two elements
   { ...ifListing, changes: [['+0xcc: add x0, x0, x17', '+0xca: eor x17, x2, x17\n+0xcc: add x0, x0, x17']],
     expected: ifClaim },
+  // An addition behind the jump adds a value that cinc made from the element by the flags of a comparison of another
+  // element
+  { ...ifListing,
+    changes: [['+0xcc: add x0, x0, x17', '+0xca: cmp x2, x8\n+0xcb: cinc x17, x17, ge\n+0xcc: add x0, x0, x17']],
+    expected: ifClaim },
+  // An addition behind the jump adds a value made from the element and the argument of the method, which the code keeps
+  // in x14
+  { ...ifListing, changes: [['+0xcc: add x0, x0, x17', '+0xca: eor x17, x14, x17\n+0xcc: add x0, x0, x17']],
+    expected: ifClaim },
   // Another instruction changes the sum after an addition
   { ...ifListing, changes: [['+0x74: nop', '+0x74: eor x0, x0, x3']], expected: ifClaim },
+  // After an addition a jump leads to code after the method, which changes the sum and jumps back into the loop
+  { ...ifListing, changes: [['+0x74: nop', '+0x74: b #+0x218'],
+    ['+0x214: udf #1', '+0x214: udf #1\n+0x218: eor x0, x0, x3\n+0x21c: b #+0x80']], expected: ifClaim },
   // A jump after the comparison of another element also leads to the jump over an addition
   { ...ifListing, changes: [['+0xc8: b.lt #+0xd0', '+0xc8: b.lt #+0xdc']], expected: ifClaim },
   // Two additions, each behind a comparison of its element, add the same element, and another element stays unused
@@ -2563,6 +3236,114 @@ const cases = [
   { ...mixedListing, changes: [['+0xbc: cmp x15, x8', '+0xbc: cmp x15, x15']], expected: mixedClaim },
   // The jump over the multiplication of the first element of ldp follows the comparison of the second one
   { ...mixedListing, changes: [['+0xbc: cmp x15, x8', '+0xbc: cmp x14, x8']], expected: mixedClaim },
+  // No jump goes around the multiplication of the first element, which madd makes
+  { ...mixedListing,
+    changes: [['+0xc0: b.lt #+0xdc', '+0xc0: nop '], ['+0xcc: mul x15, x15, x2', '+0xcc: madd x15, x15, x2, x8']],
+    expected: mixedClaim },
+  // The main loop takes the first two elements of the array on every turn, and another load keeps the address of the
+  // counter
+  { ...mixedListing,
+    changes: [['+0xb0: ldp x15, x14, [x14, #0x10]', '+0xb0: ldr x16, [x14, #0x10]\n+0xb2: ldp x15, x14, [x1, #0x10]']],
+    expected: mixedClaim },
+  // The heavy body multiplies the element by the length of the array instead of the constant
+  { ...mixedListing, changes: [['+0xcc: mul x15, x15, x2', '+0xcc: mul x15, x15, x16']], expected: mixedClaim },
+  // The main loop reads the two elements as ints of 32 bits
+  { ...mixedListing, changes: [['+0xb0: ldp x15, x14, [x14, #0x10]', '+0xb0: ldp w15, w14, [x14, #0x10]']],
+    expected: mixedClaim },
+  // Some bits of the multiplier come from a load from the stack: movk and the moves of bit fields change only a part
+  // of the register
+  { ...mixedListing, changes: [['+0x44: mov x2, #0x8ccd', '+0x44: ldr x2, [sp, #0x10]']], expected: mixedClaim },
+  // The lower bits of the multiplier come from a load from the stack through a lane of a vector register
+  { ...mixedListing, changes: [['+0x44: mov x2, #0x8ccd', '+0x42: ldr q17, [sp, #0x10]\n+0x44: mov x2, v17.d[0]']],
+    expected: mixedClaim },
+  ...['bfi x2, xzr, #48, #16', 'bfxil x2, xzr, #48, #16', 'bfm x2, xzr, #16, #15', 'bfc x2, #48, #16'].map(field => ({
+    ...mixedListing,
+    changes: [['+0x44: mov x2, #0x8ccd', '+0x44: ldr x2, [sp, #0x10]'],
+      ['+0x50: movk x2, #0xff51, lsl #48', `+0x50: ${field}`]],
+    expected: mixedClaim,
+  })),
+  // movk changes the upper 16 bits of the hash of the element before the multiplication, and the rest of the element
+  // stays in the register
+  { ...mixedListing,
+    changes: [['+0xc8: eor x15, x17, x15', '+0xc8: eor x15, x17, x15\n+0xca: movk x15, #0x1, lsl #48']],
+    expected: null },
+  // The address of a read in the main loop of fromParam comes from fields of two objects, from one field twice, or
+  // with a length from another object or with asr in place of lsr
+  { file: 'results/extra/asm-v8-from-param.s', changes: [['+0x8c: ldur x5, [x2, #71]', '+0x8c: ldur x5, [x3, #71]']],
+    expected: originClaim },
+  { file: 'results/extra/asm-v8-from-param.s', changes: [['+0x8c: ldur x5, [x2, #71]', '+0x8c: ldur x5, [x2, #79]']],
+    expected: originClaim },
+  { file: 'results/extra/asm-v8-from-param.s', changes: [['+0x40: ldur x3, [x2, #55]', '+0x40: ldur x3, [x4, #55]']],
+    expected: originClaim },
+  { file: 'results/extra/asm-v8-from-param.s', changes: [['+0x44: lsr x3, x3, #2', '+0x44: asr x3, x3, #2']],
+    expected: originClaim },
+  // The index is compared with the length shifted by one bit
+  { file: 'results/extra/asm-v8-from-param.s', changes: [['+0x12c: cmp x14, x3', '+0x12c: cmp x14, x3, lsl #1']],
+    expected: originClaim },
+  // The compiler moves the add of the address to a block before the head of the loop, and the block reads once more
+  { file: 'results/extra/asm-v8-from-param.s', changes: [['+0xf8: add x13, x4, x5', '+0xf8: b #+0xdd'],
+    ['+0xdc: b #+0xe4', '+0xdc: b #+0xe4\n+0xdd: add x13, x4, x5\n+0xde: ldr w15, [x4, x5]\n+0xdf: b #+0xfc']],
+  expected: originClaim },
+  // The loop moves a field or the length, the jump after the comparison is not b.hs, or a mov changes the address or
+  // the index between the comparison and the read
+  { file: 'results/extra/asm-v8-from-param.s',
+    changes: [['+0x13c: eor w11, w11, w11, lsr #16', '+0x13a: add x5, x5, #0x4\n+0x13c: eor w11, w11, w11, lsr #16']],
+    expected: originClaim },
+  { file: 'results/extra/asm-v8-from-param.s',
+    changes: [['+0x13c: eor w11, w11, w11, lsr #16', '+0x13a: add x3, x3, #0x1\n+0x13c: eor w11, w11, w11, lsr #16']],
+    expected: originClaim },
+  { file: 'results/extra/asm-v8-from-param.s', changes: [['+0x130: b.hs #+0x34c', '+0x130: b.hi #+0x34c']],
+    expected: originClaim },
+  { file: 'results/extra/asm-v8-from-param.s',
+    changes: [['+0x134: add x11, x4, x5', '+0x134: add x11, x4, x5\n+0x136: mov x11, x4']], expected: originClaim },
+  { file: 'results/extra/asm-v8-from-param.s',
+    changes: [['+0x130: b.hs #+0x34c', '+0x130: b.hs #+0x34c\n+0x132: mov x14, x3']], expected: originClaim },
+  // Before the first read of the main loop of fromParam a jump leads to a block after the loop that changes the index
+  // or the address and jumps back to the read
+  { file: 'results/extra/asm-v8-from-param.s',
+    changes: [['+0xf8: add x13, x4, x5', '+0xf8: add x13, x4, x5\n+0xfa: b #+0x1e2'],
+      ['+0x1e0: b #+0x294', '+0x1e0: b #+0x294\n+0x1e2: mov x12, x3\n+0x1e3: b #+0xfc']], expected: originClaim },
+  { file: 'results/extra/asm-v8-from-param.s',
+    changes: [['+0xf8: add x13, x4, x5', '+0xf8: add x13, x4, x5\n+0xfa: b #+0x1e2'],
+      ['+0x1e0: b #+0x294', '+0x1e0: b #+0x294\n+0x1e2: mov x13, x4\n+0x1e3: b #+0xfc']], expected: originClaim },
+  // Before the main loop of fromParam a field register or the length gets another value after its load, or the
+  // register of the object gets another object between the loads of the fields
+  { file: 'results/extra/asm-v8-from-param.s',
+    changes: [['+0x8c: ldur x5, [x2, #71]', '+0x8c: ldur x5, [x2, #71]\n+0x8e: movz x5, #0x0']],
+    expected: originClaim },
+  { file: 'results/extra/asm-v8-from-param.s',
+    changes: [['+0x8c: ldur x5, [x2, #71]', '+0x8c: ldur x5, [x2, #71]\n+0x8e: add x3, x3, #0x1']],
+    expected: originClaim },
+  { file: 'results/extra/asm-v8-from-param.s',
+    changes: [['+0x88: ldur x4, [x2, #79]', '+0x88: ldur x4, [x2, #79]\n+0x8a: ldr x2, [sp, #96]']],
+    expected: originClaim },
+  // Around a call of the runtime literalZero keeps the fields in slots of the stack: another store takes the slot of
+  // a field, sp changes between the store and the load, or the store keeps only the lower 32 bits of a field
+  { file: 'results/extra/asm-v8-literal-zero.s',
+    changes: [['+0x1ec: str x4, [sp, #8]',
+      '+0x1ea: stp x6, x7, [sp, #16]\n+0x1ec: str x4, [sp, #8]']],
+    expected: literalOrigin },
+  { file: 'results/extra/asm-v8-literal-zero.s',
+    changes: [['+0x20c: blr x16', '+0x20c: blr x16\n+0x20e: sub sp, sp, #0x10']], expected: literalOrigin },
+  { file: 'results/extra/asm-v8-literal-zero.s',
+    changes: [['+0x1e8: str x5, [sp, #16]', '+0x1e8: str w5, [sp, #16]']], expected: literalOrigin },
+  // On the way through the call of the runtime the base register of the byte of the interrupt gets the object
+  { file: 'results/extra/asm-v8-from-param.s',
+    changes: [['+0x2d8: movn x8, #0x51ca', '+0x2d8: movn x8, #0x51ca\n+0x2d9: mov x26, x2']], expected: originClaim },
+  // The loop loads another value, or the byte of the interrupt comes by another instruction, from a register that the
+  // loop moves, from the object of the fields or by a register offset
+  { file: 'results/extra/asm-v8-from-param.s',
+    changes: [['+0x1dc: cbz w11, #+0xe0', '+0x1da: ldr x9, [x4, #8]\n+0x1dc: cbz w11, #+0xe0']],
+    expected: originClaim },
+  { file: 'results/extra/asm-v8-from-param.s',
+    changes: [['+0x1d8: ldurb w11, [x26, #-207]', '+0x1d8: ldrb w11, [x26, #-207]']], expected: originClaim },
+  { file: 'results/extra/asm-v8-from-param.s',
+    changes: [['+0x1d4: eor w6, w6, w12', '+0x1d4: eor w6, w6, w12\n+0x1d6: add x26, x26, #0x8']],
+    expected: originClaim },
+  { file: 'results/extra/asm-v8-from-param.s',
+    changes: [['+0x1d8: ldurb w11, [x26, #-207]', '+0x1d8: ldurb w11, [x2, #-207]']], expected: originClaim },
+  { file: 'results/extra/asm-v8-from-param.s',
+    changes: [['+0x1d8: ldurb w11, [x26, #-207]', '+0x1d8: ldurb w11, [x26, x9]']], expected: originClaim },
   // fromParam loses its first accumulation of xor in the main loop, and literalZero gets a mask in its main loop
   { file: 'results/extra/asm-v8-from-param.s', changes: [[/: eor (w\d+), \1, (w\d+)$/m, ': mov $1, $2']],
     expected: maskClaim },

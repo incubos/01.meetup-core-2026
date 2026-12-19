@@ -4040,16 +4040,40 @@ function operands(row) {
   return row.args.split(', ');
 }
 
-// The registers that an instruction writes: both targets of ldp and the first operand of the others that write
+// The loads and the stores of a pair of registers
+const PAIRS = /^(ldp|ldnp|ldpsw|stp|stnp)$/;
+
+// The multiplications of integers, with or without an addition or a subtraction and with a long or a high result
+const MULTIPLY = /^(mul|madd|msub|mneg|[su]mull|[su]maddl|[su]msubl|[su]mnegl|[su]mulh)$/;
+// The multiplications that add their product to their last operand or subtract it from that operand
+const ACCUMULATE = /^(madd|msub|[su]maddl|[su]msubl)$/;
+
+// The registers that an instruction writes: both targets of a load of a pair and the first operand of the others that
+// write. A load or a store with write-back, such as [x4, #4]! or [x4], #4, also writes the base register of its
+// address.
 function written(row) {
-  if (row.op === 'ldp') return operands(row).slice(0, 2);
-  return /^(cmp|cmn|tst|ccmp|ccmn|fcmp|str\w*|stur\w*|stp|nop|ret|bl|blr|br|b|b\.\w+|cbz|cbnz|tbz|tbnz)$/.test(row.op)
-    ? [] : operands(row).slice(0, 1);
+  const flagsOnly = /^(cmp|cmn|tst|ccmp|ccmn|fcmp|fcmpe|fccmp|fccmpe)$/;
+  const targets = PAIRS.test(row.op) && /^ld/.test(row.op) ? operands(row).slice(0, 2)
+    : flagsOnly.test(row.op) || /^(str\w*|stur\w*|stp|stnp|nop|ret|bl|blr|br|b|b\.\w+|cbz|cbnz|tbz|tbnz)$/.test(row.op)
+      ? [] : operands(row).slice(0, 1);
+  const base = row.args.match(/\[(\w+)(?:, [^\]]*)?\]!|\[(\w+)\], /);
+  return base ? [...targets, base[1] ?? base[2]] : targets;
 }
 
-// Whether two names are one register: w8 is the lower half of x8, and d16, q16 and v16.2d name one vector register
+// The instructions that change only a part of the register they write: movk and the moves of bit fields.
+// They read the value of that register too.
+const KEEPS = /^(movk|bfi|bfxil|bfm|bfc)$/;
+
+// The operands whose values an instruction reads besides its address: the ones after the first, and the first one
+// too for the instructions that keep a part of it
+function sources(row) {
+  return operands(row).slice(KEEPS.test(row.op) ? 0 : 1);
+}
+
+// Whether two names are one register: w8 is the lower half of x8, and d16, q16, v16.2d and its lane v16.d[0] name
+// one vector register
 function sameRegister(a, b) {
-  const plain = name => name.replace(/^[xw](\d+)$/, '$1').replace(/^[vqdshb](\d+)(\.\w+)?$/, 'v$1');
+  const plain = name => name.replace(/^[xw](\d+)$/, '$1').replace(/^[vqdshb](\d+)(\.\w+(\[\d+\])?)?$/, 'v$1');
   return plain(a) === plain(b);
 }
 
@@ -4062,9 +4086,77 @@ function before(rows, i) {
   ];
 }
 
+// The instructions that may run right after a row: the one below it unless the row never goes on, and the target of
+// a jump
+function after(rows, i) {
+  const target = JUMP.test(rows[i].op) ? rows.findIndex(row => row.at === rows[i].target) : -1;
+  return [
+    ...i + 1 < rows.length && !/^(b|br|ret)$/.test(rows[i].op) ? [i + 1] : [],
+    ...target >= 0 ? [target] : [],
+  ];
+}
+
+// Whether every way from one row to another passes a third row. The walk goes back from the second row along every
+// way and stops at the third row or at the first one: a way that reaches the first row misses the third.
+// From a row to itself the ways are the cycles through it, such as the iterations of a loop that reads an element.
+function passes(rows, from, to, row) {
+  return !reachingWhere(rows, to, each => each === row || each === from).includes(from);
+}
+
+// Whether a register keeps its value from one row to another: on every way back from the second row the walk meets
+// the first row before any write of the register. A way that does not pass the first row fails.
+function keeps(rows, register, from, to) {
+  const found = reachingWhere(rows, to, row => row === from || written(row).some(each => sameRegister(each, register)));
+  return found.length === 1 && found[0] === from;
+}
+
+// The rows on the ways from one row to another: the rows that the first one reaches before the second one and that
+// reach the second one. From a row to itself these are the rows of the cycles through it. A way that meets one of
+// the stop rows ends there, and the stop rows are not on the ways.
+function between(rows, from, to, stops = []) {
+  const walk = (start, next, stop) => {
+    const seen = new Set();
+    const queue = next(start);
+    while (queue.length > 0) {
+      const at = queue.pop();
+      if (seen.has(at) || stops.includes(rows[at])) continue;
+      seen.add(at);
+      if (at !== stop) queue.push(...next(at));
+    }
+    return seen;
+  };
+  const [first, last] = [rows.indexOf(from), rows.indexOf(to)];
+  const ahead = walk(first, i => after(rows, i), last);
+  const behind = walk(last, i => before(rows, i), first);
+  return rows.filter((row, i) => ahead.has(i) && behind.has(i) && row !== from && row !== to);
+}
+
+// Whether a way from one row reaches another one before it meets one of the stop rows
+function reaches(rows, from, row, stops = []) {
+  const seen = new Set();
+  const queue = [rows.indexOf(from)];
+  while (queue.length > 0) {
+    const at = queue.pop();
+    if (at < 0 || seen.has(at)) continue;
+    if (rows[at] === row) return true;
+    seen.add(at);
+    if (!stops.includes(rows[at])) queue.push(...after(rows, at));
+  }
+  return false;
+}
+
+// Whether a jump goes around a row: no way from the target of the jump reaches the row before one of the stop rows,
+// such as the read that starts the next turn of the loop. The order of the rows in the listing does not matter: code
+// outside the loop may lead back in front of the row.
+function skips(rows, jump, row, stops) {
+  const target = rows.find(each => each.at === jump.target);
+  return target !== undefined && !reaches(rows, target, row, stops);
+}
+
 // The instructions of the rows that reach a row and for which a test holds. The function walks back along every way
 // to the row and stops each way at the first such instruction. A way to the first row without one gives null.
-function reachingWhere(rows, row, test) {
+// The instructions on the ways for which the second test holds come too, and the ways go on past them.
+function reachingWhere(rows, row, test, take = () => false) {
   const found = new Set();
   const seen = new Set();
   const back = at => {
@@ -4077,7 +4169,10 @@ function reachingWhere(rows, row, test) {
     if (seen.has(at)) continue;
     seen.add(at);
     if (test(rows[at])) found.add(rows[at]);
-    else queue.push(...back(at));
+    else {
+      if (take(rows[at])) found.add(rows[at]);
+      queue.push(...back(at));
+    }
   }
   return [...found];
 }
@@ -4088,8 +4183,158 @@ function reaching(rows, row, register) {
   return reachingWhere(rows, row, each => written(each).some(name => sameRegister(name, register)));
 }
 
+// A register operand: x0 or w0, or a register of the vector unit such as d0, s1, q2, v3.4s or its lane v3.s[1]
+const REGISTER = /^([xw]\d+|[vqdshb]\d+(\.\w+(\[\d+\])?)?)$/;
+
+// The bytes of the stack that a load or a store takes: the base register, sp or fp, and the offsets of the first byte
+// and of the byte past the last one from that register. null for an access of other memory, undefined for an access
+// of the stack whose bytes the function cannot tell: one by a register offset or with a write-back of the base, such
+// as [sp, #-16]! or [sp], #16.
+function stackBytes(row) {
+  if (!/^(ld|st)/.test(row.op) || !/\[(sp|fp)\b/.test(row.args)) return null;
+  const match = row.args.match(/\[(sp|fp)(?:, (#-?(?:0x[0-9a-f]+|\d+)))?\]$/);
+  if (!match) return undefined;
+  const [, base, offset] = match;
+  const registers = operands(row).slice(0, PAIRS.test(row.op) ? 2 : 1);
+  const named = registers[0].match(/^([xwdshbq])(?:\d+|zr)$/)?.[1];
+  const width = /^(ld|st)u?rs?b$/.test(row.op) ? 1 : /^(ld|st)u?rs?h$/.test(row.op) ? 2
+    : /^ld(u?rsw|psw)$/.test(row.op) ? 4 : { x: 8, d: 8, w: 4, s: 4, h: 2, b: 1, q: 16 }[named] ?? 8;
+  const from = offset ? immediate(offset) : 0;
+  return { base, from, to: from + width * registers.length };
+}
+
+// Whether two runs of bytes of the stack share a byte: they count from the same base register
+function overlap(a, b) {
+  return a.base === b.base && a.from < b.to && b.from < a.to;
+}
+
+// The stores that may give a load from the stack its value, and the other rows where the walk back from the load
+// stops. The walk goes back along every way and takes every store whose bytes overlap the bytes of the load or whose
+// bytes it cannot tell. A way ends at a store that covers all the bytes of the load, at a write of the base register
+// of the load such as a change of sp, at a row that a test picks, or at the entry of the method, which gives null.
+// V8 keeps registers in slots of the stack around a call of the runtime.
+function stackStores(rows, load, stop = () => false, bytes = stackBytes(load)) {
+  const put = row => (/^st/.test(row.op) ? stackBytes(row) : null);
+  const covers = row => Boolean(put(row)) && put(row).base === bytes.base && put(row).from <= bytes.from
+    && bytes.to <= put(row).to;
+  const touches = row => put(row) === undefined || (Boolean(put(row)) && overlap(put(row), bytes));
+  return reachingWhere(rows, load, row => stop(row) || written(row).includes(bytes.base) || covers(row), touches);
+}
+
+// The registers that a store puts into memory
+function stored(row) {
+  return operands(row).slice(0, PAIRS.test(row.op) ? 2 : 1);
+}
+
+// The bytes of the register at a position of an access of the stack, such as the second register of a pair
+function slotAt(row, i) {
+  const bytes = stackBytes(row);
+  const registers = operands(row).slice(0, PAIRS.test(row.op) ? 2 : 1);
+  if (!bytes) return bytes;
+  const width = (bytes.to - bytes.from) / registers.length;
+  return { base: bytes.base, from: bytes.from + i * width, to: bytes.from + (i + 1) * width };
+}
+
+// The bytes of a register that a load from the stack writes, such as one register of a pair. The bytes of the whole
+// access when the register is not one of its registers or when the bytes of the access are not known.
+function slotOf(row, register) {
+  const i = operands(row).slice(0, PAIRS.test(row.op) ? 2 : 1).findIndex(each => sameRegister(each, register));
+  return i < 0 ? stackBytes(row) : slotAt(row, i);
+}
+
+// The registers of a store whose bytes a register of a load from the stack takes: of a pair, only the register at the
+// position whose slot holds those bytes, even when a pair stores one register twice. All of them when the bytes of
+// either access are not known.
+function storedInto(store, load, register) {
+  const taken = slotOf(load, register);
+  if (!stackBytes(store) || !taken) return stored(store);
+  return stored(store).filter((each, i) => overlap(slotAt(store, i), taken));
+}
+
+// Whether a store that stackStores found for a load from the stack puts an x register into the very bytes that the
+// load takes into an x register. Such a store overlaps the bytes of the load, so the same first byte is enough.
+function sameSlot(store, load) {
+  const [put, taken] = [store, load].map(row => (row === null ? null : stackBytes(row)));
+  return /^stu?r$/.test(store?.op) && /^ldu?r$/.test(load.op) && Boolean(put) && Boolean(taken)
+    && [store, load].every(row => /^x\d+$/.test(operands(row)[0])) && put.from === taken.from;
+}
+
+// Whether a load from the stack gives a register back the value that it had when a way left a loop at its jump back:
+// on every way back from the load to that jump a store of the same x register into the same bytes comes first
+function restores(rows, back, row) {
+  const stores = stackBytes(row) ? stackStores(rows, row, each => each === back) : [];
+  return stores.length > 0 && stores.every(store => sameSlot(store, row) && operands(store)[0] === operands(row)[0]);
+}
+
+// Whether a register keeps its value on the ways around a loop through code outside its body, such as the call of
+// the runtime when the loop is interrupted: every write of the register there loads it back from the bytes of the
+// stack where the way stored it
+function keptAround(rows, body, register) {
+  const back = body.at(-1);
+  return between(rows, back, back)
+    .filter(row => !body.includes(row) && written(row).some(each => sameRegister(each, register)))
+    .every(row => restores(rows, back, row));
+}
+
+// The rows of the turns of a loop in the order of the listing: the range from the target of its jump back to the jump
+// and the rows on the ways from the jump back to itself, such as a part of the body that the compiler moved before the
+// loop or after the method. A way ends at code before the target that the method runs before it reaches the loop,
+// such as the work of an outer loop before this one: a way from the start of the method reaches that code without
+// passing the range of the loop.
+function turnRows(rows, back) {
+  const range = rows.filter(row => row.at >= back.target && row.at <= back.at);
+  const early = new Set();
+  const queue = [0];
+  while (queue.length > 0) {
+    const at = queue.pop();
+    if (early.has(at) || range.includes(rows[at])) continue;
+    early.add(at);
+    queue.push(...after(rows, at));
+  }
+  const around = between(rows, back, back, rows.filter((row, i) => row.at < back.target && early.has(i)));
+  return rows.filter(row => range.includes(row) || around.includes(row));
+}
+
+// An element of an array is a load of any width from the sum of two registers: in the address itself, or with the base
+// of the address written by an add of two registers on one of the ways to the load, itself or through copies by mov,
+// adds or subs of a number and loads or stores that move that base by a number, such as [x9], #4, with any offset and
+// with or without a change of the base. An add or a sub that also sets the flags, such as adds, computes the same
+// address. The second register of a sum may be shifted or extended, as a 32-bit index is by uxtw. The loads of fields,
+// of the stack and of the byte of an interrupt take a number offset from a base that no such add writes.
+const SUMMAND = '(?:x\\d+(?:, (?:lsl|lsr|asr) #\\d+)?|[xw]\\d+, [su]xt[bhwx](?: #\\d+)?)';
+const SUMMED_ADDRESS = new RegExp(`\\[x\\d+, ${SUMMAND}\\]$`);
+const SUMMED_BASE = new RegExp(`^x\\d+, x\\d+, ${SUMMAND}$`);
+function summed(rows, row, register, seen = new Set()) {
+  return reaching(rows, row, register).some(write => write !== null
+    && !seen.has(write) && ((/^adds?$/.test(write.op) && SUMMED_BASE.test(write.args))
+      || (((write.op === 'mov' && /^x\d+, x\d+$/.test(write.args))
+        || (/^(adds?|subs?)$/.test(write.op) && /^x\d+, x\d+, #-?\w+(?: \(-?\d+\))?$/.test(write.args)))
+        && summed(rows, write, operands(write)[1], new Set([...seen, write])))
+      || (/^(ld|st)/.test(write.op) && new RegExp(`\\[${register}(?:, #-?\\w+\\]!|\\], #-?\\w+)$`).test(write.args)
+        && summed(rows, write, register, new Set([...seen, write])))));
+}
+function arrayValue(rows, row) {
+  if (!/^ld/.test(row.op)) return false;
+  if (SUMMED_ADDRESS.test(row.args)) return true;
+  const base = row.args.match(/\[(x\d+)(?:, #-?\w+)?\](?:!|, #-?\w+)?$/)?.[1];
+  return base !== undefined && summed(rows, row, base);
+}
+
 // The instructions that set the flags which a conditional instruction reads
-const FLAGS = /^(cmp|cmn|tst|ccmp|ccmn|adds|subs|ands|bics|negs|fcmp|fcmpe)$/;
+const FLAGS = /^(cmp|cmn|tst|ccmp|ccmn|adds|subs|ands|bics|negs|adcs|sbcs|ngcs|fcmp|fcmpe|fccmp|fccmpe)$/;
+
+// The conditional selects: they give one of two registers, changed or not, by the flags
+const SELECTS = /^(csel|csinc|csinv|csneg|fcsel)$/;
+
+// The registers whose values an instruction takes: its sources without the condition of a conditional instruction.
+// A zero register such as xzr stays in the list as a value that comes from nowhere.
+function picked(row) {
+  return sources(row).filter(operand => /^([xwdsqv]\d+|[xw]zr)$/.test(operand));
+}
+
+// The conditional instructions: they read the flags to pick or make a value or to set the flags anew
+const CONDITIONAL =
+  /^(cset|csetm|csel|csinc|csinv|csneg|cinc|cinv|cneg|fcsel|adc|adcs|sbc|sbcs|ngc|ngcs|ccmp|ccmn|fccmp|fccmpe)$/;
 
 // The one instruction whose flags reach a conditional instruction along every way to it, or null
 function flagsOf(rows, row) {
@@ -4097,13 +4342,28 @@ function flagsOf(rows, row) {
   return found.length === 1 ? found[0] : null;
 }
 
-// The innermost loops of a listing: for every jump back that holds no other jump back,
-// the instructions from its target to the jump
+// The jumps of a listing that lead past one row up to another one, from anywhere in the listing.
+// The code between the two rows that a check reads in the order of the listing must have none: a way that enters it
+// in the middle skips its first part.
+function entries(rows, from, to) {
+  return rows.filter(row => JUMP.test(row.op) && row.target > from.at && row.target <= to.at);
+}
+
+// The innermost loops of a listing: for every jump back that makes a loop and holds no other loop, the instructions
+// from its target to the jump. A jump back makes a loop when a way from its target comes back to it, through code
+// outside the range too: C2 may put a block of the loop after it. A jump back to a block that never comes back, such
+// as the return from an empty array, makes no loop. A jump back makes a loop inside another one when a way from its
+// target comes back to it without leaving the code between them. A jump back to a block that leaves that code, such
+// as a block of an if that C2 put before the check, makes no loop there, so it leaves the outer loop in the list.
 function innermostLoops(rows) {
-  const jumps = rows.filter(row => JUMP.test(row.op) && row.target !== null && row.target < row.at);
+  const range = jump => rows.filter(row => row.at >= jump.target && row.at <= jump.at);
+  const jumps = rows.filter(row => JUMP.test(row.op) && row.target !== null && row.target < row.at
+    && reaches(rows, range(row)[0], row));
+  const loops = jump => reaches(range(jump), range(jump)[0], jump);
   return jumps
-    .filter(jump => !jumps.some(inner => inner !== jump && inner.target >= jump.target && inner.at <= jump.at))
-    .map(jump => rows.filter(row => row.at >= jump.target && row.at <= jump.at));
+    .filter(jump => !jumps.some(inner => inner !== jump && inner.target >= jump.target && inner.at <= jump.at
+      && loops(inner)))
+    .map(range);
 }
 
 // The number of an immediate operand like #0x10, #16 or #-0x8
@@ -4138,17 +4398,16 @@ function sumLoop(name) {
   // The count includes the loads that the code below does not parse:
   // without them a short tail could outrank a main loop that has such loads.
   const longs = body => body.reduce((total, row) => total + (row.op === 'ldp' ? 2 : /^ld/.test(row.op) ? 1 : 0), 0);
-  // The loop is closed by a conditional jump that reads the flags of the comparison just before it
-  const back = rows.filter(row => /^b\.\w+$/.test(row.op) && row.target !== null && row.target < row.at);
-  const body = back
-    .filter(row => !back.some(other => other !== row && other.at > row.target && other.at < row.at))
-    .map(row => rows.filter(inside => inside.at >= row.target && inside.at <= row.at))
-    .sort((a, c) => longs(c) - longs(a))[0];
+  // The main loop is chosen among all the innermost loops, whatever jump closes them. Only then the jump that closes
+  // it must be b.lt, which reads the flags of the comparison just before it.
+  const body = innermostLoops(rows).sort((a, c) => longs(c) - longs(a))[0];
   if (!body) throw fail('нет перехода назад');
   if (body.at(-1).op !== 'b.lt') throw fail(`цикл закрывает переход ${body.at(-1).op}, разбирается только b.lt`);
   if (body[0].at !== body.at(-1).target) throw fail('в листинге нет первой инструкции цикла');
   // An iteration must be a straight line, so the only jump is the one that closes the loop
   if (body.slice(0, -1).some(row => JUMP.test(row.op))) throw fail('переход внутри цикла');
+  // No way leads into the iteration past its first instruction
+  if (entries(rows, body[0], body.at(-1)).length > 0) throw fail('в середину цикла ведёт переход');
   // Every instruction of the loop is in the listing and takes 4 bytes
   if (body.some((row, i) => i > 0 && row.at - body[i - 1].at !== 4)) throw fail('в листинге пропущена инструкция');
 
@@ -4252,20 +4511,22 @@ function sumLoop(name) {
 // the origin of an object with # and the offset of its field, such as x1#0x10,
 // or the name of a class for the address of its java.lang.Class object.
 // The code before the offset may set the register once: by a move, by the load of a field, by the decoding of a
-// compressed reference or by the instructions that build the address of the object of a class.
+// compressed reference or by the instructions that build the address of the object of a class. The code from which a
+// way leads back to the offset, such as the end of an outer loop, must not set it at all.
 // HotSpot keeps the base of compressed references in x27.
 // The value of a 32-bit load is a compressed reference here, so the code must decode it before its use.
 // The argument compressed says that the code decodes the value of the register.
 function origin(rows, register, before, fail, compressed = false) {
   const earlier = rows.filter(row => row.at < before);
   if (earlier.some(row => /^blr?$/.test(row.op))) throw fail('вызов до цикла');
-  const noTarget = /^(str|stur|stp|cmp|cmn|tst|ccmp|b|b\.\w+|cbz|cbnz|tbz|tbnz|nop|ret)$/;
-  const sets = row => row.args.split(', ').slice(0, row.op === 'ldp' ? 2 : 1)
-    .some(operand => operand.match(/^[xw](\d+)$/)?.[1] === register);
-  // An address with a write back changes its base register
-  const writeBack = new RegExp(`\\[x${register}\\b[^\\]]*\\](!|, )`);
-  const writes = earlier.filter(row => (!noTarget.test(row.op) && sets(row)) || writeBack.test(row.args));
+  // written() also takes both registers of a load of a pair and the base register of an address with a write-back
+  const writes = earlier.filter(row => written(row).some(operand => operand.match(/^[xw](\d+)$/)?.[1] === register));
   const undecodable = () => fail(`декодируется значение x${register}, а это не сжатая ссылка`);
+  // A way back from code at or after the offset may bring another value, also to a register that holds an argument
+  const start = rows.find(row => row.at === before);
+  if (start && reaching(rows, start, `x${register}`).some(row => row !== null && row.at >= before)) {
+    throw fail(`регистр x${register} пишет и код, откуда путь ведёт назад, к +0x${before.toString(16)}`);
+  }
   if (writes.length === 0) {
     if (compressed) throw undecodable();
     return `x${register}`;
@@ -4322,84 +4583,178 @@ function misses(rows, to, miss) {
 // Claims of the slides about the machine code that TurboFan made of the loops of node/branch.js and about their times.
 // The command make record-node-branch-asm saves both listings and a log that starts with the Node.js version.
 function v8BranchClaims() {
-  // The main loop is the code from the target of the first conditional jump back to that jump
+  // The main loop is the code from the target of the first conditional jump back to that jump.
+  // The loop keeps the whole listing in all: the checks follow every way to a row, from outside the loop as well.
+  // It keeps in turn the rows on every way of a turn in the order of the listing: the loop and code outside it, such
+  // as a part of the body that the compiler moved after the method.
   const loop = name => {
     const rows = instructions(name);
     const back = rows.find(row => /^(b\.\w+|cbz|cbnz|tbz|tbnz)$/.test(row.op) && row.target !== null
       && row.target < row.at);
-    return rows.filter(row => row.at >= back?.target && row.at <= back?.at);
+    const body = rows.filter(row => row.at >= back?.target && row.at <= back?.at);
+    return Object.assign(body, { all: rows, turn: back === undefined ? [] : turnRows(rows, back) });
   };
-  const elementRead = row => row.op === 'ldr' && /^w\d+, \[x\d+, [xw]\d+, (?:lsl|uxtw|sxtw) #2\]$/.test(row.args);
   // The comparisons of an element with 128, each with the instructions behind it.
   // The list also names the compared registers and tells whether each element of the loop is compared after its first
-  // read, before the next element is read: the comparison takes the register that the read wrote, and the instruction
-  // right after the comparison reads its flags on every way to it.
-  // A read in the code that the jump after a comparison skips reads the same element again, so it does not count.
-  const compared = rows => {
+  // read, before the next element is read: the comparison takes the register that the read wrote, every way from the
+  // read back to it passes the comparison, and the instruction right after the comparison reads its flags on every way
+  // to it. The reads and the comparisons are those on every way of a turn.
+  // A read of the element of another read of the loop, which sameElement tells, reads that element again, so it does
+  // not count. A load of a pair reads two elements, which the check does not tell apart, so the loop fails.
+  const compared = loopRows => {
+    const rows = loopRows.turn;
     const at = rows.flatMap((row, i) => (row.op === 'cmp' && /^w\d+, #0x80\b/.test(row.args) ? [i] : []));
-    const skipped = row => at.map(i => rows[i + 1])
-      .some(jump => JUMP.test(jump?.op) && jump.at < row.at && row.at < jump.target);
-    const reads = rows.flatMap((row, i) => (elementRead(row) && !skipped(row) ? [i] : []));
+    const elementReads = rows.filter(row => arrayValue(loopRows.all, row));
+    const again = row => elementReads.some(first => first !== row && sameElement(loopRows.all, first, row));
+    const reads = rows.flatMap((row, i) => (elementReads.includes(row) && !again(row) ? [i] : []));
     const register = i => rows[i].args.split(', ')[0];
+    // An element of Int32Array takes four bytes: a load of another width reads another number
+    const fourBytes = row => (/^ldu?r$/.test(row.op) && /^w\d+, /.test(row.args))
+      || (/^ldu?rsw$/.test(row.op) && /^x\d+, /.test(row.args));
     // No instruction between the read and the comparison writes the register of the element
-    const each = reads.length === at.length && reads.every((read, n) => read < at[n] && !(reads[n + 1] < at[n])
-      && register(read) === register(at[n]) && kept(rows, register(read), rows[read], rows[at[n]])
-      && rows[at[n] + 1] !== undefined && flagsOf(rows, rows[at[n] + 1]) === rows[at[n]]);
+    const each = !elementReads.some(row => PAIRS.test(row.op)) && elementReads.every(fourBytes)
+      && reads.length === at.length
+      && reads.every((read, n) => read < at[n] && !(reads[n + 1] < at[n])
+        && sameRegister(register(read), register(at[n]))
+        && keeps(loopRows.all, register(read), rows[read], rows[at[n]])
+        && passes(loopRows.all, rows[read], rows[read], rows[at[n]])
+        && rows[at[n] + 1] !== undefined && flagsOf(loopRows.all, rows[at[n] + 1]) === rows[at[n]]);
     return Object.assign(at.map(i => rows.slice(i + 1)),
       { elements: at.map(register), each, reads: reads.map(i => rows[i]) });
   };
-  // The register of the index of a read of an element
-  const index = read => read.args.split(', ')[2];
-  // Whether a register keeps its value between two rows of a loop
-  const kept = (rows, register, from, to) => !rows.some(row => row.at > from.at && row.at < to.at
-    && written(row).some(each => sameRegister(each, register)));
+  // The kind of a read of an element: the instruction, the kind of the register that it writes, such as w for 32 bits,
+  // and the part of its address after the base register, such as x8, lsl #2]. The registers of the index in that part.
+  const tail = read => read.args.replace(/^\w+, \[x\d+/, '');
+  const form = read => `${read.op} ${read.args[0]}${tail(read)}`;
+  const indexes = read => [...tail(read).matchAll(/[xw]\d+/g)].map(([name]) => name);
+
   // The registers that give the start of the array to a read of an element, and the row from which they must keep
-  // their values. An add of two other registers that last wrote the base register gives these two registers.
+  // their values. When the only write of the base register that reaches the read is an add of two other registers,
+  // these are the two registers.
   const start = (rows, read) => {
-    const [, base] = read.args.match(/\[(x\d+), /);
-    const add = rows.filter(row => row.at < read.at)
-      .findLast(row => written(row).some(each => sameRegister(each, base)));
-    const summed = add?.op === 'add' && add.args.match(/^x\d+, (x\d+), (x\d+)$/);
+    const [, base] = read.args.match(/\[(x\d+)/);
+    const writes = reaching(rows, read, base);
+    const add = writes.length === 1 ? writes[0] : null;
+    const summed = /^adds?$/.test(add?.op) && add.args.match(/^x\d+, (x\d+), (x\d+)$/);
     return summed && !summed.slice(1).includes(base) ? { registers: summed.slice(1), from: add }
       : { registers: [base], from: read };
   };
-  // A second read takes the element of the first one: the same start of the array and the same index,
-  // and no instruction changes them between the reads. The first read does not overwrite its index.
+  // A second read takes the element of the first one: a load of the same kind, the same start of the array and the
+  // same rest of the address, with the same registers of the index, the same shift or extension and the same offset.
+  // No instruction changes the registers of the index on any way between the reads. When one add gives the start of the
+  // array to both reads, its result keeps its value between the reads. When each read has an add of its own, the two
+  // registers that both add keep their values between the adds. A base that no add makes keeps its value between the
+  // reads. The first read overwrites neither the index nor these registers.
   const sameElement = (rows, first, again) => {
     const [one, two] = [start(rows, first), start(rows, again)];
-    return index(again) === index(first) && !written(first).some(each => sameRegister(each, index(first)))
-      && kept(rows, index(first), first, again) && one.registers.join() === two.registers.join()
-      && one.registers.every(register => kept(rows, register, one.from, two.from));
+    const used = [...indexes(first), ...one.registers];
+    const kept = one.from === two.from ? keeps(rows, operands(one.from)[0], first, again)
+      : one.registers.every(register => keeps(rows, register, one.from, two.from));
+    return form(again) === form(first) && !written(first).some(each => used.some(name => sameRegister(each, name)))
+      && indexes(first).every(name => keeps(rows, name, first, again)) && one.registers.join() === two.registers.join()
+      && kept;
   };
-  // The jump b.lt after a comparison skips an adds that takes the compared element read again
-  const addsElement = (rows, first, [jump, ...behind]) => jump.op === 'b.lt' && behind.some(add => add.op === 'adds'
-    && add.at < jump.target && behind.some(again => again.at < add.at && elementRead(again)
-      && sameElement(rows, first, again)
-      && operands(add)[2] === operands(again)[0] && kept(rows, operands(again)[0], again, add)));
+  // The jump b.lt after a comparison goes around an adds that adds the compared element read again, without a shift:
+  // no way from the target of the jump reaches the adds before the first read of the element. The function gives that
+  // adds.
+  const elementAdd = (rows, first, [jump, ...behind]) => (jump.op !== 'b.lt' ? undefined : behind.find(add => add.op
+    === 'adds' && skips(rows, jump, add, [first]) && behind.some(again => again.at < add.at && arrayValue(rows, again)
+      && sameElement(rows, first, again) && operands(add).length === 3
+      && sameRegister(operands(add)[2], operands(again)[0]) && keeps(rows, operands(again)[0], again, add))));
+  // The second register of an adds of an element holds the sum: the result of the last adds of an element that ran,
+  // which a mov of the same width copies there, or the value from before the loop while no adds ran. A way around the
+  // loop through code outside it, such as the call of the runtime when the loop is interrupted, may write it only by
+  // loading it back from the stack where it stored it. The result of every adds of an element reaches the sum: every
+  // way from the adds around the loop back to it passes a mov that copies that result into the register of the sum.
+  const toSum = (rows, add, adds) => {
+    const register = operands(add)[1];
+    const back = withIf.at(-1);
+    const around = between(rows, back, back);
+    const copied = write => write !== null && write.op === 'mov' && withIf.includes(write)
+      && /^(x\d+, x\d+|w\d+, w\d+)$/.test(write.args)
+      && reaching(rows, write, operands(write)[1]).every(each => adds.includes(each));
+    const writes = reaching(rows, add, register);
+    const kept = withIf.filter(row => copied(row) && sameRegister(operands(row)[0], register)
+      && reaching(rows, row, operands(row)[1]).includes(add));
+    return writes.some(copied) && kept.some(mov => passes(rows, add, add, mov))
+      && writes.every(write => write !== null && (copied(write)
+        || (!withIf.includes(write) && (!around.includes(write) || keptAround(rows, withIf, register)))));
+  };
   const withIf = loop('v8-with-branch');
   const branched = compared(withIf);
-  expect('v8', branched.length > 0 && branched.each
-      && branched.every((behind, n) => addsElement(withIf, branched.reads[n], behind)),
+  const elementAdds = branched.map((behind, n) => elementAdd(withIf.all, branched.reads[n], behind));
+  expect('v8', branched.length > 0 && branched.each && elementAdds.every(add => add !== undefined
+      && toSum(withIf.all, add, elementAdds)),
     'в цикле Node.js с if каждый элемент сравнивается с 128 после первого чтения, до чтения следующего, и за'
       + ' сравнением стоит переход через сложение, которое берёт этот элемент: его снова читают из того же массива'
       + ' по тому же индексу',
     branched.length);
   // cset turns the result of the comparison into 1 or 0, neg into a mask of all ones or zero, and puts the mask on
   // the element and adds adds the result to the sum. No jump stands between the comparison and the addition.
-  const masked = compared(loop('v8-without-branch'));
-  // The flag takes a register of its own, so and puts the mask on the element and not on the mask itself
+  const withoutIf = loop('v8-without-branch');
+  const masked = compared(withoutIf);
+  // The flag takes a register of its own, so and puts the mask on the element and not on the mask itself.
+  // No jump leads past cset up to the addition, so every way runs the four instructions in a row.
+  // No jump of the listing depends on an element of the array, the first one before the loop too: none reads an
+  // element, the flags of its comparison or a value made from them. So a comparison with 128 in any form, such as with
+  // 127, decides no jump. A value is made through the registers that an instruction reads, the registers of the vector
+  // unit such as d0 included, through the flags that a conditional instruction such as cset reads and through the
+  // stack: a load from the stack takes the values of the registers that the stores found by stackStores put there, and
+  // a load from the stack whose bytes the generator cannot tell may take any value. The walk back stops at other loads
+  // that are no elements and at the adds of the sum: a jump that reads the sum or the flags of its addition, such as
+  // the jump on its overflow, checks the sum.
+  const made = (rows, row, register, sums, seen) => reaching(rows, row, register).some(write => {
+    if (write === null || sums.includes(write) || seen.has(write)) return false;
+    const next = new Set([...seen, write]);
+    if (arrayValue(rows, write)) return true;
+    if (/^ld/.test(write.op)) {
+      return stackBytes(write) === undefined || (stackBytes(write) !== null
+        && stackStores(rows, write, () => false, slotOf(write, register))
+        .some(store => store !== null && /^st/.test(store.op) && storedInto(store, write, register)
+          .some(operand => REGISTER.test(operand) && made(rows, store, operand, sums, next))));
+    }
+    return sources(write).some(operand => REGISTER.test(operand) && made(rows, write, operand, sums, next))
+      || (CONDITIONAL.test(write.op) && fromFlags(rows, write, sums, next));
+  });
+  const fromFlags = (rows, row, sums, seen) => reachingWhere(rows, row, each => FLAGS.test(each.op))
+    .some(flag => flag !== null && !sums.includes(flag) && !seen.has(flag)
+      && ((written(flag).length === 0 ? operands(flag) : sources(flag)).some(operand => REGISTER.test(operand)
+        && made(rows, flag, operand, sums, new Set([...seen, flag])))
+      || (CONDITIONAL.test(flag.op) && fromFlags(rows, flag, sums, new Set([...seen, flag])))));
+  const decides = (rows, jump, sums) => (/^(cbz|cbnz|tbz|tbnz)$/.test(jump.op)
+    ? made(rows, jump, operands(jump)[0], sums, new Set())
+    : /^b\.\w+$/.test(jump.op) && fromFlags(rows, jump, sums, new Set()));
   const chained = ([set, negate, mask, add], element) => {
     const flag = set.args.match(/^x(\d+), ge$/)?.[1];
-    return set.op === 'cset' && !sameRegister(`w${flag}`, element) && negate.op === 'neg'
+    return set.op === 'cset' && !sameRegister(`w${flag}`, element) && add !== undefined
+      && entries(withoutIf.all, set, add).length === 0 && negate.op === 'neg'
       && negate.args === `w${flag}, w${flag}`
       && mask.op === 'and' && mask.args === `${element}, ${element}, w${flag}`
-      && add.op === 'adds' && add.args.endsWith(`, ${element}`);
+      && add.op === 'adds' && add.args.endsWith(`, ${element}`) && accumulates(add);
   };
-  expect('v8', masked.length > 0 && masked.each
+  // An adds of the sum adds the element to the sum. Its second register holds the result of an adds of the sum on a
+  // way around the loop through its body, and a value from before the loop on a way into it. A way around the loop
+  // through code outside it, such as the call of the runtime when the loop is interrupted, may write the register only
+  // by loading it back from the stack where it stored it: the way from the jump back of the loop brings the result of
+  // an adds of the sum there, as the jump back itself brings it to the adds.
+  const accumulates = add => {
+    const register = operands(add)[1];
+    const back = withoutIf.at(-1);
+    const around = between(withoutIf.all, back, back);
+    const kept = keptAround(withoutIf.all, withoutIf, register);
+    const writes = reaching(withoutIf.all, add, register);
+    return writes.some(write => sums.includes(write)) && writes.every(write => sums.includes(write)
+      || (!withoutIf.includes(write) && (!around.includes(write) || kept)));
+  };
+  const sums = masked.map(behind => behind[3]).filter(add => add !== undefined);
+  const deciding = withoutIf.all.filter(row => JUMP.test(row.op) && decides(withoutIf.all, row, sums));
+  expect('v8', masked.length > 0 && masked.each && deciding.length === 0
       && masked.every(([set, ...rest], i) => chained([set, ...rest], masked.elements[i])),
     'в цикле Node.js с маской каждый элемент сравнивается с 128 после чтения, до чтения следующего, за сравнением'
-      + ' стоят cset, neg и and, а сложение берёт элемент после маски: перехода между сравнением и сложением нет',
-    masked.length);
+      + ' стоят cset, neg и and, а сложение берёт элемент после маски: перехода между сравнением и сложением нет, и'
+      + ' ни один переход листинга, кроме переходов по сумме, не зависит от элемента массива, его сравнения, флага,'
+      + ' маски или элемента после маски',
+    masked.length, ...deciding.map(row => `переход по элементу: +0x${row.at.toString(16)}: ${row.op} ${row.args}`));
 
   const logPath = 'extra/v8-branch-log.txt';
   const log = lines(logPath);
@@ -4414,9 +4769,11 @@ function v8BranchClaims() {
   const ms = label => Number(log.map(row => row.match(/^(.+?) {2,}([\d.]+) мс +медиана [\d.]+$/))
     .find(match => match?.[1] === label)?.[2]);
   const times = ['случайный, с if', 'отсортированный, с if', 'случайный, без if', 'отсортированный, без if'].map(ms);
-  const sameWithoutIf = within([times[2], times[3]].map(msHundredths), NODE_SPREAD_PERCENT);
-  expect('v8', times[0] > times[1] * 2 && sameWithoutIf,
-    'в журнале циклов с if и с маской сортировка ускорила больше чем вдвое только цикл с переходом', ...times);
+  expect('v8', times[0] > times[1] * 2,
+    'в журнале циклов с if и с маской сортировка ускорила цикл с переходом больше чем вдвое', times[0], times[1]);
+  expect('v8', within([times[2], times[3]].map(msHundredths), NODE_SPREAD_PERCENT),
+    'в журнале циклов с if и с маской времена цикла без перехода на двух порядках данных различаются меньше чем на'
+      + ` ${NODE_SPREAD_PERCENT} %`, times[2], times[3]);
 }
 
 // Claims of the slides about the two calls where V8 throws the code of TurboFan away.
@@ -4449,25 +4806,39 @@ function deoptClaims() {
 // Claims of RESEARCH.md about the machine code that TurboFan made of the loops of node/constant.js
 function v8Claims() {
   const elementLoad = row => row.op === 'ldr' && /^w\d+, \[x\d+, [xw]\d+, (?:lsl|uxtw|sxtw) #2\]$/.test(row.args);
-  const multiplication = row => /^(mul|madd|msub|mneg|smull|umull|smaddl|umaddl)$/.test(row.op);
-  // The loops of a listing: a conditional jump back and the instructions from its target to it.
-  // A loop has its reads and multiplications and their order: L for a read of an element, M for a multiplication.
-  const loops = name => {
+  const multiplication = row => MULTIPLY.test(row.op);
+  // The loops of a listing: a jump back and the instructions from its target to it. A jump closes a loop when a way
+  // from its target comes back to it. The main loop is closed by a conditional jump. The checks of every loop of a
+  // listing also take the loops that b closes, such as a loop over the rest of an array with its check at the top, and
+  // the return from the call of the runtime when the loop is interrupted, whose range holds the loop. Such a b from a
+  // part of the body that the compiler moved after the method may lead into the middle of the main loop, so its range
+  // is not the main loop. A loop has its reads and multiplications and their order: L for a read of an element, M for
+  // a multiplication. They are counted on every way of a turn, as turnRows gives them. The loads of a loop come from
+  // every way of a turn too. On the ways through a call, such as the call of the runtime when the loop is interrupted,
+  // the loads from the stack and of the constants of the code do not count: there the code restores registers.
+  const loops = (name, closing = /^(b\.\w+|cbz|cbnz|tbz|tbnz)$/) => {
     const rows = instructions(`v8-${name}`);
-    const jump = /^(b\.\w+|cbz|cbnz|tbz|tbnz)$/;
-    return rows.filter(row => jump.test(row.op) && row.target !== null && row.target < row.at)
-      .map(row => rows.filter(inside => inside.at >= row.target && inside.at <= row.at))
-      .map(body => ({
-        rows,
-        body,
-        start: body[0].at,
-        elements: body.filter(elementLoad).length,
-        loads: body.filter(row => /^ld/.test(row.op)),
-        multiplications: body.filter(multiplication).length,
-        order: body.filter(row => elementLoad(row) || multiplication(row))
-          .map(row => (elementLoad(row) ? 'L' : 'M')).join(''),
-        length: body.length,
-      }));
+    return rows.filter(row => closing.test(row.op) && row.target !== null && row.target < row.at
+      && reaches(rows, rows.find(each => each.at === row.target), row))
+      .map(back => [back, rows.filter(inside => inside.at >= back.target && inside.at <= back.at),
+        turnRows(rows, back)])
+      .map(([back, body, turn]) => {
+        const marked = turn.filter(row => elementLoad(row) || multiplication(row));
+        // The rows of the turns that pass no call, such as the call of the runtime when the loop is interrupted
+        const plain = between(rows, back, back, turn.filter(row => /^blr?$/.test(row.op)));
+        return {
+          rows,
+          body,
+          turn,
+          start: body[0].at,
+          elements: marked.filter(elementLoad).length,
+          loads: turn.filter(row => /^ld/.test(row.op)
+            && (plain.includes(row) || (stackBytes(row) === null && !/, pc[+-]\d+$/.test(row.args)))),
+          multiplications: marked.filter(multiplication).length,
+          order: marked.map(row => (elementLoad(row) ? 'L' : 'M')).join(''),
+          length: body.length,
+        };
+      });
   };
   // The main loop is the shortest loop that reads elements: the other loops of a listing hold it
   const main = name => loops(name).filter(loop => loop.elements > 0).sort((a, c) => a.length - c.length)[0];
@@ -4476,12 +4847,28 @@ function v8Claims() {
     expect('v8', loop?.elements > 0 && loop.order === 'LMM'.repeat(loop.elements),
       `в основном цикле ${name} после каждого чтения элемента идут два умножения`, loop?.elements ?? 0,
       loop?.multiplications ?? 0);
+    // The checks below read the loop in the order of the listing: no way enters the loop past the first read of an
+    // element, and every way from that read back to it runs all the instructions after it. Such a way is a whole turn
+    // of the loop: a way out of the loop in the middle of a turn, such as the end of the array, does not count.
+    const first = loop?.body.find(elementLoad);
+    const inside = first ? entries(loop.rows, first, loop.body.at(-1)) : [];
+    const missed = first ? loop.body.filter(row => row.at > first.at && !passes(loop.rows, first, first, row)) : [];
+    expect('v8', first !== undefined && inside.length === 0 && missed.length === 0,
+      `в основной цикл ${name} после первого чтения элемента не ведут переходы, и каждый полный оборот цикла от этого`
+        + ' чтения обратно к нему выполняет все инструкции цикла после чтения',
+      ...inside.map(row => `переход в цикл: +0x${row.at.toString(16)}: ${row.op} ${row.args}`),
+      ...missed.map(row => `обход: +0x${row.at.toString(16)}: ${row.op} ${row.args}`));
   }
   // Checks where the reads of a loop take their addresses from.
   // The function gives one result for every read of an element and one more for the other loads of the loop.
   // A read of an element passes when its base is the sum of two fields of one object and its index is a register
   // that the loop compares, right before a jump b.hs, with a length from a third field of that object.
-  // The loop must not write the registers of the two fields and of the length.
+  // The loop must not write the registers of the two fields and of the length. The add of the fields is the only write
+  // of the base that reaches the read, and on every way back from the read the comparison comes before any write of
+  // the index. The value of each field register at the add comes only from the load of the field, the value of the
+  // length at the comparison only from a shift right of a register whose value at the shift comes only from the load
+  // of the third field, and the register of the object has the same writes that reach each of the three loads.
+  // The ways go through code outside the loop too.
   const origin = loop => {
     const register = operand => operand?.match(/^[xw](\d+)$/)?.[1] ?? null;
     const operands = row => row.args.split(', ');
@@ -4494,40 +4881,61 @@ function v8Claims() {
       const base = row.args.match(/\[x(\d+)(?:[^\]]*\]!|\],)/)?.[1];
       return targets.some(target => register(target) === name) || base === name;
     };
-    const written = name => loop.body.some(row => writes(row, name));
-    // The field that a register got from an object before an address: the nearest load into it
-    const field = (name, before) => {
-      const row = loop.rows.filter(each => each.at < before && /^(ldr|ldur)$/.test(each.op)
-        && register(operands(each)[0]) === name).at(-1);
+    const moved = name => loop.body.some(row => writes(row, name));
+    // The writes that give a register its value at a row. A load of an x register from the stack gives the value of
+    // the x register that a store put into the same bytes, on every way to the load. A way back that meets a change of
+    // sp, another store into these bytes or no store at all keeps the load as a write of its own.
+    const valueWrites = (at, name, seen = new Set()) => reaching(loop.rows, at, `x${name}`).flatMap(write => {
+      if (write === null || !/^ldu?r$/.test(write.op) || !/^x\d+$/.test(operands(write)[0]) || !stackBytes(write)) {
+        return [write];
+      }
+      if (seen.has(write)) return [];
+      return stackStores(loop.rows, write).flatMap(store => (sameSlot(store, write)
+        ? valueWrites(store, register(operands(store)[0]), new Set([...seen, write])) : [write]));
+    });
+    // The field of an object that a register holds at a row: the load of the field is the only write that gives the
+    // register its value there
+    const field = (name, at) => {
+      const writes = name === null ? [] : [...new Set(valueWrites(at, name))];
+      const row = writes.length === 1 && writes[0] !== null && /^(ldr|ldur)$/.test(writes[0].op) ? writes[0] : null;
       const match = row?.args.match(/^x\d+, \[x(\d+), #(-?\d+)\]$/);
-      return match ? { object: match[1], offset: Number(match[2]) } : null;
+      return match ? { object: match[1], offset: Number(match[2]), load: row } : null;
     };
+    // The writes of the register of the object that reach the load of a field
+    const objectOf = each => reaching(loop.rows, each.load, `x${each.object}`);
     const objects = new Set();
     const results = loop.body.filter(elementLoad).flatMap(read => {
-      const [, base, index] = read.args.match(/^w\d+, \[x(\d+), [xw](\d+)/);
+      const [, base, indexName] = read.args.match(/^w\d+, \[x(\d+), ([xw]\d+)/);
+      const index = register(indexName);
       const behind = loop.body.filter(row => row.at < read.at);
-      const sum = behind.findLast(row => row.op === 'add' && register(operands(row)[0]) === base);
+      const sums = reaching(loop.rows, read, `x${base}`);
+      const sum = sums.length === 1 && sums[0]?.op === 'add' ? sums[0] : undefined;
       const [, first, second] = sum?.args.match(/^x\d+, x(\d+), x(\d+)$/) ?? [];
       const compare = behind.findLast(row => row.op === 'cmp' && register(operands(row)[0]) === index);
       const length = register(compare ? operands(compare)[1] : null);
       const next = compare ? loop.body[loop.body.indexOf(compare) + 1] : null;
-      const shift = loop.rows.filter(row => row.at < loop.start && row.op === 'lsr'
-        && register(operands(row)[0]) === length).at(-1);
-      const fields = [field(first, loop.start), field(second, loop.start),
-        shift ? field(register(operands(shift)[1]), shift.at) : null];
+      const lengths = compare && length !== null ? [...new Set(valueWrites(compare, length))] : [];
+      const shift = lengths.length === 1 && lengths[0]?.op === 'lsr' ? lengths[0] : undefined;
+      const fields = sum ? [field(first ?? null, sum), field(second ?? null, sum),
+        shift ? field(register(operands(shift)[1]), shift) : null] : [];
       objects.add(fields[0]?.object);
-      const fromOneObject = fields.every(Boolean) && new Set(fields.map(each => each.object)).size === 1
-        && new Set(fields.map(each => each.offset)).size === 3;
-      const stays = first && second && length && ![first, second, length].some(written);
-      return [Boolean(sum) && fromOneObject && stays && next?.op === 'b.hs'];
+      const fromOneObject = fields.length === 3 && fields.every(Boolean)
+        && new Set(fields.map(each => each.object)).size === 1 && new Set(fields.map(each => each.offset)).size === 3
+        && fields.every(each => objectOf(each).length === objectOf(fields[0]).length
+          && objectOf(each).every(write => objectOf(fields[0]).includes(write)));
+      const stays = first && second && length && ![first, second, length].some(moved);
+      // The comparison takes the index and the length as they are, without a shift or an extension
+      const kept = Boolean(sum) && /^[xw]\d+, [xw]\d+$/.test(compare?.args ?? '')
+        && keeps(loop.rows, indexName, compare, read);
+      return [kept && fromOneObject && stays && next?.op === 'b.hs'];
     });
-    const others = loop.body.filter(row => /^ld/.test(row.op) && !elementLoad(row));
-    const byteBase = others.length === 1 ? others[0].args.match(/\[x(\d+)(?:, #-?\d+)?\]$/)?.[1] : undefined;
-    // The loop does not write the base register of the ldurb,
-    // and that register differs by number from the register of the object.
+    const others = loop.loads.filter(row => !elementLoad(row));
+    const byteBase = others[0]?.args.match(/\[x(\d+)(?:, #-?\d+)?\]$/)?.[1];
+    // The loop does not write the base register of the ldurb, the code outside the loop on its ways around only loads
+    // it back, and that register differs by number from the register of the object.
     // A copy of the object register under another number is not followed.
     return [...results, others.length === 1 && others[0].op === 'ldurb' && byteBase !== undefined
-      && !written(byteBase) && !objects.has(byteBase)];
+      && !moved(byteBase) && keptAround(loop.rows, loop.body, `x${byteBase}`) && !objects.has(byteBase)];
   };
   for (const [loop, name] of [[literal, 'literalZero'], [param, 'fromParam']]) {
     const checks = origin(loop);
@@ -4536,17 +4944,27 @@ function v8Claims() {
         + ', индекс до чтения сравнён с длиной из третьего поля, других чтений кроме одного байта нет',
       checks.filter(Boolean).length, checks.length);
   }
-  const emptyLoops = loops('empty-loop');
-  // Each counter increment of a loop, with or without flags, paired with the instruction after it.
-  // The counter has the width of the register that the increment writes.
-  const counterSteps = body => body.flatMap((row, index) => (/^adds?$/.test(row.op) && /, #0x1 \(1\)$/.test(row.args)
-    ? [`${row.op} ${row.args.startsWith('w') ? 32 : 64} бита, затем ${body[index + 1]?.op ?? 'конец цикла'}`] : []));
-  const increments = emptyLoops.flatMap(loop => counterSteps(loop.body));
+  const emptyLoops = loops('empty-loop', JUMP);
+  // Each update of a counter on the ways of a turn of a loop, paired with the instruction after it in the listing. The
+  // counters are the registers that an increment by one reads or writes, with or without flags. An update is an
+  // increment or an addition or a subtraction of a number that reads or writes a counter, with or without flags: an
+  // update by another number counts too and shows its operands. The loop may reuse a register of a counter for other
+  // values, such as the byte of an interrupt. The counter has the width of the register that the update writes.
+  const increment = row => /^adds?$/.test(row.op) && /, #0x1 \(1\)$/.test(row.args);
+  const counterSteps = turn => {
+    const counters = turn.filter(increment).flatMap(row => operands(row).slice(0, 2));
+    const update = row => increment(row) || (/^(adds?|subs?)$/.test(row.op) && /^[xw]\d+, [xw]\d+, #/.test(row.args)
+      && operands(row).slice(0, 2).some(operand => counters.some(name => sameRegister(operand, name))));
+    return turn.flatMap((row, index) => (update(row)
+      ? [`${row.op}${increment(row) ? '' : ` ${row.args},`} ${row.args.startsWith('w') ? 32 : 64} бита, затем`
+        + ` ${turn[index + 1]?.op ?? 'конец цикла'}`] : []));
+  };
+  const increments = emptyLoops.flatMap(loop => counterSteps(loop.turn));
   expect('v8', increments.length > 0 && increments.every(pair => pair === 'adds 32 бита, затем b.vs'),
     'в пустом цикле после каждого увеличения 32-битного счётчика стоит переход по переполнению',
     `циклов: ${emptyLoops.length}`, `увеличений счётчика: ${increments.length}`, ...increments);
   // The slide on why V8 computes mix says that the main loop of literalZero checks i++ for overflow
-  const literalSteps = counterSteps(literal.body);
+  const literalSteps = counterSteps(literal.turn);
   expect('v8', literalSteps.length === literal.elements
       && literalSteps.every(pair => pair === 'adds 32 бита, затем b.vs'),
     'в основном цикле literalZero 32-битный счётчик увеличивается один раз на каждое чтение элемента, и за каждым'
@@ -4575,8 +4993,9 @@ function v8Claims() {
     'в основных циклах literalZero и fromParam одинаковые числа чтений и умножений', literal.elements, param.elements);
 
   // The mask is an and. The accumulation is an eor of two registers without a shift: the eor of mix shift a register.
-  const masks = loop => loop.body.filter(row => row.op === 'and');
-  const accumulations = loop => loop.body.filter(row => row.op === 'eor' && /^w\d+, w\d+, w\d+$/.test(row.args));
+  // Both are searched on every way of a turn.
+  const masks = loop => loop.turn.filter(row => row.op === 'and');
+  const accumulations = loop => loop.turn.filter(row => row.op === 'eor' && /^w\d+, w\d+, w\d+$/.test(row.args));
   const named = row => `+0x${row.at.toString(16)}: ${row.op} ${row.args}`;
   // mix turns the element in the register of its read: eor with a shift by 16, mul, eor with a shift by 13, mul and
   // eor with a shift by 16. Whether these are the only writes of the register between the read and a row.
@@ -4594,7 +5013,8 @@ function v8Claims() {
   // After every read of an element and before the next one, and puts the mask on the result of mix in the register of
   // the read, and eor adds the result of and to the sum. All the reads share the mask and the sum.
   // No instruction between and and eor writes the register of the result of and.
-  // No instruction of the loop writes the mask, and only these eor write the sum.
+  // No instruction of the loop writes the mask, and only these eor write the sum. On the ways around the loop through
+  // code outside it the mask and the sum keep their values.
   const masked = loop => {
     const reads = loop.body.filter(elementLoad);
     const pieces = reads.map((read, i) => loop.body.filter(row => row.at > read.at && !(row.at >= reads[i + 1]?.at)));
@@ -4610,7 +5030,8 @@ function v8Claims() {
         && eor.args.startsWith(`${sum}, ${sum}, `) && !loop.body.some(row => row.at > and.at && row.at < eor.at
           && written(row).some(each => sameRegister(each, operands(and)[0]))))
       && loop.body.every(row => !written(row).some(each => sameRegister(each, mask)
-        || (sameRegister(each, sum) && !accumulations(loop).includes(row))));
+        || (sameRegister(each, sum) && !accumulations(loop).includes(row))))
+      && [mask, sum].every(register => keptAround(loop.rows, loop.body, register));
   };
   expect('v8', masks(literal).length === 0 && accumulations(literal).length === 0 && masked(param),
     'в основном цикле literalZero нет and и накопления xor, а в основном цикле fromParam после каждого чтения'
@@ -4629,9 +5050,9 @@ function v8Claims() {
     `fromConst: ${command(constant[differing])}`, `literalZero: ${command(literal.body[differing])}`);
 
   // Like emptyLoop, zeroAndStore has no multiplications in its loops and no loads but the read of a byte
-  const storing = loops('zero-and-store');
+  const storing = loops('zero-and-store', JUMP);
   const extra = storing
-    .flatMap(loop => [...loop.loads.filter(row => row.op !== 'ldurb'), ...loop.body.filter(multiplication)]);
+    .flatMap(loop => [...loop.loads.filter(row => row.op !== 'ldurb'), ...loop.turn.filter(multiplication)]);
   expect('v8', storing.length > 0 && extra.length === 0,
     'в листинге zeroAndStore найден цикл, и в циклах нет ни умножений, ни загрузок, кроме ldurb',
     `циклов ${storing.length}`, ...extra.map(row => `+0x${row.at.toString(16)}: ${row.op} ${row.args}`));
@@ -4689,17 +5110,21 @@ function frameStates(name) {
 // Counts shape comparisons and checks for blr in the loop over objects.
 // The listings from make record-node-asm show how TurboFan compiled passes() in node/shapes.js.
 function shapeClaims() {
-  // The loop loads each object reference with ldr and takes the byte offset from a register
-  const objectLoad = row => row.op === 'ldr' && /^x\d+, \[x\d+, x\d+\]$/.test(row.args);
-  // In each listing the loop over objects is shorter than the outer loop that repeats the traversal
+  // The loop loads each object reference from the array of objects: a load of an element, as arrayValue tells, of
+  // eight bytes into an x register
+  const objectLoad = (rows, row) => (/^ld(u?r|p)$/.test(row.op) && /^x\d+, /.test(row.args)) && arrayValue(rows, row);
+  // In each listing the loop over objects is shorter than the outer loop that repeats the traversal.
+  // The loop comes with the whole listing: the ways to a row of the loop may come from outside it.
   const loop = shapes => {
     const rows = instructions(`v8-shapes-${shapes}`);
-    return rows.filter(row => /^(b\.\w+|cbz|cbnz|tbz|tbnz)$/.test(row.op) && row.target !== null && row.target < row.at)
+    const body = rows.filter(row => /^(b\.\w+|cbz|cbnz|tbz|tbnz)$/.test(row.op) && row.target !== null
+      && row.target < row.at)
       .map(row => rows.filter(inside => inside.at >= row.target && inside.at <= row.at))
       .sort((a, b) => a.length - b.length)[0] ?? [];
+    return { rows, body };
   };
-  // Whether a register at a row may hold the reference that a read loaded: on some way to the row the register got it
-  // from the read itself or from a copy by mov
+  // Whether a register at a row may hold the reference that a read loaded: on some way to the row, in the whole
+  // listing, the register got it from the read itself or from a copy by mov
   const holds = (rows, row, register, read, seen = new Set()) => reaching(rows, row, register).some(write =>
     write === read || (write?.op === 'mov' && /^x\d+, x\d+$/.test(write.args) && !seen.has(write)
       && holds(rows, write, operands(write)[1], read, new Set([...seen, write]))));
@@ -4708,57 +5133,96 @@ function shapeClaims() {
     const base = row.op === 'ldur' && row.args.match(new RegExp(`\\[(x\\d+), #(${offset})\\]$`))?.[1];
     return Boolean(base) && holds(rows, row, base, read);
   };
-  // The generator stops at the first field load because the loop can reuse the shape register for the index.
-  // It looks for ldur at offset -1 from the object reference or from its copy and counts comparisons with cmp or ccmp.
+  // A field load is ldur at a positive offset from the object reference or from its copy, and a shape load is ldur at
+  // offset -1. Each way stops at its first field load because the loop can reuse the shape register for the index. The
+  // generator takes the rows on the ways from the read to the field loads and counts the comparisons cmp, ccmp, cmn and
+  // ccmn on the ways from the shape loads to the field loads, the code outside the loop too. A comparison counts when
+  // either of its operands may hold the shape, from a shape load itself or from its copy: a way may load the shape more
+  // than once. The loop and the rows on the ways from the read to the jump back tell whether the loop calls a function
+  // through blr: the call of the runtime when the loop is interrupted stands after the jump back. A call runs in every
+  // whole turn of the loop when every way from the read back to it passes the call: a way out of the loop in the middle
+  // of a turn does not count. The rows on every way from the read back to it, through any code, tell whether the loop
+  // loads the shape at all.
   const parsed = shapes => {
-    const body = loop(shapes);
-    const reads = body.filter(objectLoad).map(read => {
-      const field = body.find(row => row.at > read.at && loadFrom(body, read, '\\d+')(row));
-      const own = body.filter(row => row.at > read.at && row.at < (field?.at ?? Infinity));
-      const load = own.find(loadFrom(body, read, '-1'));
-      const shape = load?.args.split(',')[0];
-      const compared = own
-        .filter(row => row.at > load?.at && /^c?cmp$/.test(row.op) && row.args.startsWith(`${shape},`));
+    const { rows, body } = loop(shapes);
+    // The reads of object references come from every way of a turn, in code outside the loop too. A load of a pair
+    // reads two objects, so no claim passes with it.
+    const turnOf = body.length === 0 ? [] : turnRows(rows, body.at(-1));
+    const objects = turnOf.filter(row => objectLoad(rows, row));
+    const reads = objects.map(read => {
+      const inner = [...new Set([...body, ...between(rows, read, body.at(-1))])];
+      const turn = [...new Set([...inner, ...between(rows, read, read)])];
+      const fields = inner.filter(loadFrom(rows, read, '\\d+'));
+      // The rows on the ways from a row to the field loads
+      const upTo = from => [...new Set(fields.length === 0 ? between(rows, from, body.at(-1))
+        : fields.flatMap(field => between(rows, from, field, fields.filter(each => each !== field))))];
+      const own = fields.length > 0 ? upTo(read) : inner;
+      const loads = own.filter(loadFrom(rows, read, '-1'));
+      const compared = [...new Set(loads.flatMap(load => upTo(load)))].filter(row => /^c?cm[pn]$/.test(row.op)
+        && operands(row).slice(0, 2).some(operand => /^[xw]\d+$/.test(operand)
+          && loads.some(load => holds(rows, row, operand, load)))).sort((a, b) => a.at - b.at);
+      const calls = inner.filter(row => row.op === 'blr');
       return {
         at: read.at,
-        loaded: load !== undefined,
+        pair: PAIRS.test(read.op),
+        loaded: turn.some(loadFrom(rows, read, '-1')),
         compared: compared.length,
-        // With four shapes, b.eq can skip the last two comparisons
-        skips: own.some(row => row.op === 'b.eq' && row.at > compared[1]?.at && row.at < compared[2]?.at
-          && row.target > compared.at(-1)?.at),
+        // With four shapes, b.eq after the second comparison can take a way to a field load past the other two. The
+        // second comparison is the one that every way from a load of the shape reaches past exactly one other
+        // comparison, the same one on every way, wherever the compiler put their code. A way of another turn starts at
+        // a load of the shape, so it does not count.
+        skips: compared.length > 2 && own.some(row => {
+          const flags = flagsOf(rows, row);
+          if (row.op !== 'b.eq' || !compared.includes(flags)) return false;
+          // A b.eq that another b.eq on the same flags comes before on every way never jumps
+          if (own.some(other => other !== row && other.op === 'b.eq' && flagsOf(rows, other) === flags
+            && passes(rows, flags, row, other))) return false;
+          const earlier = compared.filter(each => each !== flags
+            && loads.some(load => reaches(rows, load, each, [flags])) && reaches(rows, each, flags, loads));
+          if (earlier.length !== 1 || !loads.every(load => passes(rows, load, flags, earlier[0]))) return false;
+          // The other two come only after it: no way from a load of the shape reaches them past it
+          const later = compared.filter(each => each !== flags && !earlier.includes(each));
+          if (later.some(each => loads.some(load => reaches(rows, load, each, [flags])))) return false;
+          // The way from the target reaches the field load in this turn: before the read of the next object
+          const target = rows.find(each => each.at === row.target);
+          return later.length === 2 && fields.some(field => reaches(rows, target, field, [...later, ...objects]));
+        }),
+        calls: calls.length > 0,
+        called: calls.some(row => passes(rows, read, read, row)),
       };
     });
-    return { reads, called: body.some(row => row.op === 'blr') };
+    return { reads, called: reads.some(read => read.calls) };
   };
 
-  const shown = ({ reads, called }) => [
+  const shown = ({ reads }) => [
     `чтений объектов: ${reads.length}`,
-    ...reads.map(read => `чтение +0x${read.at.toString(16)}: форма ${read.loaded ? 'загружена' : 'не загружена'},`
+    ...reads.map(read => `чтение +0x${read.at.toString(16)}${read.pair ? ', два объекта парной загрузкой' : ''}:`
+      + ` форма ${read.loaded ? 'загружена' : 'не загружена'},`
       + ` сравнений: ${read.compared}${read.compared === 4
-        ? `, b.eq после второго сравнения пропускает последние два: ${read.skips ? 'да' : 'нет'}` : ''}`),
-    `вызов blr в цикле: ${called ? 'есть' : 'нет'}`,
+        ? `, b.eq после второго сравнения пропускает последние два: ${read.skips ? 'да' : 'нет'}` : ''},`
+      + ` вызов blr: ${read.called ? 'в каждом полном обороте' : read.calls ? 'не в каждом полном обороте' : 'нет'}`),
   ];
 
   const [one, four, five] = [1, 4, 5].map(parsed);
-  expect('v8', one.reads.length === 4 && one.reads.every(read => read.compared === 1) && !one.called,
+  const single = ({ reads }) => reads.every(read => !read.pair);
+  expect('v8', one.reads.length === 4 && single(one) && one.reads.every(read => read.compared === 1) && !one.called,
     'при одной форме в теле цикла четыре инструкции ldr читают ссылки на объекты, а вызовов blr нет. После каждого'
       + ' чтения одна инструкция сравнивает форму объекта', ...shown(one));
-  expect('v8', four.reads.length === 1 && four.reads[0].compared === 4 && four.reads[0].skips && !four.called,
+  expect('v8', four.reads.length === 1 && single(four) && four.reads[0].compared === 4 && four.reads[0].skips
+    && !four.called,
     'при четырёх формах цикл читает один объект за итерацию без вызовов blr. Форму объекта сравнивают четыре'
       + ' инструкции, но переход b.eq после второй может пропустить последние две', ...shown(four));
-  expect('v8', five.reads.length === 1 && !five.reads[0].loaded && five.called,
-    'при пяти формах цикл читает один объект за итерацию и вызывает функцию через blr, не загружая форму объекта',
+  expect('v8', five.reads.length === 1 && single(five) && !five.reads[0].loaded && five.reads[0].called,
+    'при пяти формах цикл читает один объект за итерацию и в каждом полном обороте вызывает функцию через blr, не'
+      + ' загружая форму объекта',
     ...shown(five));
 }
 
-// The main loop handles two elements per iteration, so it has more mul instructions than the tail loop.
-// The outer loop has the same count but its backward jump comes later, so scoringLoop keeps the inner loop.
+// The main loop is the innermost loop with the most mul instructions, whatever jump closes it: it handles two
+// elements per iteration, so it has more of them than the tail loop
 function scoringLoop(rows) {
   const multiplications = body => body.filter(row => row.op === 'mul').length;
-  return rows
-    .filter(row => /^b\.\w+$/.test(row.op) && row.target < row.at)
-    .map(row => rows.filter(inside => inside.at >= row.target && inside.at <= row.at))
-    .reduce((main, body) => (multiplications(body) > multiplications(main) ? body : main), []);
+  return innermostLoops(rows).reduce((main, body) => (multiplications(body) > multiplications(main) ? body : main), []);
 }
 
 // Claims about the machine code that the slides explain in words
@@ -4766,11 +5230,17 @@ function asmClaims() {
   const backward = row => JUMP.test(row.op) && row.target !== null && row.target < row.at;
   const folded = instructions('score-static');
   expect('asm', folded.length > 10, 'листинг scoreStatic прочитан', folded.length);
-  expect('asm', !folded.some(row => /^(mul|madd)$/.test(row.op)), 'в scoreStatic с весом 0 нет умножений');
+  expect('asm', !folded.some(row => MULTIPLY.test(row.op)), 'в scoreStatic с весом 0 нет умножений');
   const exit = folded.find(row => row.op === 'ret');
   expect('asm', exit !== undefined, 'в scoreStatic есть ret', folded.length);
-  const loops = folded.some(row => row.at < exit.at && backward(row));
-  expect('asm', !loops, 'в scoreStatic с весом 0 нет переходов назад до ret');
+  // A loop is a way back to a row, wherever C2 put its code: after ret too. The slide also says that no jump before ret
+  // goes back, so a jump back that makes no loop does not pass there either.
+  const shownLoop = body => `цикл +0x${body[0].at.toString(16)}..+0x${body.at(-1).at.toString(16)}`;
+  const foldedLoops = innermostLoops(folded);
+  const foldedBack = folded.filter(row => row.at < exit.at && backward(row));
+  expect('asm', foldedBack.length === 0 && foldedLoops.length === 0,
+    'в scoreStatic с весом 0 нет переходов назад до ret и нет циклов',
+    ...foldedBack.map(row => `+0x${row.at.toString(16)}: ${row.op} ${row.args}`), ...foldedLoops.map(shownLoop));
 
   const looped = instructions('score');
   expect('asm', looped.some(row => row.op === 'mul') && looped.some(row => row.op === 'b.lt' && backward(row)),
@@ -4793,13 +5263,16 @@ function asmClaims() {
           + ` lsl #${shift} встречается дважды`,
         `найдено madd: ${madds(body)}, add указанного вида: ${shiftedAdds}`);
     } else if (product === 'sub') {
-      // The lsl and sub instructions compute (x << shift) - x
+      // The lsl and sub instructions compute (x << shift) - x. No instruction between them writes the result of the
+      // shift or the value.
       const shift = Math.log2(weight + 1);
       const shifting = new RegExp(`^(x\\d+), (x\\d+), #${shift}$`);
       const shiftedSubs = body.filter(row => {
         const [, shifted, value] = row.op === 'lsl' ? row.args.match(shifting) ?? [] : [];
+        const kept = next => !body.some(middle => middle.at > row.at && middle.at < next.at
+          && written(middle).some(name => sameRegister(name, shifted) || sameRegister(name, value)));
         return shifted !== undefined && shifted !== value && body.some(next => next.at > row.at && next.op === 'sub'
-          && new RegExp(`^x\\d+, ${shifted}, ${value}$`).test(next.args));
+          && new RegExp(`^x\\d+, ${shifted}, ${value}$`).test(next.args) && kept(next));
       }).length;
       expect('asm', madds(body) === 0 && shiftedSubs === 2,
         `в основном цикле scoreStatic с весом ${weight} нет madd. В двух парах инструкций lsl #${shift} пишет результат`
@@ -4811,13 +5284,17 @@ function asmClaims() {
     }
   }
 
-  // Whether a jump leads past the return of the method, to a call of the trap blob of the JVM
+  // Whether a jump leads past the return of the method, to a call of the trap blob of the JVM: the first jump, call or
+  // return from the target of the jump on is that call
   const leadsToTrap = (name, rows, jump) => {
     const source = readFileSync(`results/extra/asm-${name}.s`, 'utf8').split('\n');
     const landingAt = rows.findIndex(row => row.at === jump?.target);
-    const call = rows.slice(landingAt, landingAt + 6).find(row => row.op === 'bl');
-    return landingAt >= 0 && rows.find(row => row.op === 'ret')?.at < jump.target && call !== undefined
-      && source.slice(call.line, call.line + 5).some(row => row.includes('UncommonTrapBlob'));
+    const control = /^(b|b\.\w+|br|bl|blr|ret|cbz|cbnz|tbz|tbnz)$/;
+    const call = rows.slice(landingAt, landingAt + 6).find(row => control.test(row.op));
+    // The comments of the call stand on its line and the lines up to the next instruction
+    const end = source.findIndex((text, line) => line > call?.line && /^\+0x/.test(text));
+    return landingAt >= 0 && rows.find(row => row.op === 'ret')?.at < jump.target && call?.op === 'bl'
+      && source.slice(call.line, end < 0 ? source.length : end).some(row => row.includes('UncommonTrapBlob'));
   };
 
   const guard = instructions('guard');
@@ -4836,10 +5313,10 @@ function asmClaims() {
     'в plainField флаг загружен один раз, и сразу за загрузкой стоит cbnz по нему', flagLoads.length);
   expect('asm', leadsToTrap('flags-plain', flag, flagCheck),
     'в plainField переход для включённого флага ведёт за ret, в вызов UncommonTrapBlob', flagCheck?.target ?? 0);
-  const flagExit = flag.find(row => row.op === 'ret');
-  expect('asm', flagExit !== undefined && !flag.some(row => row.at < flagExit.at && backward(row))
-      && !flag.some(row => /^(mul|madd)$/.test(row.op)),
-    'в plainField с выключенным флагом нет умножений и нет переходов назад до ret');
+  const flagLoops = innermostLoops(flag);
+  expect('asm', flag.some(row => row.op === 'ret') && flagLoops.length === 0
+      && !flag.some(row => MULTIPLY.test(row.op)),
+    'в plainField с выключенным флагом нет умножений и нет циклов', ...flagLoops.map(shownLoop));
 
   const log = readFileSync('results/extra/asm-guard-log.txt', 'utf8');
   const warm = log.indexOf('warm');
@@ -4847,23 +5324,73 @@ function asmClaims() {
   const called = log.indexOf('call with 42');
   expect('asm', warm >= 0 && warm < trapped && trapped < called, 'ловушка сработала на вызове с 42, после прогрева');
 
-  // A counter of ints moves over the array. The number of elements that the instructions move it by.
-  const counted = rows => rows.filter(row => row.op === 'add' && /^(w\d+), \1, #\w+$/.test(row.args))
-    .reduce((total, row) => total + immediate(operands(row)[2]), 0);
-  // The instruction that last wrote a register before a row, in the order of the listing
-  const writer = (rows, row, register) => rows.slice(0, rows.indexOf(row)).findLast(each => written(each)
-    .includes(register));
-  // A read of a long of the array. Its address is the start of the array plus the counter shifted by 3 bits.
-  // Before a loop the first element may be read right from the array, past its header of 16 bytes.
-  const indexed = row => row.op === 'add' && /^x\d+, x\d+, w\d+, sxtw #3$/.test(row.args);
-  const arrayRead = (rows, row) => {
+  // A counter of ints moves over the array: an add of an address takes it as the index of a long, and a load of the
+  // rows takes its address from that add
+  const counters = rows => rows.flatMap(row => {
+    const [, address, index] = (row.op === 'add' && row.args.match(/^(x\d+), x\d+, (w\d+), sxtw #3$/)) || [];
+    return index && rows.some(load => /^ld/.test(load.op) && load.args.match(/\[(x\d+)/)?.[1] === address
+      && reaching(rows, load, address).includes(row)) ? [index] : [];
+  });
+  // The rows on the ways around a loop: its body and the code outside it that a way from a jump back of the body
+  // passes on its way back to that jump
+  const aroundOf = (rows, body) => new Set([...body, ...body.filter(row => JUMP.test(row.op) && row.target !== null
+    && row.target < row.at).flatMap(jump => between(rows, jump, jump))]);
+  // The number of elements that the instructions move the counter by in a turn of a loop. Other registers that a loop
+  // moves by numbers do not count: no read takes its address from them. Every turn moves the counter by each of the
+  // instructions: every way from a jump back of the loop around to that jump passes each of them, through code outside
+  // the loop too, and no other instruction on these ways writes the counter. A loop with two counters, with a move of
+  // the counter that some turn misses or with another write of the counter has no one step: the step is null, and the
+  // checks reject the loop.
+  const counted = (rows, body) => {
+    const names = [...new Set(counters(body))];
+    const moves = body.filter(row => row.op === 'add' && /^(w\d+), \1, #\w+$/.test(row.args)
+      && names.includes(operands(row)[0]));
+    const backs = body.filter(row => JUMP.test(row.op) && row.target !== null && row.target < row.at);
+    const always = moves.every(move => backs.every(back => passes(rows, back, back, move)));
+    const others = [...aroundOf(rows, body)].filter(row => !moves.includes(row)
+      && written(row).some(each => names.some(name => sameRegister(each, name))));
+    return names.length > 1 || !always || others.length > 0 ? null
+      : moves.reduce((total, row) => total + immediate(operands(row)[2]), 0);
+  };
+  // The step of a loop in words
+  const stepOf = elements => elements ?? 'неизвестно: у цикла несколько счётчиков, не каждый оборот сдвигает'
+    + ' счётчик, или счётчик меняет другая инструкция';
+  // An add that makes the address of a long of the array: the start of the array plus the counter shifted by 3 bits.
+  // A loop over the array holds the add. No way around the loop, through code outside it too, writes the start of the
+  // array, and the loop changes the counter only by adding numbers to it, at least once: so every iteration reads
+  // another part of one array. The other writes of the counter on the ways around the loop are left to counted.
+  const loopsOf = new WeakMap();
+  const indexed = (rows, row) => {
+    const [, start, counter] = (row.op === 'add' && row.args.match(/^x\d+, (x\d+), (w\d+), sxtw #3$/)) || [];
+    if (!start) return false;
+    // The start of the array comes from the code of the method or from an argument in x0 to x7. A register that no code
+    // of the method writes on a way to the add, such as the thread in x28, holds no array.
+    if (!/^x[0-7]$/.test(start) && reaching(rows, row, start).includes(null)) return false;
+    if (!loopsOf.has(rows)) loopsOf.set(rows, arrayLoops(rows));
+    const writes = (body, register) => body.filter(each => written(each).some(name => sameRegister(name, register)));
+    const step = each => each.op === 'add' && each.args.startsWith(`${counter}, ${counter}, #`);
+    return loopsOf.get(rows).some(body => {
+      const around = [...aroundOf(rows, body)];
+      return body.includes(row) && writes(around, start).length === 0 && writes(body, counter).length > 0
+        && writes(body, counter).every(step);
+    });
+  };
+  // A load from the array. On every way to the load its base register holds the address that such an add made.
+  // Before a loop the first element may be read right from the array, past its header of 16 bytes: then the base
+  // register holds an argument that such an add takes as the start of the array.
+  const fromArray = (rows, row) => {
     const address = /^\w+, (?:\w+, )?\[(x\d+), #(0x[0-9a-f]+|\d+)\]$/;
     const [, base, offset] = (/^ld(r|p|ur)$/.test(row.op) && row.args.match(address)) || [];
     if (!base) return false;
-    const start = writer(rows, row, base);
-    return start ? indexed(start)
-      : rows.some(each => indexed(each) && operands(each)[1] === base) && Number(offset) >= 0x10;
+    const starts = reaching(rows, row, base);
+    // A load on no way back to itself stands outside the loops
+    return starts.length === 1 && starts[0] === null
+      ? rows.some(each => indexed(rows, each) && operands(each)[1] === base) && Number(offset) >= 0x10
+        && between(rows, row, row).length === 0
+      : starts.length > 0 && starts.every(each => each !== null && indexed(rows, each));
   };
+  // A read of longs of the array: every register that it writes has 64 bits, so it takes whole elements
+  const arrayRead = (rows, row) => written(row).every(register => /^x\d+$/.test(register)) && fromArray(rows, row);
   // A read that may take an element of the array: a load from anywhere but the frame on the stack, the thread in x28
   // and the page that a safepoint poll reads into wzr
   const dataRead = row => /^ld/.test(row.op) && !/^wzr, /.test(row.args) && !/\[(sp|x28)\b/.test(row.args);
@@ -4880,54 +5407,91 @@ function asmClaims() {
       all.push(body);
     }
     return all;
-  }, []).filter(body => counted(body) > 0 || body.some(dataRead));
+  }, []).filter(body => counted(rows, body) > 0 || body.some(dataRead));
 
   // The key of the value that a read wrote into a register
   const element = (read, register) => `${read.at}:${register.replace(/^[xw]/, '')}`;
-  // The keys of the reads of the array that the value of a register at a row may come from. The walk follows the
-  // writes that reach the row back through every instruction but a load, so a value made from a sum names all the
-  // elements of the sum.
+  // The keys of what the value of a register at a row is made from. The walk follows the writes that reach the row
+  // back through the registers that every instruction but a load reads, the kept part of the register of movk too.
+  // A read of the array gives the key of its element, another load gives a key memory with the place of the load in
+  // the listing, and a way to the entry of the method gives the key entry: there the register holds an argument.
+  // Numbers in the instructions give no key. A value made from a sum names all the elements of the sum.
+  // A conditional instruction such as cinc makes its value from the flags too: the walk follows the instructions that
+  // set the flags which reach it, and the registers that they compare or compute from.
   const origins = (rows, row, register) => {
     const keys = new Set();
     const seen = new Set();
     const queue = [[row, register]];
     while (queue.length > 0) {
       const [at, name] = queue.pop();
-      for (const write of reaching(rows, at, name)) {
-        if (write === null || seen.has(element(write, name))) continue;
-        seen.add(element(write, name));
-        if (arrayRead(rows, write)) keys.add(element(write, name));
-        else if (!/^ld/.test(write.op)) {
-          queue.push(...operands(write).slice(1).filter(operand => /^[xwdsqv]\d+$/.test(operand))
-            .map(operand => [write, operand]));
+      const writes = name === 'flags' ? reachingWhere(rows, at, each => FLAGS.test(each.op)) : reaching(rows, at, name);
+      for (const write of writes) {
+        if (write === null) {
+          keys.add('entry');
+        } else if (!seen.has(element(write, name))) {
+          seen.add(element(write, name));
+          if (name !== 'flags' && arrayRead(rows, write)) keys.add(element(write, name));
+          else if (name !== 'flags' && /^ld/.test(write.op)) keys.add(`memory:${write.at}`);
+          else {
+            const values = name === 'flags' && written(write).length === 0 ? operands(write) : sources(write);
+            queue.push(...values.filter(operand => REGISTER.test(operand)).map(operand => [write, operand]));
+            if (CONDITIONAL.test(write.op)) queue.push([write, 'flags']);
+          }
         }
       }
     }
     return keys;
   };
-  // The one read of the array in the body that the value of an operand comes from, or null for a value made from
-  // several reads of the body or from none
-  const elementOf = (rows, body, row, operand) => {
-    const own = [...origins(rows, row, operand)].filter(key => body.some(each => key.startsWith(`${each.at}:`)));
-    return own.length === 1 ? own[0] : null;
+  // Whether the value of a register at a row comes from the read with a key on every way: each write that reaches the
+  // row is that read or takes a value that comes from it on one of its operands. A way where the register gets only a
+  // number or a value without the read breaks it.
+  // A conditional select such as csel gives one of two values, so the value comes from the read only when both do.
+  const onlyFrom = (rows, row, register, key, seen = new Set()) => {
+    const writes = reaching(rows, row, register);
+    return writes.length > 0 && writes.every(write => write !== null && !seen.has(write)
+      && ((element(write, register) === key && arrayRead(rows, write))
+        || (!/^ld/.test(write.op) && picked(write)[SELECTS.test(write.op) ? 'every' : 'some'](operand =>
+          /^[xwdsqv]\d+$/.test(operand) && onlyFrom(rows, write, operand, key, new Set([...seen, write]))))));
   };
-  // The address of the element that a key names: the writes of the base register that reach the read, and the offset
-  // of the element from the base. The second register of ldp takes the long after the first one.
+  // The one read of the array in the body that the value of an operand is made from on every way, or null. Numbers
+  // in the instructions may enter the value, but no other read, no other load and no argument of the method.
+  const elementOf = (rows, body, row, operand) => {
+    const keys = [...origins(rows, row, operand)];
+    return keys.length === 1 && body.some(each => keys[0].startsWith(`${each.at}:`))
+      && onlyFrom(rows, row, operand, keys[0]) ? keys[0] : null;
+  };
+  // The key of the read of the array whose value a register holds at a row: that read is the only write of the
+  // register that reaches the row
+  const loadedAt = (rows, row, register) => {
+    const writes = reaching(rows, row, register);
+    return writes.length === 1 && writes[0] !== null && arrayRead(rows, writes[0]) ? element(writes[0], register)
+      : null;
+  };
+  // Where a load reads: the writes of its base register that reach it, and the offset from the base
+  const place = (rows, read) => {
+    const [, base, offset = '#0'] = read.args.match(/\[(x\d+)(?:, (#[^\]]+))?\]$/);
+    const from = reaching(rows, read, base).map(write => (write === null ? 'entry' : write.at)).sort().join('/');
+    return { base: `${base}:${from}`, offset: immediate(offset) };
+  };
+  // The address of the element that a key names: the place of its read and the offset of the element in it.
+  // The second register of ldp takes the long after the first one.
   const address = (rows, key) => {
     const [at, number] = key.split(':');
     const read = rows.find(row => row.at === Number(at));
-    const [, base, offset = '#0'] = read.args.match(/\[(x\d+)(?:, (#[^\]]+))?\]$/);
     const slot = written(read).findIndex(register => register.replace(/^[xw]/, '') === number);
-    const from = reaching(rows, read, base).map(write => (write === null ? 'entry' : write.at)).sort().join('/');
-    return { base: `${base}:${from}`, offset: immediate(offset) + 8 * slot };
+    const { base, offset } = place(rows, read);
+    return { base, offset: offset + 8 * slot };
   };
-  // Whether every instruction of a list takes an element of its own: all the reads take their address from the same
-  // value of the base register, and no two of them read at the same offset from it
+  // Whether every instruction of a list takes an element of its own and together they take neighbouring elements: all
+  // the reads take their address from the same value of the base register, and their offsets go one long after another.
+  // With as many instructions as the counter moves by, the turns of the loop then take no element twice and miss none
+  // between their first and last elements.
   const distinct = (rows, keys) => {
     if (!keys.every(key => key !== null)) return false;
     const addresses = keys.map(key => address(rows, key));
+    const offsets = addresses.map(each => each.offset).sort((a, b) => a - b);
     return new Set(addresses.map(each => each.base)).size <= 1
-      && new Set(addresses.map(each => each.offset)).size === keys.length;
+      && offsets.every((offset, i) => offset === offsets[0] + 8 * i);
   };
 
   // The weight 0.0 of the double is in the code, and every loop over the array still multiplies each element by it:
@@ -4943,25 +5507,37 @@ function asmClaims() {
     const writes = reaching(trusted, row, zero);
     return writes.length === 1 && writes[0] === zeros[0];
   });
-  expect('asm', zeros.length === 1 && trustLoops.length > 0 && trustLoops.every(body => counted(body) > 0
-      && byZero(body).length === counted(body) && distinct(trusted, byZero(body)) && keptZero(body)),
+  // Every whole turn of the loop that reads the element of an fmul runs the fmul: no way from the read back to it
+  // misses the fmul. A way out of the loop in the middle of a turn does not count.
+  const readOf = key => trusted.find(row => row.at === Number(key.split(':')[0]));
+  const always = body => zeroMuls(body).every((row, i) => {
+    const key = byZero(body)[i];
+    return key !== null && passes(trusted, readOf(key), readOf(key), row);
+  });
+  expect('asm', zeros.length === 1 && trustLoops.length > 0 && trustLoops.every(body => counted(trusted, body) > 0
+      && byZero(body).length === counted(trusted, body) && distinct(trusted, byZero(body)) && keptZero(body)
+      && always(body)),
     'в staticFinalDouble умножение на константу 0.0 осталось в цикле: в каждом цикле по массиву по одному fmul на'
-      + ' элемент, каждое умножает свой элемент, и до каждого fmul доходит только запись 0.0',
+      + ' элемент, каждое умножает свой элемент, каждый полный оборот цикла, прочитавший элемент, выполняет его fmul,'
+      + ' и до каждого fmul доходит только запись 0.0',
     `констант 0.0: ${zeros.length}`,
-    ...trustLoops.map(body => `умножений на 0.0 ${byZero(body).length}, элементов за итерацию ${counted(body)},`
-      + ` свои элементы: ${distinct(trusted, byZero(body)) ? 'да' : 'нет'},`
-      + ` множитель только из movi: ${keptZero(body) ? 'да' : 'нет'}`));
+    ...trustLoops.map(body => `умножений на 0.0 ${byZero(body).length},`
+      + ` элементов за итерацию ${stepOf(counted(trusted, body))},`
+      + ` свои элементы подряд: ${distinct(trusted, byZero(body)) ? 'да' : 'нет'},`
+      + ` множитель только из movi: ${keptZero(body) ? 'да' : 'нет'},`
+      + ` обхода fmul нет: ${always(body) ? 'да' : 'нет'}`));
 
   // The loops of BranchBench add an element to a sum of longs: an add of three registers of 64 bits
   const sumAdd = row => row.op === 'add' && /^x\d+, x\d+, x\d+$/.test(row.args);
   // Whether the value of a register at a row comes from the elements with these keys: every write that reaches the
   // row is one of their reads, or an instruction that takes such a value from one of its operands.
-  // A load and an add of a sum make no such value: an element passes only through the other instructions.
+  // A load and an add of a sum make no such value: an element passes only through the other instructions. A
+  // conditional select such as csel gives one of two values, and both must come from the elements.
   const fromElement = (rows, row, register, elements, seen = new Set()) => {
     const writes = reaching(rows, row, register);
     return writes.length > 0 && writes.every(each => each !== null && (elements.has(element(each, register))
-      || (!/^ld/.test(each.op) && !sumAdd(each) && !seen.has(each) && operands(each).slice(1)
-        .some(operand => /^[xw]\d+$/.test(operand)
+      || (!/^ld/.test(each.op) && !sumAdd(each) && !seen.has(each)
+        && picked(each)[SELECTS.test(each.op) ? 'every' : 'some'](operand => /^[xw]\d+$/.test(operand)
           && fromElement(rows, each, operand, elements, new Set([...seen, each]))))));
   };
   // The element that an add of a sum takes, or null. The add reads the sum and one value made from exactly one
@@ -4970,23 +5546,42 @@ function asmClaims() {
     const other = operands(row).slice(1).filter(operand => operand !== sum);
     return sumAdd(row) && other.length === 1 ? elementOf(rows, body, row, other[0]) : null;
   };
-  // Whether all the writes of a register that reach a row put a constant into it: mov of a number,
-  // or movk that changes 16 bits of a register that holds a constant itself
-  const constant = (rows, row, register, seen = new Set()) => {
-    const writes = reaching(rows, row, register);
-    return writes.length > 0 && writes.every(each => each !== null && /^[xw]\d+, #/.test(each.args)
-      && (each.op === 'mov' || (each.op === 'movk' && !seen.has(each)
-        && constant(rows, each, register, new Set([...seen, each])))));
+  // The loops of BranchBench compare an element with Data.THRESHOLD, MIN + RANGE / 2
+  const THRESHOLD = 1000n + 2n ** 20n / 2n;
+  // The number that all the writes of a register that reach a row put into it, or null. A write is mov of a number,
+  // or movk that changes 16 bits of a register that holds such a number itself. A w register keeps 32 bits.
+  const valueOf = (rows, row, register, seen = new Set()) => {
+    const values = reaching(rows, row, register).map(write => {
+      const [, number, shift = '0'] = write?.args.match(/^[xw]\d+, (#-?\w+)(?:, lsl #(\d+))?$/) ?? [];
+      if (number === undefined || seen.has(write)) return null;
+      const bits = write.args.startsWith('w') ? 32 : 64;
+      const part = BigInt(immediate(number)) << BigInt(shift);
+      if (write.op === 'mov' && shift === '0') return BigInt.asUintN(bits, part);
+      const kept = write.op === 'movk' ? valueOf(rows, write, register, new Set([...seen, write])) : null;
+      return kept === null ? null : BigInt.asUintN(bits, (kept & ~(0xffffn << BigInt(shift))) | part);
+    });
+    return values.length > 0 && values.every(value => value !== null && value === values[0]) ? values[0] : null;
+  };
+  // The comparisons of the elements of a loop that take another number than the threshold, for the messages of the
+  // claims
+  const thresholds = (rows, body) => {
+    const wrong = body.filter(row => row.op === 'cmp' && /^x\d+, x\d+$/.test(row.args)
+        && reaching(rows, row, operands(row)[0]).some(each => each !== null && arrayRead(rows, each)))
+      .map(row => [row, valueOf(rows, row, operands(row)[1])]).filter(([, bound]) => bound !== THRESHOLD)
+      .map(([row, bound]) => `+0x${row.at.toString(16)} с ${bound ?? 'неизвестным числом'}`);
+    return wrong.length > 0 ? `элемент сравнивают не с ${THRESHOLD}: ${wrong.join(', ')}`
+      : 'других порогов в сравнениях элементов нет';
   };
   // In a loop with csel every element passes through add and csel: add makes the new sum,
   // and csel picks the earlier sum or the new one. The earlier sum is the one that the csel before picked:
   // for the first add of the loop, the last csel of the loop.
   const select = row => row.op === 'csel' && /^x\d+, x\d+, x\d+, lt$/.test(row.args);
   // The values follow the registers: the earlier sum that csel reads is the one that the csel before wrote,
-  // and no other instruction of the loop writes it on the way. The add between the two csel reads the same register,
-  // so it reads the same sum. Only add writes the new sum that csel reads. Every add takes an element of its own
-  // besides the sum, and the flags that its csel reads on every way to it come from a comparison of that element
-  // with a constant.
+  // and no other instruction writes it on any way between them, through code outside the loop too. Another write
+  // that reaches csel stands outside the loop: the sum before the loop. The add between the two csel reads the same
+  // register, so it reads the same sum. Only add writes the new sum that csel reads. Every add takes an element of its
+  // own besides the sum, and the flags that its csel reads on every way to it come from a comparison of the register
+  // into which that element was read with the threshold.
   const pairs = (rows, body) => {
     const adds = body.filter(row => sumAdd(row) && operands(row).slice(1)
       .some(operand => elementOf(rows, body, row, operand) !== null));
@@ -5003,19 +5598,21 @@ function asmClaims() {
       return selects[i].at > add.at && !(selects[i].at > adds[i + 1]?.at) && read.includes(previous)
         && earlier === previous && picked === fresh && made.length === 1 && made[0] === add
         && kept.includes(selects.at(i - 1)) && kept.every(each => each === selects.at(i - 1) || !body.includes(each))
-        && value !== undefined && constant(rows, flags, bound) && elementOf(rows, body, flags, value) === taken[i];
+        && !between(rows, selects.at(i - 1), selects[i])
+          .some(row => written(row).some(each => sameRegister(each, earlier)))
+        && value !== undefined && valueOf(rows, flags, bound) === THRESHOLD
+        && loadedAt(rows, flags, value) === taken[i];
     });
     // No jump of the loop depends on an element: every jump is a conditional one that reads the flags of
     // a comparison of the counter with a number or with a register that the loop does not write
-    const counters = body.filter(row => row.op === 'add' && /^(w\d+), \1, #\w+$/.test(row.args))
-      .map(row => operands(row)[0]);
     const fixed = bound => !body.some(row => written(row).some(each => sameRegister(each, bound)));
     const onCounter = body.filter(row => JUMP.test(row.op)).every(jump => {
       const compare = flagsOf(rows, jump);
       const [counter, bound] = compare?.op === 'cmp' ? operands(compare) : [];
-      return /^b\.\w+$/.test(jump.op) && counters.includes(counter) && bound !== undefined && fixed(bound);
+      return /^b\.\w+$/.test(jump.op) && counters(body).includes(counter) && bound !== undefined && fixed(bound);
     });
-    return { adds: adds.length, selects: selects.length, elements: counted(body), linked, onCounter };
+    return { adds: adds.length, selects: selects.length, elements: counted(rows, body), linked, onCounter,
+      bounds: thresholds(rows, body) };
   };
   for (const [name, data] of [['sum-cmov', 'случайных'], ['sum-cmov-sorted', 'отсортированных']]) {
     const rows = instructions(name);
@@ -5025,17 +5622,18 @@ function asmClaims() {
       `по умолчанию на ${data} данных в каждом внутреннем цикле C2 на каждый элемент приходятся add и csel: add`
         + ' прибавляет элемент к сумме, csel выбирает прежнюю или новую сумму, а следующее add читает выбранную.'
         + ' Переходы цикла идут только по сравнению счётчика',
-      ...loops.map(loop => `сложений ${loop.adds}, csel ${loop.selects}, элементов за итерацию ${loop.elements},`
-        + ` цепочка ${loop.linked ? 'сходится' : 'не сходится'},`
-        + ` переходы ${loop.onCounter ? 'только по счётчику' : 'не только по счётчику'}`));
+      ...loops.map(loop => `сложений ${loop.adds}, csel ${loop.selects},`
+        + ` элементов за итерацию ${stepOf(loop.elements)}, цепочка ${loop.linked ? 'сходится' : 'не сходится'},`
+        + ` ${loop.bounds}, переходы ${loop.onCounter ? 'только по счётчику' : 'не только по счётчику'}`));
   }
 
   // Whether a comparison of an element decides if the instruction runs.
-  // Either a jump b.lt that reads the flags of the comparison skips the block of the instruction,
-  // or the block follows a jump without condition and a jump b.ge that reads them is the only way into it.
+  // Either the block of the instruction follows a jump b.lt that reads the flags of the comparison, and the jump goes
+  // around the instruction: no way from its target reaches the instruction before a read of the element again.
+  // Or the block follows a jump without condition and a jump b.ge that reads them is the only way into it.
   // The flags of the jump come from the comparison on every way to the jump.
-  // The comparison of an element compares a register that a read of the array wrote with a constant.
-  // Every write of these registers that reaches the comparison must be such a read and such a constant.
+  // The comparison of an element compares a register that a read of the array wrote with the threshold.
+  // Every write of these registers that reaches the comparison must be such a read and give the threshold.
   // The jumps of the loop bring the read to the comparison, so the read may stand after it in the listing.
   // The instruction works on the compared element: one of the registers it reads holds the element or a value made
   // from it.
@@ -5045,19 +5643,23 @@ function asmClaims() {
     while (start > 0 && !JUMP.test(rows[start - 1].op) && !targets.has(rows[start].at)) start--;
     const before = rows[start - 1];
     const into = rows.filter(each => JUMP.test(each.op) && each.target === rows[start].at);
-    const onElement = jump => {
+    // The reads of the element when a jump reads the flags of its comparison, or null
+    const readsOf = jump => {
       const compared = flagsOf(rows, jump);
       const [value, bound] = compared?.op === 'cmp' && /^x\d+, x\d+$/.test(compared.args) ? operands(compared) : [];
-      if (!value) return false;
+      if (!value) return null;
       const loads = reaching(rows, compared, value);
       const read = loads.length > 0 && loads.every(each => each && arrayRead(rows, each));
-      if (!read || !constant(rows, compared, bound)) return false;
+      if (!read || valueOf(rows, compared, bound) !== THRESHOLD) return null;
       const elements = new Set(loads.map(each => element(each, value)));
-      return operands(row).slice(1).some(operand => /^[xw]\d+$/.test(operand)
-        && fromElement(rows, row, operand, elements));
+      // A multiplication with an addition, such as madd, takes the element as a multiplier and not as its last operand
+      const taken = ACCUMULATE.test(row.op) ? operands(row).slice(1, 3) : operands(row).slice(1);
+      return taken.some(operand => /^[xw]\d+$/.test(operand) && fromElement(rows, row, operand, elements))
+        ? loads : null;
     };
-    const skipped = into.length === 0 && before?.op === 'b.lt' && before.target > row.at && onElement(before);
-    const entered = before?.op === 'b' && into.length === 1 && into[0].op === 'b.ge' && onElement(into[0]);
+    const loads = into.length === 0 && before?.op === 'b.lt' ? readsOf(before) : null;
+    const skipped = loads !== null && skips(rows, before, row, loads);
+    const entered = before?.op === 'b' && into.length === 1 && into[0].op === 'b.ge' && readsOf(into[0]) !== null;
     return skipped || entered;
   };
   const shown = row => `+0x${row.at.toString(16)}: ${row.op} ${row.args}`;
@@ -5066,24 +5668,27 @@ function asmClaims() {
     'при запрете cmov csel для суммы нет');
   // For every loop over the array: the number of additions of an element and the number of elements of a step.
   // An addition of an element adds a value made from one read of the loop to the sum in the register that it writes,
-  // and no two additions take the same element. All the additions write one sum, and no other instruction of the loop
-  // writes it.
+  // and no two additions take the same element. All the additions write one sum, and no other instruction writes it
+  // on a way around the loop: in the body or in the code outside it that a way from a jump back of the body passes on
+  // its way back to that jump.
   const steps = rows => arrayLoops(rows).map(body => {
     const adds = body.filter(row => sumAdd(row) && addedElement(rows, body, row) !== null);
     const sums = [...new Set(adds.map(row => operands(row)[0]))];
-    const stray = body.filter(row => !adds.includes(row)
+    const stray = [...aroundOf(rows, body)].filter(row => !adds.includes(row)
       && written(row).some(each => sums.some(sum => sameRegister(each, sum))));
     return {
       adds: adds.length,
       own: distinct(rows, adds.map(row => addedElement(rows, body, row))),
       chained: sums.length === 1 && stray.length === 0,
-      elements: counted(body),
+      elements: counted(rows, body),
+      bounds: thresholds(rows, body),
     };
   });
   const stepped = loops => loops.length > 0
     && loops.every(loop => loop.elements > 0 && loop.adds === loop.elements && loop.own && loop.chained);
-  const stepsShown = loops => loops.map(loop => `сложений ${loop.adds}, сдвиг счётчика ${loop.elements},`
-    + ` свои элементы: ${loop.own ? 'да' : 'нет'}, сумму меняют только они: ${loop.chained ? 'да' : 'нет'}`);
+  const stepsShown = loops => loops.map(loop => `сложений ${loop.adds}, сдвиг счётчика ${stepOf(loop.elements)},`
+    + ` свои элементы подряд: ${loop.own ? 'да' : 'нет'}, сумму меняют только они: ${loop.chained ? 'да' : 'нет'},`
+    + ` ${loop.bounds}`);
   const keptAdds = kept.filter(sumAdd);
   const free = keptAdds.filter(row => !decided(kept, row));
   const keptLoops = steps(kept);
@@ -5106,16 +5711,32 @@ function asmClaims() {
     'цикл шага 1 читает массив из поля объекта, который метод получает в x1', stride.array);
 
   const vectorAdd = row => row.op === 'add' && /^v\d+\.2d, v\d+\.2d, v\d+\.2d$/.test(row.args);
+  // A read of a vector of two longs of the array into a q register
+  const vectorRead = (rows, row) => row.op === 'ldr' && /^q\d+$/.test(operands(row)[0]) && fromArray(rows, row);
   // The main vector loop of a listing: the innermost loop with the most additions of vectors of two longs.
   // The additions form a chain only if each one reads the result of the previous addition and no other instruction
-  // of the loop writes the register of the sum under any of its names, such as q16 for v16.
-  // The diagnostic lists the additions that do not read their destination register and the other writes of the sum.
+  // of the loop writes the register of the sum under any of its names, such as q16 for v16. No jump leads into the
+  // loop past its first instruction, so every way runs all the additions.
+  // The diagnostic lists the additions that do not read their destination register, the other writes of the sum and
+  // the jumps into the loop.
+  // Each addition adds the vector of one read of the loop: the only write of its other register that reaches it is
+  // that read. The loop adds all the vectors of its part of the array when the reads of the additions take vectors
+  // of 16 bytes in a row from one value of the base register: then no two additions take the same read.
   const vectorNumber = register => register.match(/^[vqdshb](\d+)\b/)?.[1];
   const vectorLoop = name => {
-    const [body = []] = innermostLoops(instructions(name))
+    const rows = instructions(name);
+    const [body = []] = innermostLoops(rows)
       .sort((a, c) => c.filter(vectorAdd).length - a.filter(vectorAdd).length);
-    const adds = body.filter(vectorAdd).map(row => row.args.split(', '));
+    const addRows = body.filter(vectorAdd);
+    const adds = addRows.map(row => row.args.split(', '));
     const sums = new Set(adds.map(([written]) => vectorNumber(written)));
+    const reads = addRows.map(row => {
+      const others = operands(row).slice(1).filter(register => !sums.has(vectorNumber(register)));
+      const writes = others.length === 1 ? reaching(rows, row, others[0]) : [];
+      return writes.length === 1 && body.includes(writes[0]) && vectorRead(rows, writes[0]) ? writes[0] : null;
+    });
+    const places = reads.filter(Boolean).map(read => place(rows, read));
+    const offsets = places.map(each => each.offset).sort((a, c) => a - c);
     return {
       adds: adds.length,
       sums: [...new Set(adds.map(([written]) => written))],
@@ -5123,9 +5744,14 @@ function asmClaims() {
         ...adds.filter(([written, ...read]) => !read.includes(written)).map(args => `add ${args.join(', ')}`),
         ...body.filter(row => !vectorAdd(row) && written(row).some(register => sums.has(vectorNumber(register))))
           .map(row => `${row.op} ${row.args}`),
+        ...(body.length > 0 ? entries(rows, body[0], body.at(-1)) : [])
+          .map(row => `переход в цикл: +0x${row.at.toString(16)}: ${row.op} ${row.args}`),
       ],
       steps: body.filter(row => row.op === 'add' && /^(w\d+), \1, #\w+$/.test(row.args))
         .map(row => immediate(row.args.split(', ')[2])),
+      reads: reads.map(read => (read ? `+0x${read.at.toString(16)}` : 'нет чтения')),
+      own: reads.every(Boolean) && new Set(places.map(each => each.base)).size === 1
+        && offsets.every((offset, i) => offset === offsets[0] + 16 * i),
     };
   };
 
@@ -5139,6 +5765,9 @@ function asmClaims() {
       loop.adds, ...loop.steps);
     expect('asm', loop.sums.length === 1 && loop.stray.length === 0,
       `${title} прибавляет все векторы к одному регистру`, ...loop.sums, ...loop.stray);
+    expect('asm', loop.own,
+      `${title} прибавляет векторы своих чтений: каждое сложение берёт вектор отдельного чтения массива в цикле, и`
+        + ' чтения идут подряд по 16 байт', ...loop.reads);
     return loop;
   });
   expect('asm', manual.adds === forced.adds,
@@ -5184,7 +5813,7 @@ function asmClaims() {
 
   // In the loop with the heavy body of if a jump on the comparison of an element skips the code with the multiplication
   const mixed = instructions('sum-mixed');
-  const products = mixed.filter(row => row.op === 'mul');
+  const products = mixed.filter(row => MULTIPLY.test(row.op));
   const unskipped = products.filter(row => !decided(mixed, row));
   const mixedLoops = steps(mixed);
   expect('asm', products.length > 0 && unskipped.length === 0 && stepped(mixedLoops),
