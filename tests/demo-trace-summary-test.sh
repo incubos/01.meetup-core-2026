@@ -25,8 +25,8 @@
 # another span differs.
 # The second case takes the notifications at 10.157 s and 11.180 s, so one notification stays and the summary says that
 # it did not count the events. Each of the others breaks the compilation log in one way: it takes away the task of a
-# compilation or the end of the last task, or it puts a copy of a task without its end before the task. The script must
-# stop and name the compilation.
+# compilation, the end of the last task or the end of a task that another task follows, or it puts a copy of a task
+# without its end before the task. The script must stop and name the compilation.
 set -u -o pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 # The script writes a file next to the logs, so it gets a copy of them
@@ -68,11 +68,11 @@ fewer='за две секунды после привязки в журнале 
 grep -qxF "$fewer события между ними не посчитаны" <<< "$summary" \
   || { echo "FAIL  the summary with one notification of main after the binding: $summary"; exit 1; }
 echo "OK    the summary does not count the events between the notifications when the second one is missing"
-for broken in "missing 251 0 0" "unfinished 310 1 0" "repeated 308 2 1"; do
+for broken in "missing 251 0 0" "unfinished 310 1 0" "cut 309 1 0" "repeated 308 2 1"; do
   read -r name id opened closed <<< "$broken"
   case $name in
     missing) changed "$name" compilation.log sed "/<task compile_id='$id'/,/<\/task>/d" ;;
-    unfinished) changed "$name" compilation.log sed "/<task compile_id='$id'/,/<\/task>/{/<\/task>/d;}" ;;
+    unfinished | cut) changed "$name" compilation.log sed "/<task compile_id='$id'/,/<\/task>/{/<\/task>/d;}" ;;
     *) changed "$name" compilation.log sed "/<task compile_id='$id'/{N;p;}" ;;
   esac || exit 1
   if "$root/tools/demo-trace-summary.sh" "$logs/$name" > /dev/null 2> "$logs/$name.err"; then

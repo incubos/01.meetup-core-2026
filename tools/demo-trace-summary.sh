@@ -66,9 +66,12 @@ attribute() {
     sed -E "s/.* $1='([^']*)'.*/\1/"
 }
 # The number of dependencies on the target of a call site that the log lists inside the task of a compilation.
-# The function fails when the log does not hold exactly one complete task of this compilation.
+# The function fails when the log does not hold exactly one complete task of this compilation. HotSpot copies the log
+# of each compiler thread into the file at the exit of the JVM, and a task that the exit cut short has no end: the task
+# that follows it does not close it.
 targets() {
     awk -v id="$1" '
+      index($0, "<task ") == 1 { inside = 0 }
       index($0, "<task compile_id=\x27" id "\x27 ") == 1 { inside = 1; opened++ }
       inside && /<dependency type=\x27call_site_target_value\x27/ && !seen[$0]++ { count++ }
       inside && /<\/task>/ { inside = 0; closed++ }
