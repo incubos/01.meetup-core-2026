@@ -17,7 +17,7 @@ import java.util.SplittableRandom;
  * The time of an addition drifts from round to round, so the probe prints one round: the one with the smallest total.
  *
  * <p>Run with {@code make probe-overlap}.
- * The command forbids inlining of the methods with the loops, so both kinds of passes call the same machine code.
+ * The command forbids inlining of the methods with the loops, so both kinds of passes call the same method at a step.
  */
 public final class OverlapProbe {
 

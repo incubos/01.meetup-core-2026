@@ -46,7 +46,7 @@ PROBE_CACHE_JVM := -Xms3g -Xmx3g -XX:+AlwaysPreTouch -XX:CompileCommand=quiet \
 	"-XX:CompileCommand=dontinline,$(SUM_LOOPS)"
 PROBE_CACHE := "$(JAVA)" $(PROBE_CACHE_JVM) -cp $(JAR) meetup.cpu.CacheProbe
 # The JIT must not inline the methods sum1, sum2, sum4 and sum8 of OverlapProbe into the passes.
-# So both kinds of passes call the same machine code, and make asm prints it for step 8.
+# So both kinds of passes call the same method of the loop. make asm prints the machine code of sum8 from its own run.
 PASS_LOOPS := meetup.cpu.OverlapProbe::sum*
 PASS_8 := meetup.cpu.OverlapProbe::sum8
 PROBE_OVERLAP_JVM := -XX:CompileCommand=quiet "-XX:CompileCommand=dontinline,$(PASS_LOOPS)"
