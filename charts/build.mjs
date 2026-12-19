@@ -75,9 +75,13 @@ const RECORD_FLAGS = {
     ['в LocalityBench cmov запрещён ровно в замерах sumIfLargeBranchy', cmovForbidden],
   ],
   'jmh/BranchBench.json': [['в BranchBench cmov запрещён ровно в замерах sumIfLargeBranchy', cmovForbidden]],
-  'jmh/StrideBench.json': [['векторизацию запрещают ровно замеры NoSimd в StrideBench',
-    run => run.name.endsWith('NoSimd')
-      === (run.args.findLast(arg => arg.endsWith('UseSuperWord')) === '-XX:-UseSuperWord')]],
+  'jmh/StrideBench.json': [
+    ['векторизацию запрещают ровно замеры NoSimd в StrideBench', run => run.name.endsWith('NoSimd')
+      === (run.args.findLast(arg => arg.endsWith('UseSuperWord')) === '-XX:-UseSuperWord')],
+    // The slides compare stride1 with and without the flag, and StrideVectorized has it
+    ['основной замер StrideBench идёт без AutoVectorizationOverrideProfitability',
+      run => lastFlag(run.args, '-XX:AutoVectorizationOverrideProfitability=') === undefined],
+  ],
   'extra/GcDefault.json': [['замер GcDefault идёт с G1 и молодым поколением по умолчанию',
     run => switchedOn(run.args, 'UseG1GC') && !switchedOn(run.args, 'UseSerialGC')
       && !run.args.some(arg => /^-Xmn|^-XX:(NewSize|MaxNewSize|NewRatio)/.test(arg))]],
@@ -118,7 +122,14 @@ const jmhRecords = () => ['jmh', 'extra'].flatMap(dir => readdirSync(`${RESULTS}
 
 // Returns the rows of a JMH result file with no check of the flags. The file is read once.
 function recordedRows(path) {
-  if (!jmhFiles.has(path)) jmhFiles.set(path, JSON.parse(result(path)));
+  if (!jmhFiles.has(path)) {
+    const text = result(path);
+    try {
+      jmhFiles.set(path, JSON.parse(text));
+    } catch (error) {
+      throw new Error(`${RESULTS}/${path} не разбирается как JSON: ${error.message}`);
+    }
+  }
   return jmhFiles.get(path);
 }
 
@@ -135,7 +146,8 @@ const ABSOLUTE_NOISE_NS = 0.15;
 // the loops with one sum on the two sizes of the array, the loops with one and with two elements per iteration
 // and the loops with and without an XOR outside the sum.
 const SUM_SHARE = 0.1;
-// Sorting counts as no gain for a loop while it shortens the time of the loop by at most this share
+// Sorting counts as no gain for a loop while it shortens the time of the loop by at most this share, and as no loss
+// for the pass over the long[] while it lengthens it by less than this share
 const SORTED_GAIN = 0.02;
 // The times of the default loop of BranchBench on random and on sorted data differ by less than this share
 const ORDER_SPREAD = 0.25;
@@ -174,14 +186,27 @@ function jmhIn(path, bench, method, params = {}) {
     row => row.benchmark.endsWith(`.${bench}.${method}`)
       && Object.entries(params).every(([param, value]) => row.params?.[param] === String(value)),
   );
+  // The lookup names every parameter of the records it finds: otherwise a claim takes the value of a parameter that it
+  // never chose, such as another size of the array. A new parameter with several values gives several records, and
+  // the error names it.
+  const unnamed = [...new Set(rows.flatMap(row => Object.keys(row.params ?? {})))]
+    .filter(param => !Object.hasOwn(params, param));
+  if (unnamed.length > 0) throw new Error(`${name}: поиск не задаёт параметры записи: ${unnamed.join(', ')}`);
   if (rows.length !== 1) throw new Error(`${name}: найдено результатов: ${rows.length}, нужен один`);
+  // The time of one call needs the mode avgt and one call per batch: with a batch of several calls JMH gives the time
+  // of the whole batch
+  const { mode, measurementBatchSize: batch } = rows[0];
+  if (mode !== 'avgt' || batch !== 1) {
+    throw new Error(`${name}: время одного вызова даёт режим avgt с пакетом из одного вызова, а запись снята в режиме`
+      + ` ${mode}, вызовов в пакете: ${batch}`);
+  }
   const { score, scoreError, scoreUnit } = rows[0].primaryMetric;
   const nsPerUnit = NS_PER_UNIT[scoreUnit];
   if (!nsPerUnit) throw new Error(`${name}: неизвестная единица ${scoreUnit}`);
   if (!(scoreError * nsPerUnit <= Math.max(score * nsPerUnit * NOISE_LIMIT, ABSOLUTE_NOISE_NS))) {
-    const percent = Math.round(100 * scoreError / score);
     const again = path.startsWith('extra/') ? 'make measure-extra' : `make measure-jmh BENCHES=${bench}`;
-    throw new Error(`${name}: шумный замер, погрешность ${percent}%. Перемерьте: ${again}`);
+    throw new Error(`${name}: шумный замер, погрешность ${precise(100 * scoreError / score)} %, а допустимы`
+      + ` ${precise(100 * NOISE_LIMIT)} % или ${precise(ABSOLUTE_NOISE_NS)} нс. Перемерьте: ${again}`);
   }
   return score * nsPerUnit;
 }
@@ -873,7 +898,7 @@ charts['10-memory-layout'] = () => {
 
 // Array sizes in the main TogglesBench measurement
 const TOGGLE_SIZES = [1000, 100000, 10000000];
-// Array size in the table of the weight-3 slide
+// Array size in the table of the weight-3 slide and in its control of six weights
 const WEIGHT_TABLE_SIZE = 10000000;
 
 charts['02-toggle-time-vs-size'] = () => {
@@ -1009,6 +1034,9 @@ charts['27-g1-young'] = () => {
     ['G1, молодое поколение по умолчанию', gcLayout('g1'), undefined],
     ['G1, молодое поколение 2 ГБ', gcLayout('g1Large'), 1],
   ];
+  // The title names the size of the list
+  expect('27', runs.every(([, run]) => run.objects === LIST_SIZE),
+    'в обоих запусках пробы G1 список на 10 млн объектов', ...runs.map(([, run]) => run.objects));
   const [x0, width] = [60, 1040];
   return frame(
     `Список на 10 млн. Адреса объектов читает JOL. make probe-gc, ${machine()}`,
@@ -1732,16 +1760,19 @@ charts['32-pipeline'] = () => {
 };
 
 // The level of an array is 1 when it fits the L1 data cache of the performance cores, 2 when it fits their L2 cache
-// and 3 when it does not. The sizes of the caches are the ones that sysctl reported.
+// and 3 when it does not. The sizes of the caches are the ones that sysctl reported. The times per read come from the
+// total times of the rows: the probe prints the times per read rounded, and a label must not round them again.
 function cacheLadder() {
   const title = 'dependent reads over a random cycle of 128-byte blocks, by the size of the array';
   const rows = probeGroups('extra/cache-probe.txt').get(title);
   if (!rows) throw new Error(`extra/cache-probe.txt: нет группы «${title}»`);
   const [level1, level2] = [cacheSize('perflevel0.l1d'), cacheSize('perflevel0.l2')];
   const units = { KB: 1024, MB: 1024 ** 2 };
-  return [...rows].map(([size, { ns }]) => {
+  return [...rows].map(([size, row]) => {
     const [count, unit] = size.split(' ');
     const bytes = Number(count) * units[unit];
+    // The chase reads one long of every block of 128 bytes
+    const ns = perRead(row, chaseReads(bytes / LINE_BYTES), `extra/cache-probe.txt, ${size}`);
     return { count, unit, bytes, ns, level: bytes <= level1 ? 1 : bytes <= level2 ? 2 : 3 };
   }).sort((a, b) => a.bytes - b.bytes);
 }
@@ -1819,8 +1850,9 @@ charts['09-list-sum-times'] = () => {
     sorted, inOrder);
   // The notes of the slide say that the long[] of the same length did not get slower after the sort
   const arraySorted = localityMs('primitiveSum', 'SORTED');
-  expect('09', arraySorted < array * 1.05, 'после сортировки обход long[] занимает меньше 105 % времени до сортировки',
-    arraySorted, array);
+  expect('09', arraySorted < array * (1 + SORTED_GAIN),
+    `после сортировки обход long[] занимает меньше ${100 + 100 * SORTED_GAIN} % времени до сортировки`, arraySorted,
+    array);
   const objects = ['объекты в порядке создания', 'объекты после сортировки']
     .map(label => nodePassMs('09', label, 'Настройки по умолчанию'));
   expect('09', objects[1] > objects[0] * 2, 'в Node после сортировки время обхода выросло более чем вдвое', ...objects);
@@ -2092,17 +2124,94 @@ charts['31-vector-sums'] = () => {
   );
 };
 
-// The time per read or per block of a probe row, computed from the time of the pass.
-// The row must be given in the expected unit and its two columns must agree: the time of the pass divided by the number
-// of reads of the pass is the printed time per read, up to the rounding of both columns.
+// The time per read or per block of a probe row, computed from its total time: the time of a pass, or of the series of
+// 1024 passes over the array of 64 KB in the sums.
+// The row must be given in the expected unit and its two columns must agree: the total time divided by the number of
+// reads made in it is the printed time per read, up to the rounding of both columns.
 function perRead(row, reads, name, unit = 'read') {
   if (row.unit !== unit) throw new Error(`${name}: время дано не на ${unit === 'read' ? 'чтение' : 'блок'}`);
+  // An array of no blocks gives 0 or NaN here, and the comparison below would pass any time
+  if (!(reads > 0)) throw new Error(`${name}: в строке нет ни одного чтения или блока`);
   const fromPass = row.ms * 1e6 / reads;
   const rounding = row.nsStep / 2 + row.msStep / 2 * 1e6 / reads;
   if (!(row.ms > 0 && row.ns > 0) || Math.abs(fromPass - row.ns) > rounding + 1e-9) {
-    throw new Error(`${name}: время прохода ${row.ms} мс и время чтения ${row.ns} нс не сходятся`);
+    throw new Error(`${name}: время ${unit === 'read' ? 'чтения' : 'блока'} ${row.ns} нс и общее время ${row.ms} мс`
+      + ' не сходятся');
   }
   return fromPass;
+}
+
+// The reads of a pass of a chase in CacheProbe: the pass goes around a cycle of the given number of reads as many whole
+// times as make about 30 million reads, and at least once
+const chaseReads = reads => reads * Math.max(1, Math.floor(30e6 / reads));
+
+// The number of reads or blocks that a row of a record of a probe divides its total time by, as the report
+// functions of CacheProbe and StrideProbe count them, with the unit of the row. A row that the rules do not know gives
+// null.
+// CacheProbe: a row per block divides by all the blocks of 128 bytes of the array of 100 million longs, whatever part
+// of them its loop reads. The rules name every row per read exactly: a chase goes around a cycle of blocks as many
+// whole times as make about 30 million reads, the sums read every long of the array or every eighth long of the large
+// one, and the parallel chains make 6 million reads together.
+// StrideProbe: the blocks that a pass over the whole array from its start would touch, whatever the bounds of its
+// loop: every block for a step of up to one block and one block per read for a longer step. The chase makes one read
+// per step. The array has 100 million longs or the size that its group names.
+function probeCount(path, title, name, unit) {
+  if (path.endsWith('stride-probe.txt')) {
+    const megabytes = title.match(/^array of (\d+) MB$/)?.[1];
+    const longs = megabytes ? megabytes * 2 ** 20 / 8 : MEMORY_LONGS;
+    const chase = name.match(/^step (\d+) B$/);
+    if (title === 'dependent reads, every read waits for the previous one') {
+      return chase ? { unit: 'read', count: Math.ceil(longs / (chase[1] / 8)) } : null;
+    }
+    const step = name.match(/^(\d+) B\b/)?.[1] / 8;
+    if (!step) return null;
+    return { unit: 'block', count: step <= LINE_LONGS ? longs / LINE_LONGS : Math.ceil(longs / step) };
+  }
+  if (unit === 'block') return { unit, count: MEMORY_LONGS / LINE_LONGS };
+  const blocks = title === 'dependent reads over a random cycle of 128-byte blocks, by the size of the array'
+    ? name.match(/^(\d+) (KB|MB)$/)?.slice(1).reduce((count, size) => count * (size === 'KB' ? 2 ** 10 : 2 ** 20))
+      / LINE_BYTES
+    : title === 'random cycle over 4 MB, what follows the first read of a block'
+      ? (name === 'one read per block' ? 1 : /^then a read at \+\d+ B$/.test(name) ? 2 : NaN) * 4 * 2 ** 20 / LINE_BYTES
+      : null;
+  if (blocks !== null) return Number.isInteger(blocks) ? { unit: 'read', count: chaseReads(blocks) } : null;
+  if (title === 'sums of all longs of an array of 64 KB and of an array of 100 million longs') {
+    const loops = Object.values(SUM_LOOPS);
+    const count = name === '100M longs, 1 sum, every eighth long' ? MEMORY_LONGS / 8
+      : loops.some(loop => name === `64 KB, ${loop}`) ? 8192 * 1024
+        : loops.some(loop => name === `100M longs, ${loop}`) ? MEMORY_LONGS : null;
+    return count === null ? null : { unit: 'read', count };
+  }
+  if (title === 'chains of dependent reads at once over a random cycle of 128-byte blocks of 100 million longs') {
+    const chains = Number(name.match(/^(\d+) chains$/)?.[1]);
+    return chains ? { unit: 'read', count: Math.floor(6e6 / chains) * chains } : null;
+  }
+  return null;
+}
+
+// Every row of the records of the probes: its time per read or per block must agree with its total time. StrideProbe
+// names the size of its array in the first line, and CacheProbe names it in the titles of its groups.
+// The checks of the claims divide only the rows that they take, so a row that no claim divides is checked here.
+function probeDivisions() {
+  const [header] = lines('extra/stride-probe.txt');
+  expect('probe', header.startsWith(`Array of ${MEMORY_LONGS / 1e6} million longs,`),
+    `проба шагов в записи идёт по массиву на ${MEMORY_LONGS / 1e6} млн чисел`, header);
+  const failed = [];
+  for (const path of ['extra/cache-probe.txt', 'extra/stride-probe.txt', 'extra/asm-sums-log.txt']) {
+    for (const [title, rows] of probeGroups(path)) {
+      for (const [name, row] of rows) {
+        const expected = probeCount(path, title, name, row.unit);
+        try {
+          if (expected === null) throw new Error(`${path}, ${name}: число чтений или блоков строки неизвестно`);
+          perRead(row, expected.count, `${path}, ${name}`, expected.unit);
+        } catch (error) {
+          failed.push(error.message);
+        }
+      }
+    }
+  }
+  expect('probe', failed.length === 0, 'в каждой строке записей проб время на чтение или блок сходится с общим'
+    + ' временем', ...failed);
 }
 
 const SUM_LOOPS = {
@@ -2175,11 +2284,14 @@ function parallelChains() {
   });
 }
 
+// Four chains read four times as fast as one within 5 %. The claim is about the speed, so the bound applies to the
+// ratio of the speeds and not to the ratio of the times per read.
+const fourTimesFaster = ([one, four]) => Math.abs(one / (4 * four) - 1) < 0.05;
+
 // What a chain of dependent reads is: one chain waits for every read, four chains read at the same time
 charts['28-chains-idea'] = () => {
   const ns = parallelChains();
-  expect('28', Math.abs(ns[1] * 4 / ns[0] - 1) < 0.05, 'четыре цепочки читают вчетверо быстрее одной, в пределах 5 %',
-    ns[0], ns[1]);
+  expect('28', fourTimesFaster(ns), 'четыре цепочки читают вчетверо быстрее одной, в пределах 5 %', ns[0], ns[1]);
   const row = (y, color, height) => [0, 1, 2, 3].map(k => [
     rect(60 + k * 320, y, 280, height, color, { radius: 10 }),
     text(200 + k * 320, y + height / 2 + 12, 'чтение', { size: 32, weight: 700, anchor: 'middle', fill: '#fff' }),
@@ -2204,8 +2316,7 @@ charts['28-chains-idea'] = () => {
 charts['17-parallel-chains'] = () => {
   const ns = parallelChains();
   const [one, four, , , thirtyTwo, fortyEight] = ns;
-  expect('17', Math.abs(four * 4 / one - 1) < 0.05, 'четыре цепочки читают вчетверо быстрее одной, в пределах 5 %',
-    one, four);
+  expect('17', fourTimesFaster(ns), 'четыре цепочки читают вчетверо быстрее одной, в пределах 5 %', one, four);
   const faster = ns.slice(1, 5).every((value, i) => value < ns[i]);
   expect('17', faster, 'до 32 цепочек время на чтение уменьшается с ростом их числа', ...ns.slice(0, 5));
   const level = Math.abs(fortyEight / thirtyTwo - 1) < CHAINS_LEVEL;
@@ -2294,7 +2405,10 @@ charts['16-what-limits-the-step'] = () => {
 };
 
 charts['18-node-constant'] = () => {
-  expect('18', lines('node/constant.txt')[0].startsWith('MASK=0,'), 'в замере фича выключена: MASK=0');
+  const [header] = lines('node/constant.txt');
+  expect('18', header.startsWith('MASK=0,'), 'в замере фича выключена: MASK=0', header);
+  expect('18', header.includes(', массив на 1000000 элементов,'),
+    'время прохода в записи снято на массиве из миллиона элементов', header);
   const ms = label => node('constant', label) / 1e6;
   const param = ms('значение из параметра');
   const constant = ms('значение из const');
@@ -3250,8 +3364,8 @@ function frameStateNoteLine() {
     + ` по смещению ${dropped}.`;
 }
 
-// Results from the output of a probe in results: group title -> name of the loop -> time of a pass in milliseconds
-// and the time of a block or of a read in nanoseconds
+// Results from the output of a probe in results: group title -> name of the loop -> total time in milliseconds, of a
+// pass or of a series of passes, and the time of a block or of a read in nanoseconds
 function probeGroups(path) {
   const groups = new Map();
   let group = null;
@@ -3263,7 +3377,7 @@ function probeGroups(path) {
       // The step of the last printed digit of each column
       const [msStep, nsStep] = [match[2], match[3]].map(number => 10 ** -(number.split(/[.,]/)[1]?.length ?? 0));
       group.set(match[1], { ms, ns, unit: match[4], msStep, nsStep });
-    } else if (/ ns per (block|read)$/.test(row)) {
+    } else if ((row.trim() && row.startsWith(' ')) || / ns per (block|read)$/.test(row)) {
       throw new Error(`${path}: строка «${row.trim()}» не разобрана`);
     } else if (row.trim() && !row.startsWith(' ') && !/^(Array of|Best of) /.test(row)) {
       if (groups.has(row)) throw new Error(`${path}: группа «${row}» повторяется`);
@@ -3405,9 +3519,8 @@ function cacheClaims() {
     .map(name => result(lineTitle, name));
   expect('probe', lineRows.every(row => row.unit === 'read'), 'в группе второго чтения время дано на чтение',
     ...lineRows.map(row => row.unit));
-  // A pass makes about 30 million reads in whole cycles of 32768 blocks, one or two reads per block
-  const totalReads = reads => reads * Math.floor(30e6 / reads);
-  const [alone, far, near] = lineRows.map((row, i) => perRead(row, totalReads(i === 0 ? 32768 : 65536),
+  // A cycle has 32768 blocks, one or two reads per block
+  const [alone, far, near] = lineRows.map((row, i) => perRead(row, chaseReads(i === 0 ? 32768 : 65536),
     ['one read per block', 'then a read at +64 B', 'then a read at +32 B'][i]));
   expect('probe', far > near * 1.2,
     'цепочка со вторым чтением через 64 байта медленнее цепочки со вторым чтением через 32 байта в 1,2 раза и больше',
@@ -3604,6 +3717,9 @@ function branchRuns() {
   return runs;
 }
 
+// The second run of a variant in the record makes this many times the passes of the first one
+const PASSES_FACTOR = 2;
+
 // The estimates of the mispredicted branches and of the cycles per element of every variant.
 // Each is the difference of the counts of two runs divided by the number of iterations that the longer run adds.
 // The difference removes only what both processes share, such as the start of the JVM.
@@ -3611,9 +3727,10 @@ function branchRuns() {
 function branchCounts() {
   const runs = branchRuns();
   return variant => {
-    const found = (runs.get(variant) ?? []).toSorted((a, b) => a.iterations - b.iterations);
-    if (found.length !== 2 || found[0].iterations === found[1].iterations) {
-      throw new Error(`У варианта «${variant}» в записи branch-misses нужны два запуска с разным числом проходов`);
+    const found = runs.get(variant) ?? [];
+    if (found.length !== 2 || found[1].iterations !== PASSES_FACTOR * found[0].iterations) {
+      throw new Error(`У варианта «${variant}» в записи branch-misses нужны два запуска: с N и с ${PASSES_FACTOR}N`
+        + ` проходов. Итераций в записи: ${found.map(run => run.iterations).join(', ') || 'нет'}`);
     }
     const [shorter, longer] = found;
     const elements = longer.iterations - shorter.iterations;
@@ -3661,13 +3778,18 @@ function branchSlideLines() {
   const exactPerMiss = dearer / (random.misses - sorted.misses);
   const perMiss = Math.round(exactPerMiss);
   const sortedElementsPerMiss = Math.round(exactPerMiss / sorted.cycles);
+  // The comparison of the numbers skips 2N, so the generator looks for the passes of the two runs word for word
+  const title = 'Цикл с переходом и цикл с cmov в тактах';
+  const passes = `показаний за ${PASSES_FACTOR}N и N проходов`;
+  expect('slides', visibleSlides().some(slide => slide.split('\n').includes(`## ${title}`) && slide.includes(passes)),
+    `на слайде «${title}» есть слова «${passes}»`);
   return [
     on('Процессор угадывает переход по истории'),
     `**Вывод.** На одну лишнюю ошибку предсказания пришлось около ${perMiss}`
       + ` ${plural(perMiss, 'такта', 'тактов', 'тактов')} — столько же, сколько на ${sortedElementsPerMiss}`
       + ` ${plural(sortedElementsPerMiss, 'отсортированного элемента', 'отсортированных элементов',
         'отсортированных элементов')}.`,
-    on('Цикл с переходом и цикл с cmov в тактах'),
+    on(title),
     [
       '| Настройка C2 | Данные | Ошибок на элемент | Тактов на элемент |',
       '|---|---|---|---|',
@@ -3676,7 +3798,7 @@ function branchSlideLines() {
       row('cmov (по умолчанию)', 'случайные', 'cmov-random'),
       row('cmov (по умолчанию)', 'отсортированные', 'cmov-sorted'),
     ].join('\n'),
-    on('Цикл с переходом и цикл с cmov в тактах'),
+    on(title),
     cmovCost(counts),
   ];
 }
@@ -3738,10 +3860,12 @@ function weightClaims() {
   }
 }
 
-const controlTimeChangePercent = weight => staticTimeChangePercent('extra/ToggleWeights.json', { weight });
+const controlTimeChangePercent = weight => staticTimeChangePercent('extra/ToggleWeights.json',
+  { weight, size: WEIGHT_TABLE_SIZE });
 
 // Checks the claims of the slides and of RESEARCH.md that rest on the records of results/extra
 function extraClaims() {
+  probeDivisions();
   probeClaims();
   cacheClaims();
   missClaims();
@@ -4524,9 +4648,6 @@ function v8Claims() {
     'в zeroAndStore проверки переполнения i++ ведут к команде Inc, и среди значений состояния кадра нет Mul',
     `групп проверок в записи ${dropped.length}`, ...dropped.map(check => `${check.bytecode}: ${check.values}`));
 
-  const sizeLine = lines('node/constant.txt')[0];
-  expect('v8', sizeLine.includes('массив на 1000000 элементов'),
-    'время прохода в записи снято на массиве из миллиона элементов', sizeLine);
   // The listings and the log come from the version of Node that made the times
   const versionPath = 'extra/v8-node-version.txt';
   expectMeasuredNode('v8', `Node ${lines(versionPath)[0]}`,

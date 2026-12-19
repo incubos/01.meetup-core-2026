@@ -12,7 +12,8 @@ import java.util.SplittableRandom;
  * the direction, one extra read at another offset and the size of the array.
  * One more group makes each read depend on the previous one. The time is the best of several passes.
  *
- * <p>The nominal number of blocks of a pass is {@code array.length / max(stepInLongs, 16)}.
+ * <p>The nominal number of blocks of a pass is the number of blocks that a pass over the whole array from its start
+ * touches: {@code array.length / 16} for a step of up to 16 longs and one block per read for a longer step.
  * The cost of a block is the time of a pass divided by that number, whatever the extra reads and the loop bounds are.
  *
  * <p>Run with {@code make probe}.

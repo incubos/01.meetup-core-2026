@@ -38,6 +38,7 @@ const branchClaim = 'в цикле Node.js с if каждый элемент с�
   + ' следующего, и за сравнением стоит переход';
 const emptyClaim = 'в пустом цикле после каждого увеличения 32-битного счётчика стоит переход по переполнению';
 const literalClaim = 'в основном цикле literalZero 32-битный счётчик увеличивается один раз на каждое чтение элемента';
+const probeRows = 'в каждой строке записей проб время на чтение или блок сходится с общим временем';
 const undrawn = 'ссылается на график, который этот запуск не построил';
 const overlap = 'results/extra/overlap-probe.txt';
 const storeListing = 'results/extra/asm-v8-zero-and-store.s';
@@ -63,24 +64,25 @@ const roundedUp = /(?<![\d,])7\s*раз/.test(deleteSlide) ? 8 : 7;
 // Gives a change a description, which the report of a case shows
 const named = (name, change) => Object.defineProperty(change, 'name', { value: name });
 
-// Gives the change that keeps the first group of the match and replaces the rest of the match with the value
-const after = (pattern, value) => named(
+// Gives the change that keeps the first group of the match and replaces the rest of the match with the value.
+// A new record may hold this value already: then holds tells the test that the pattern is there.
+const after = (pattern, value) => Object.assign(named(
   `${pattern} → ${typeof value === 'function' ? 'a computed value' : value}`,
   text => text.replace(
     pattern,
     (match, before, ...groups) => before + (typeof value === 'function' ? value(...groups) : value)),
-);
+), { holds: text => text.replace(pattern, '') !== text });
 
 // Sets the median of every changed series to its new best time:
 // with the old median the spread check of the generator could refuse the series before the check that the case tests.
 // Returns the original text when a changed line has no median, so the test reports a stale case.
-const steady = change => named(change.name, text => {
+const steady = change => Object.assign(named(change.name, text => {
   const before = text.split('\n');
   const rows = change(text).split('\n');
   const median = /([\d.]+)( \S+ +медиана )[\d.]+$/;
   if (rows.some((row, at) => row !== before[at] && !median.test(row))) return text;
   return rows.map((row, at) => (row === before[at] ? row : row.replace(median, '$1$2$1'))).join('\n');
-});
+}), { holds: text => change(text) === text && Boolean(change.holds?.(text)) });
 
 // The text where the number after the first group of the pattern has another last digit.
 // The pattern must match once outside HTML comments.
@@ -423,11 +425,13 @@ const nodeSortedAt = multiple => steady(named(`node/locality: sorted time ≈ ${
   return text.replace(/(объекты после сортировки +)[\d.]+/, `$1${(created * multiple).toFixed(1)}`);
 }));
 
-// The record of sumIfLarge where the time on the sorted data is the given share of the time on the random data
-const sortedAt = share => named(`sumIfLarge: sorted time = ${share} × random time`, text => {
+// The record of sumIfLarge where the time on the sorted data is the given share of the time on the random data.
+// The second argument sets the time on the random data first.
+const sortedAt = (share, base = null) => named(`sumIfLarge: sorted time = ${share} × random time`, text => {
   const rows = JSON.parse(text);
   const [random, sorted] = ['false', 'true'].map(order => rows.find(row => row.benchmark.endsWith('.sumIfLarge')
     && row.params.sorted === order && row.params.size === '1000000').primaryMetric);
+  if (base) scale(random, base());
   scale(sorted, random.score * share);
   return JSON.stringify(rows, null, 4);
 });
@@ -439,11 +443,13 @@ const rowTimes = (target, source) => named(`${target} with the times of ${source
 });
 
 // In the group «which longs of the block are read» sets the time of «128 B, second half only»
-// to the time of «128 B literal» multiplied by 1.2
+// to the time of «128 B literal» multiplied by 1.2, and its time per block to match: a pass reads 6.25 million blocks
 const slowerSecondHalf = text => {
   const first = Number(text.match(/which longs of the block are read\n +128 B literal +([\d.,]+)/)?.[1]
     .replace(',', '.'));
-  return text.replace(/(128 B, second half only +)[\d.,]+/, (match, before) => before + (first * 1.2).toFixed(3));
+  const ms = first * 1.2;
+  return text.replace(/(128 B, second half only +)[\d.,]+( ms +)[\d.,]+/,
+    (match, before, middle) => before + ms.toFixed(3) + middle + (ms / 6.25).toFixed(2));
 };
 
 // Changes the time of the chosen row of a JMH record and keeps its relative error.
@@ -612,8 +618,15 @@ const quoteUnknownSecondSlide = named('quote unknown second slide title on two l
   text => `${text}\nСлайды «${talkHeading.replace(/^# /, '')}» и «${UNKNOWN_SLIDE.replace(' ', '\n')}».\n`);
 
 const slower = time => time * 1.4;
-// Slower by 7 %: within the old bound of 110 % and past the bound of 105 %
-const sevenPercentSlower = time => time * 1.07;
+// The pass over the long[] after the sort takes 4 % longer than before it: within the old bound of 105 % and past the
+// bound of 102 %
+const sortedArraySlower = named('primitiveSum SORTED = 1.04 × ALLOCATION', text => {
+  const rows = JSON.parse(text);
+  const metric = order => rows.find(row => row.benchmark.endsWith('.primitiveSum') && row.params.order === order
+    && row.params.size === '10000000').primaryMetric;
+  scale(metric('SORTED'), metric('ALLOCATION').score * 1.04);
+  return JSON.stringify(rows, null, 4);
+});
 // Moves the last event of the interpreter in the timeline of make demo-trace to a time after the last binding
 const lastEventAfter = seconds => named(`last event ${seconds} s after binding`, text => {
   const bound = [...text.matchAll(/^ +([\d.]+) с {2}scoreDynamic: вызов из .*, привязан к интерпретатору$/gm)]
@@ -700,8 +713,9 @@ const shortLine = named('cache line of 32 bytes', text => {
   rows[1] = '32';
   return rows.join('\n');
 });
-const fiveTimesSlower = time => time * 5;
-const tenthSlower = time => time * 1.1;
+// Half the time of the pass over the list before the sort, so this pass is only twice as long as the changed one
+const halfOfAllocation = named('half the time in the order of allocation',
+  () => score('LocalityBench', 'sumIfLargeBranchy', { order: 'ALLOCATION', size: '10000000' }) / 2);
 const fiftyNanoseconds = () => 50;
 // A time of the step 16 that is 5 % below the time of the step 8 on the same 100 million longs
 const belowStepEight = () => score('StrideBench', 'stride8', { size: '100000000' }) * 0.95;
@@ -816,31 +830,38 @@ const otherNotedRatio = text => text.replace(
 const slightlySlower = time => time * 1.03;
 const slightlyFaster = time => time / 1.03;
 
+// The ratio of the read times of memory and of L1 that the case of its rounding gives: another one than the slide shows
+const memoryRatio = /(?<![\d,])60(?![\d,])/.test(shownOn('Сколько ждать одно чтение: кэш и память')) ? 50 : 60;
+
 // A time that a probe printed with a decimal point or with a decimal comma
 const decimal = time => Number(time.replace(',', '.'));
 
-// The record of the probe where a read of the 512 MB array takes twice as long
-const slowerMemory = text => text.replace(
-  /(512 MB +)([\d.,]+)( ms +)([\d.,]+)/,
-  (match, size, ms, unit, ns) => `${size}${(decimal(ms) * 2).toFixed(3)}${unit}${(decimal(ns) * 2).toFixed(2)}`);
+// The reads of a pass of the cache ladder over an array of the given size in bytes: a pass makes as many full cycles
+// over its 128-byte blocks as fit into 30 million reads
+const ladderReads = bytes => bytes / 128 * Math.floor(30e6 / (bytes / 128));
+
+// The record of the probe where a read of the 512 MB array takes twice as long: the time of a read follows from the
+// doubled time of the pass
+const slowerMemory = text => text.replace(/(512 MB +)([\d.,]+)( ms +)([\d.,]+)/, (match, size, ms, unit) => {
+  const passed = (decimal(ms) * 2).toFixed(3);
+  return `${size}${passed}${unit}${(passed * 1e6 / ladderReads(512 * 1024 ** 2)).toFixed(2)}`;
+});
 
 // Keeps the median read time of the four arrays that fit L1, because only the two extreme rows change.
 // The row with the shortest read gets a quarter of its pass time,
 // and the row with the longest read gets 2.45 ns per read, just below the limit of 2.5 ns of the generator.
 const widerCachedReads = named('the extreme times of a read in L1 move apart', text => {
   const rows = ['16 KB', '32 KB', '64 KB', '128 KB']
-    .map(size => text.match(new RegExp(`^ +${size} +([\\d.,]+) ms +([\\d.,]+) ns per read$`, 'm')))
-    .toSorted((a, b) => decimal(a[2]) - decimal(b[2]));
-  // Both columns of a row are computed for one number of reads:
-  // a pass makes as many full cycles over the 128-byte blocks of its array as fit into 30 million reads
-  const timed = ([row, ms], pass) => {
-    const blocks = Number(row.match(/(\d+) KB/)[1]) * 1024 / 128;
-    const reads = blocks * Math.floor(30e6 / blocks);
+    .map(size => text.match(new RegExp(`^ +${size} +([\\d.,]+) ms +[\\d.,]+ ns per read$`, 'm')))
+    .map(([row, ms]) => ({ row, ms, reads: ladderReads(Number(row.match(/(\d+) KB/)[1]) * 1024) }))
+    .toSorted((a, b) => decimal(a.ms) / a.reads - decimal(b.ms) / b.reads);
+  // Both columns of a row are computed for one number of reads
+  const timed = ({ row, ms, reads }, pass) => {
     const passed = pass(reads).toFixed(3);
     return row.replace(ms, () => passed).replace(/[\d.,]+( ns per read)$/, `${(passed * 1e6 / reads).toFixed(2)}$1`);
   };
-  return text.replace(rows[0][0], () => timed(rows[0], () => decimal(rows[0][1]) / 4))
-    .replace(rows.at(-1)[0], () => timed(rows.at(-1), reads => 2.45 * reads / 1e6));
+  return text.replace(rows[0].row, () => timed(rows[0], () => decimal(rows[0].ms) / 4))
+    .replace(rows.at(-1).row, () => timed(rows.at(-1), reads => 2.45 * reads / 1e6));
 });
 // Gives the 48 chains the pass time of the 32 chains plus 10 %.
 // All the chains together make 6 million reads per pass, and the time of a read follows from the pass time.
@@ -850,19 +871,70 @@ const slowerMostChains = named('48 chains: the pass time of 32 chains + 10 %', t
     (match, before, between) => `${before}${passed}${between}${(passed / 6).toFixed(2)}`);
 });
 
+// Gives the 4 chains the pass time of one chain divided by the speed-up, for the check of the given chart.
+// Both make 6 million reads per pass, and the time of a read follows from the pass time.
+const fasterFourChains = (speedup, chart) => named(`4 chains ${speedup} times as fast as one, chart ${chart}`, text => {
+  const passed = (decimal(text.match(/ {2}1 chains +([\d.,]+) ms/)[1]) / speedup).toFixed(3);
+  return text.replace(/( {2}4 chains +)[\d.,]+( ms +)[\d.,]+/,
+    (match, before, between) => `${before}${passed}${between}${(passed / 6).toFixed(2)}`);
+});
+
+// Puts an array of 6400 MB, 52 428 800 blocks, in the place of the one of 64 MB in the cache ladder. The probe goes
+// around such a chain once. The array gets the time per read of the one of 512 MB, the largest of the record, so the
+// slide about the cache shows the same ratio. The second argument changes the printed time per read.
+const longChain = (name, change) => named(`6400 MB: one turn of 52 428 800 reads, ${name}`, text => {
+  const ns = decimal(text.match(/\n {2}512 MB +([\d.,]+) ms/)[1]) * 1e6 / ladderReads(512 * 1024 ** 2);
+  return text.replace(/\n {2}64 MB .*/,
+    `\n  6400 MB  ${(ns * 52.4288).toFixed(3)} ms  ${change(ns).toFixed(2)} ns per read`);
+});
+
+// Changes the metric of a JMH result: the function sets its score or its error, in the unit of the record
+const noisy = (benchmark, params, change) => named(`${benchmark} ${Object.values(params).join(' ')} ${change.name}`,
+  text => {
+    const rows = JSON.parse(text);
+    const { primaryMetric } = rows.find(row => row.benchmark.endsWith(`.${benchmark}`)
+      && Object.entries(params).every(([name, value]) => row.params[name] === value));
+    change(primaryMetric);
+    return JSON.stringify(rows, null, 4);
+  });
+
 // Matches the two lines of a variant of BranchProbe up to and including one number of the second line.
 // The second argument is a pattern of the second line before that number, and the group ends where the number starts.
 const twoRuns = (variant, column) => new RegExp(
   `(${variant} +\\d+ iterations +\\d+ cycles +\\d+ branch misses\\n +${variant} +${column})\\d+`);
 
-// The record where the passes of the steps 1 and 8 over 4000 longs are 15 % faster, so the ratio of their vote stays
-const fasterInCache = text => {
+// Changes the rows of the two runs of a variant of BranchProbe
+const branchRows = (variant, name, change) => named(`${variant}: ${name}`, text => {
+  const rows = text.split('\n');
+  const [first, second] = rows.flatMap((row, at) => (row.trim().startsWith(`${variant} `) ? [at] : []));
+  [rows[first], rows[second]] = change(rows[first], rows[second]);
+  return rows.join('\n');
+});
+// The second run makes three times the passes of the first one and not twice, and the estimates per element stay:
+// each count grows by twice as much, and so does the number of iterations. The second run may count less than the first
+// one, as both are separate processes. Both counts grow alike when the new one would fall below zero.
+const threeTimesPasses = variant => branchRows(variant, 'the second run makes 3N passes', (first, second) => {
+  const [counts, others] = [first, second].map(row => row.match(/\d+/g).map(Number));
+  const grown = counts.map((count, i) => 2 * others[i] - count);
+  const lift = grown.map(count => Math.max(0, -count));
+  return [counts, grown].map((numbers, at) => {
+    const lifted = numbers.map((count, i) => count + lift[i]);
+    return [first, second][at].replace(/\d+/g, () => lifted.shift());
+  });
+});
+
+// The record where the step 1 takes 15 % more time per number on 100 million longs than on 4000. The step 8 over 4000
+// longs changes as much as the step 1, so the ratio of their vote stays.
+const fasterInCache = named('the steps 1 and 8 over 4000 longs are faster', text => {
   const rows = JSON.parse(text);
-  for (const row of rows.filter(each => /[.]stride(1|8)$/.test(each.benchmark) && each.params.size === '4000')) {
-    scale(row.primaryMetric, row.primaryMetric.score * 0.85);
+  const metric = (step, size) => rows.find(row => row.benchmark.endsWith(`.${step}`)
+    && row.params.size === size).primaryMetric;
+  const factor = metric('stride1', '100000000').score / 100000000 * 4000 / 1.15 / metric('stride1', '4000').score;
+  for (const step of ['stride1', 'stride8']) {
+    scale(metric(step, '4000'), metric(step, '4000').score * factor);
   }
   return JSON.stringify(rows, null, 4);
-};
+});
 
 // Reads the time per call from a record of results/jmh: the row of the benchmark with the given parameters
 const score = (file, benchmark, params) => JSON.parse(readFileSync(join(root, `results/jmh/${file}.json`), 'utf8'))
@@ -926,7 +998,7 @@ const cases = [
   { file: 'results/node/constant.txt', changes: [steady(after(/(литерал 0 в коде +)[\d.]+/, '99.00'))],
     expected: 'с нулём в коде проход быстрее, чем с параметром' },
   { file: 'results/live/toggle.txt', changes: [after(/(t= +3[.,]5 с +weight=0 +)[\d,.\u00a0\u202f]+/, '60,000.0'),
-    after(/(t= +9[.,]5 с +weight=0 +)[\d,.\u00a0\u202f]+/, '9.7')],
+    after(/(t= +(?:9[.,]5|1\d[.,]\d) с +weight=0 +)[\d,.\u00a0\u202f]+/g, '9.7')],
     expected: 'есть медленное окно после второго переключения на вес 0' },
   { file: 'results/extra/cache-probe.txt',
     changes: [rowTimes('64 KB, 1 sum, xor inside the sum', '64 KB, 8 sums')],
@@ -936,12 +1008,30 @@ const cases = [
     expected: 'медленнее цепочки со вторым чтением через 32 байта в 1,2 раза' },
   { file: 'results/extra/stride-probe.txt', changes: [slowerSecondHalf],
     expected: 'времена чтения a[i + 8] и чтения a[i] различаются меньше чем в 1,1 раза' },
-  { file: 'results/extra/BranchNoSuperWord.json', changes: [sortedAt(0.97)],
+  // Both times stay close to the ones of the main record, so only the gain from the sort breaks a claim. The longer of
+  // the two main times is the base, because the main record allows more time on the sorted data.
+  { file: 'results/extra/BranchNoSuperWord.json',
+    changes: [sortedAt(0.97, () => Math.max(...['false', 'true']
+      .map(sorted => score('BranchBench', 'sumIfLarge', { size: '1000000', sorted }))))],
     expected: 'без векторизации сортировка не ускоряет' },
   { file: branches, changes: null, expected: 'Нет результатов в results/extra/branch-misses.txt', args: ['08'],
     intact: 'slides/charts/08-branch-predictor.svg' },
   { file: branches, changes: [after(twoRuns('branch-random', '\\d+ iterations +\\d+ cycles +'), '1')],
     expected: 'от 0,40 до 0,55 на элемент' },
+  ...['branch-random', 'branch-sorted', 'cmov-random', 'cmov-sorted'].map(variant => ({ file: branches,
+    changes: [threeTimesPasses(variant)],
+    expected: `У варианта «${variant}» в записи branch-misses нужны два запуска: с N и с 2N проходов. Итераций в`
+      + ' записи: 2000000000, 6000000000' })),
+  { file: branches,
+    changes: [branchRows('branch-random', 'the runs change places', (first, second) => [second, first])],
+    expected: 'нужны два запуска: с N и с 2N проходов. Итераций в записи: 4000000000, 2000000000' },
+  // The right words stand on another slide
+  { file: slides, changes: [['показаний за 2N и N проходов', 'показаний за 3N и N проходов'],
+    lineOn('Процессор угадывает переход по истории', 'Разность показаний за 2N и N проходов')],
+    expected: 'на слайде «Цикл с переходом и цикл с cmov в тактах» есть слова «показаний за 2N и N проходов»' },
+  // The title of that slide stands right after the line that separates the slides
+  { file: slides, changes: [[/(\n---\n)\n(<!-- _class: cpu -->\n)\n(## Цикл с переходом и цикл с cmov в тактах\n)/,
+    '$1$3\n$2']], expected: null },
   { file: 'results/extra/howto-node-dictionary.txt', changes: [[/(delete +в режиме словаря )500/, '$10']],
     expected: 'в режиме словаря все 500 объектов после delete и только они', args: ['24'] },
   { file: 'results/extra/howto-node-dictionary.txt', changes: [[/(delete [^\n]*из них без b )500/, '$10']],
@@ -1190,12 +1280,11 @@ const cases = [
   { file: 'results/extra/howto-node-ic.txt', changes: [[/^Node v[\d.]+$/m, 'Node v0.0.1']],
     expected: 'состояния места чтения записаны той же версией Node.js', args: ['19'] },
   { file: 'results/jmh/LocalityBench.json',
-    changes: [retimed('sumIfLargeBranchy', { order: 'SORTED_THEN_YOUNG_GC', size: '10000000' }, fiveTimesSlower)],
+    changes: [retimed('sumIfLargeBranchy', { order: 'SORTED_THEN_YOUNG_GC', size: '10000000' }, halfOfAllocation)],
     expected: 'обход в порядке добавления более чем втрое дольше обхода после сортировки', args: ['11'] },
-  // After the sort the long[] takes 7 % longer, while the notes say that the sort did not slow it down
-  { file: 'results/jmh/LocalityBench.json',
-    changes: [retimed('primitiveSum', { order: 'SORTED', size: '10000000' }, sevenPercentSlower)],
-    expected: 'после сортировки обход long[] занимает меньше 105 % времени до сортировки', args: ['09'] },
+  // After the sort the long[] takes 4 % longer, while the notes say that the sort did not slow it down
+  { file: 'results/jmh/LocalityBench.json', changes: [sortedArraySlower],
+    expected: 'после сортировки обход long[] занимает меньше 102 % времени до сортировки', args: ['09'] },
   // One case changes the measured ratio for 10,000 objects. The other changes the ratio in the speaker notes.
   { file: 'results/jmh/LocalityBench.json', changes: [retimed('sum', { order: 'SORTED', size: '10000' }, slower)],
     expected: noted },
@@ -1321,7 +1410,7 @@ const cases = [
     expected: 'на 100 млн чисел шаг 2 быстрее шага 1 больше чем в 1,8 раза и меньше чем в 2,2 раза' },
   { file: 'results/jmh/StrideBench.json', changes: [secondStrideGain(2.21)],
     expected: 'на 100 млн чисел шаг 2 быстрее шага 1 больше чем в 1,8 раза и меньше чем в 2,2 раза' },
-  { file: 'results/jmh/StrideBench.json', changes: [retimed('stride4', { size: '100000000' }, tenthSlower)],
+  { file: 'results/jmh/StrideBench.json', changes: [retimed('stride4', { size: '100000000' }, nearStepEight)],
     expected: 'на 100 млн чисел времена шагов 4 и 8 различаются меньше чем на 5 %' },
   { file: 'results/jmh/StrideBench.json', changes: [retimed('stride16', { size: '100000000' }, belowStepEight)],
     // The record holds microseconds, and the message gives milliseconds
@@ -1761,6 +1850,45 @@ const cases = [
     expected: unconfirmedTimes, line: longerWith(weight, percent) })),
   { file: weights, changes: [controlTimeAtPercent(SHIFT_WEIGHTS[0], 0.4)],
     expected: lacks(weightSlide), line: lackingOnWeightSlide(0) },
+  // The control measured the weight 11 on another array, or a row of the weight 13 has a parameter that the lookup
+  // does not name
+  { file: weights, changes: [named('weight 11 on a million longs',
+    text => text.replace(/"size" : "10000000",(\s+"weight" : "11")/g, '"size" : "1000000",$1'))],
+    expected: '{"weight":11,"size":10000000}: найдено результатов: 0, нужен один' },
+  // A parameter of the record with the name of a property of every object
+  { file: weights, changes: [named('a parameter constructor of the weight 13', text => {
+    const rows = JSON.parse(text);
+    const at = rows.findIndex(row => row.params?.weight === '13');
+    rows[at] = { ...rows[at], params: { ...rows[at].params, constructor: 'plain' } };
+    return JSON.stringify(rows, null, 4);
+  })],
+    expected: 'поиск не задаёт параметры записи: constructor' },
+  { file: weights, changes: [named('a parameter of the weight 13 with two values', text => {
+    const rows = JSON.parse(text);
+    const at = rows.findIndex(row => row.params?.weight === '13');
+    rows.splice(at + 1, 0, { ...rows[at], params: { ...rows[at].params, fill: 'sorted' } });
+    rows[at] = { ...rows[at], params: { ...rows[at].params, fill: 'random' } };
+    return JSON.stringify(rows, null, 4);
+  })],
+    expected: 'поиск не задаёт параметры записи: fill' },
+  // The main record of StrideBench takes the flag that only StrideVectorized must have
+  { file: 'results/jmh/StrideBench.json', changes: [named('the flag of vectorization in the main record',
+    text => text.replace('"jvmArgs" : [',
+      '"jvmArgs" : [\n            "-XX:AutoVectorizationOverrideProfitability=2",'))],
+    expected: 'основной замер StrideBench идёт без AutoVectorizationOverrideProfitability' },
+  // The record of mapLookup gives the time of a batch of two calls, or it samples the calls instead of averaging them
+  ...[['measurementBatchSize', 2], ['mode', 'sample']].map(([key, value]) => ({ file: 'results/jmh/FlagsBench.json',
+    changes: [named(`mapLookup on a million with ${key} ${value}`, text => {
+      const rows = JSON.parse(text);
+      const at = rows.findIndex(row => row.benchmark.endsWith('.mapLookup') && row.params?.size === '1000000');
+      rows[at] = { ...rows[at], [key]: value };
+      return JSON.stringify(rows, null, 4);
+    })],
+    expected: 'FlagsBench.mapLookup {"size":1000000}: время одного вызова даёт режим avgt с пакетом из одного вызова',
+  })),
+  { file: weights, changes: [named('a third parameter of the weight 13',
+    text => text.replace(/("weight" : "13")/, '$1,\n            "fill" : "random"'))],
+    expected: 'поиск не задаёт параметры записи: fill' },
   // Both weights get an increase above 2% and an increase below 2%.
   // A 1.99% increase would reach the limit if the generator rounded to tenths before comparing.
   ...[...MADD_WEIGHTS.map(weight => [weight, 2.5]), [MADD_WEIGHTS[0], -2.5]].map(([weight, percent]) => ({
@@ -1892,6 +2020,92 @@ const cases = [
   ].map(([change, plain, large]) => ({
     file: gcLayout, changes: [change], expected: unconfirmed, line: passOrderWith(plain, large),
   })),
+  // The record of one run of G1 holds a list of another size than the one that chart 27 names
+  ...['after it 1', 'after it 0'].map(collections => ({
+    file: gcLayout,
+    changes: [[`objects 10000000, collections before the fill of the list 0, ${collections}`,
+      `objects 11000000, collections before the fill of the list 0, ${collections}`]],
+    expected: 'в обоих запусках пробы G1 список на 10 млн объектов', args: ['27'],
+  })),
+  // A time per read of the cache ladder disagrees with the time of its pass, or the time of a pass with its time per
+  // read: the probe divided the time by another number of reads
+  { file: 'results/extra/cache-probe.txt', changes: [after(/( {2}64 MB +[\d.,]+ ms +)[\d.,]+/, '55.00')],
+    expected: 'extra/cache-probe.txt, 64 MB: время чтения', args: ['29'] },
+  { file: 'results/extra/cache-probe.txt', changes: [after(/( {2}16 KB +)[\d.,]+/, '27.584')],
+    expected: 'extra/cache-probe.txt, 16 KB: время чтения', args: ['29'] },
+  // The check of all rows finds a row that disagrees with its total time: a dependent chain, a chase, a step of 8
+  // longs, a long and a short step of StrideProbe, a smaller array, a chase over 4 MB and a loop over the content
+  { file: 'results/extra/cache-probe.txt', changes: [after(/( {2}extra read at \+64 B every hop +)[\d.,]+/, '26.958')],
+    expected: 'extra/cache-probe.txt, extra read at +64 B every hop: время блока' },
+  { file: 'results/extra/stride-probe.txt', changes: [after(/( {2}step 120 B +[\d.,]+ ms +)[\d.,]+/, '1.06')],
+    expected: 'extra/stride-probe.txt, step 120 B: время чтения' },
+  { file: 'results/extra/cache-probe.txt',
+    changes: [after(/( {2}100M longs, 1 sum, every eighth long +[\d.,]+ ms +)[\d.,]+/, '0.473')], expected: probeRows },
+  { file: 'results/extra/stride-probe.txt', changes: [after(/( {2}192 B +[\d.,]+ ms +)[\d.,]+/, '2.16')],
+    expected: probeRows },
+  { file: 'results/extra/stride-probe.txt', changes: [after(/( {2}72 B +[\d.,]+ ms +)[\d.,]+/, '1.07')],
+    expected: probeRows },
+  { file: 'results/extra/stride-probe.txt', changes: [after(/(array of 8 MB\n {2}64 B +[\d.,]+ ms +)[\d.,]+/, '0.01')],
+    expected: probeRows },
+  { file: 'results/extra/cache-probe.txt', changes: [after(/( {2}then a read at \+32 B +[\d.,]+ ms +)[\d.,]+/, '2.03')],
+    expected: probeRows },
+  { file: 'results/extra/cache-probe.txt', changes: [after(/( {2}random, 64 B +[\d.,]+ ms +)[\d.,]+/, '0.95')],
+    expected: probeRows },
+  // The same check finds rows of the cache ladder, of the parallel chains and of the sums, in the record of the probe
+  // and in the run with the listings
+  { file: 'results/extra/cache-probe.txt', changes: [after(/( {2}64 MB +[\d.,]+ ms +)[\d.,]+/, '55.00')],
+    expected: probeRows },
+  { file: 'results/extra/cache-probe.txt', changes: [after(/( {2}4 chains +[\d.,]+ ms +)[\d.,]+/, '12.93')],
+    expected: probeRows },
+  { file: 'results/extra/cache-probe.txt', changes: [after(/( {2}64 KB, 1 sum +[\d.,]+ ms +)[\d.,]+/, '0.133')],
+    expected: probeRows },
+  { file: 'results/extra/cache-probe.txt', changes: [after(/( {2}100M longs, 2 sums +[\d.,]+ ms +)[\d.,]+/, '0.070')],
+    expected: probeRows },
+  { file: 'results/extra/asm-sums-log.txt',
+    changes: [after(/( {2}100M longs, 1 sum, every eighth long +[\d.,]+ ms +)[\d.,]+/, '0.473')], expected: probeRows },
+  // A row of StrideProbe without a step in its name
+  { file: 'results/extra/stride-probe.txt', changes: [[/^ {2}512 B( +)/m, '  512 bytes$1']],
+    expected: 'extra/stride-probe.txt, 512 bytes: число чтений или блоков строки неизвестно' },
+  // A row per read of CacheProbe that the rules do not name: another loop of the sums on the small array and on the
+  // large one, another read after the first one over 4 MB and a row of a new group
+  { file: 'results/extra/cache-probe.txt',
+    changes: [[/( {2}64 KB, 8 sums .*\n)/, '$1  64 KB, 1 sum, step 8      2.220 ms    0.265 ns per read\n']],
+    expected: 'extra/cache-probe.txt, 64 KB, 1 sum, step 8: число чтений или блоков строки неизвестно' },
+  { file: 'results/extra/asm-sums-log.txt',
+    changes: [[/( {2}100M longs, 8 sums .*\n)/, '$1  100M longs, 1 sum, step 8    11.818 ms    0.118 ns per read\n']],
+    expected: 'extra/asm-sums-log.txt, 100M longs, 1 sum, step 8: число чтений или блоков строки неизвестно' },
+  { file: 'results/extra/cache-probe.txt',
+    changes: [[/( {2}then a read at \+32 B .*\n)/, '$1  then two reads at +32 B    121.836 ms    4.07 ns per read\n']],
+    expected: 'extra/cache-probe.txt, then two reads at +32 B: число чтений или блоков строки неизвестно' },
+  { file: 'results/extra/cache-probe.txt',
+    changes: [[/\n$/, '\nnew group\n  one read                                  10.000 ms     1.00 ns per read\n']],
+    expected: 'extra/cache-probe.txt, one read: число чтений или блоков строки неизвестно' },
+  { file: 'results/extra/cache-probe.txt', changes: [longChain('the same time per read', ns => ns)], expected: null },
+  // A read from memory takes 55.02 times as long as one from L1 by the total times and 54.96 times by the times rounded
+  // to 0.01 ns: 60 and 50 to the nearest ten. When the slide shows 60 already, the times give 45.01 and 44.96.
+  { file: 'results/extra/cache-probe.txt',
+    changes: [['16 KB', '57.584', '1.92'], ['32 KB', '56.600', '1.89'], ['64 KB', '55.808', '1.86'],
+      ['128 KB', '58.248', '1.94'], ['512 MB', ...memoryRatio === 60 ? ['3074.005', '104.70'] : ['2514.695', '85.65']]]
+      .map(([size, ms, ns]) => [new RegExp(`\\n {2}${size} .*`), `\n  ${size}  ${ms} ms  ${ns} ns per read`]),
+    expected: `на слайде «Сколько ждать одно чтение: кэш и память» не хватает чисел: «${memoryRatio}»` },
+  { file: 'results/extra/cache-probe.txt', changes: [longChain('1 ns more per read', ns => ns + 1)],
+    expected: 'extra/cache-probe.txt, 6400 MB: время чтения' },
+  // An array without blocks: the chart does not draw it, and a group of it fails too
+  { file: 'results/extra/cache-probe.txt',
+    changes: [[/(\n {2}16 KB .*)/, '$1\n  0 KB  50.000 ms  2.00 ns per read']], args: ['29'],
+    expected: 'extra/cache-probe.txt, 0 KB: в строке нет ни одного чтения или блока',
+    intact: 'slides/charts/29-cache-ladder.svg' },
+  { file: 'results/extra/stride-probe.txt',
+    changes: [[/\n$/, '\narray of 0 MB\n  64 B  4.000 ms  1.90 ns per block\n']],
+    expected: 'extra/stride-probe.txt, 64 B: в строке нет ни одного чтения или блока' },
+  { file: 'results/extra/stride-probe.txt', changes: [['Array of 100 million longs', 'Array of 10 million longs']],
+    expected: 'проба шагов в записи идёт по массиву на 100 млн чисел' },
+  // A row without its last column and a row without its indent
+  { file: 'results/extra/cache-probe.txt', changes: [[/\n {2}64 MB .*/, '\n  64 MB  1000.000 ms']],
+    expected: 'extra/cache-probe.txt: строка «64 MB  1000.000 ms» не разобрана' },
+  { file: 'results/extra/stride-probe.txt',
+    changes: [[/(array of 256 MB\n[^]*?\n) {2}(256 B .*)/, '$1$2']],
+    expected: 'extra/stride-probe.txt: строка «256 B' },
   // The step 16 stands in the description of the pass and in the name of the section that the slide links to
   { file: slides, changes: [onSlide('Чего мы пока не знаем', /(шаг(?:ом)? )16(?!\d)/g, '$117', { times: 2 })],
     expected: 'на слайде «Чего мы пока не знаем» не хватает чисел' },
@@ -1958,6 +2172,11 @@ const cases = [
   { file: 'results/node/constant.txt', changes: [steady(after(/(литерал 0 в коде +)[\d.]+/, '1.23')),
     steady(after(/(значение из параметра +)[\d.]+/, '2.05'))],
     expected: 'с нулём в коде проход быстрее, чем с параметром, но занимает больше 60 % его времени', args: ['18'] },
+  // Chart 18 alone checks the conditions of its record: the feature is off, and the array holds a million elements
+  { file: 'results/node/constant.txt', changes: [[/^MASK=0,/, 'MASK=1,']],
+    expected: 'в замере фича выключена: MASK=0', args: ['18'] },
+  { file: 'results/node/constant.txt', changes: [['массив на 1000000 элементов', 'массив на 100000 элементов']],
+    expected: 'время прохода в записи снято на массиве из миллиона элементов', args: ['18'] },
   // In doubles 1.40 < 1.12 * 1.25 holds
   { file: 'results/node/branch.txt', changes: [steady(after(/(случайный, без if +)[\d.]+/, '1.12')),
     steady(after(/(отсортированный, без if +)[\d.]+/, '1.40'))],
@@ -2080,6 +2299,24 @@ const cases = [
   { file: 'results/extra/cache-probe.txt', changes: [widerCachedReads], expected: null },
   { file: 'results/extra/cache-probe.txt', changes: [slowerMostChains],
     expected: 'лучшие времена 32 и 48 цепочек различаются меньше чем на 2 %' },
+  // A JMH result with an error over 15 % is noise, but under a nanosecond an error up to 0.15 ns passes
+  { file: 'results/jmh/FlagsBench.json', changes: [noisy('mapLookup', { size: '1000000' },
+    named('error 15.2 %', metric => { metric.scoreError = metric.score * 0.152; }))],
+  expected: 'шумный замер, погрешность 15,2 %, а допустимы 15 % или 0,15 нс. Перемерьте: make measure-jmh'
+    + ' BENCHES=FlagsBench' },
+  ...[[0.14, null], [0.16, 'шумный замер, погрешность 32 %, а допустимы 15 % или 0,15 нс. Перемерьте']]
+    .map(([error, expected]) => ({ file: 'results/jmh/FlagsBench.json', changes: [noisy('plainField',
+      { size: '1000000' }, named(`0.5 ns, error ${error} ns`, metric => Object.assign(metric, { score: 0.5,
+        scoreError: error, scoreUnit: 'ns/op' })))],
+    expected })),
+  // Four chains read 4.205 or 3.6 times as fast as one. The time per read of the first differs from a quarter of one
+  // chain by less than 5 %, but the claim is about the speed. Each case runs one of the two charts that check it.
+  ...[[4.205, '17'], [3.6, '28']].map(([speedup, chart]) => ({ file: 'results/extra/cache-probe.txt',
+    changes: [fasterFourChains(speedup, chart)], args: [chart],
+    expected: 'четыре цепочки читают вчетверо быстрее одной, в пределах 5 %' })),
+  // At 3.805 times the speed is within 5 % of four times one chain, but the time per read is 5.1 % longer than a
+  // quarter of one chain
+  { file: 'results/extra/cache-probe.txt', changes: [fasterFourChains(3.805, '28')], args: ['28'], expected: null },
   { file: 'results/extra/cache-probe.txt', changes: [slowerMemory],
     expected: 'на слайде «Сколько ждать одно чтение: кэш и память» не хватает чисел' },
   { file: 'results/extra/gc-layout.txt', changes: [collectedPassOff],
@@ -2100,6 +2337,9 @@ const cases = [
     expected: 'на слайде «Четыре суммы в машинном коде» не хватает чисел' },
   { file: slides, changes: [otherNumber(/(\*\*четыре суммы: )(\d+)/)],
     expected: 'на слайде «Четыре суммы в машинном коде» не хватает чисел' },
+  // A record of JMH breaks off in the middle
+  { file: 'results/jmh/FlagsBench.json', changes: [[/\]\s*$/, '']],
+    expected: 'results/jmh/FlagsBench.json не разбирается как JSON' },
   // The generator must reject a 50 ns record when the chart says that the method still passes over the array
   { file: 'results/jmh/FlagsBench.json', changes: [retimed('numericField', { size: '1000000' }, fiftyNanoseconds)],
     expected: 'long-поле с весом 0: проход по массиву идёт' },
@@ -2382,7 +2622,7 @@ try {
     }
     for (const change of changes ?? []) {
       const next = typeof change === 'function' ? change(changed) : changed.replace(...change);
-      if (next === changed) stale = change;
+      if (next === changed && !change.holds?.(changed)) stale = change;
       changed = next;
     }
     if (stale) {
