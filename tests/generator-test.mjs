@@ -1459,6 +1459,10 @@ const cases = [
     changes: [[/(<!-- listing: \S+ -->\n```armasm\n)[\s\S]*?(\n```)/,
       '$1…                         ; THRESHOLD: x8\nдальше:$2']],
     expected: 'на слайде нет строк для сверки с файлом' },
+  // A mark of a listing without the space after <!-- keeps its block in the check, and the message shows this mark,
+  // the last one before an armasm block
+  { file: slides, changes: [[/([^]*)<!-- listing: (\S+ -->\n```armasm\n)/, '$1<!--listing: $2']],
+    expected: 'Пометка listing пишется как <!-- listing: путь -->', line: /В строке \d+ стоит «<!--listing: \S+ -->»/ },
   // The QR code and the address that the slides show
   { file: qr, changes: null, expected: 'Нет slides/qr.svg' },
   { file: qr, changes: [[/<desc>[^<]*<\/desc>/, '']], expected: 'В slides/qr.svg нет описания с адресом' },
@@ -1748,6 +1752,14 @@ const cases = [
   { file: slides, changes: [['"charts/05-live-toggle.svg"', '"charts/none.svg"']], expected: undrawn },
   { file: slides, changes: [['src="charts/09-list-sum-times.2.svg"', 'src="charts/09-list-sum-times.7.svg"']],
     expected: undrawn },
+  // An image may take its path from a definition of a reference, which the generator does not read
+  { file: slides, changes: [[/\n## Цикл с if до и после сортировки\n/, '$&\n[plot]: charts/20-node-branch.svg\n']],
+    expected: '«Цикл с if до и после сортировки» определена ссылка «[plot]: charts/20-node-branch.svg»' },
+  { file: slides, changes: [[/\n## Цикл с if до и после сортировки\n/, '$&\n   [plot]: charts/20-node-branch.svg\n']],
+    expected: '«Цикл с if до и после сортировки» определена ссылка «[plot]: charts/20-node-branch.svg»' },
+  // A selector of a style starts like a definition
+  { file: slides, changes: [[/\n## Цикл с if до и после сортировки\n/,
+    '\n<style scoped>\n[data-marpit-fragment]:last-child { margin: 0; }\n</style>\n$&']], expected: null },
   { file: slides, changes: [['src="charts/09-list-sum-times.2.svg"', 'src=\'charts/09-list-sum-times.7.svg\'']],
     expected: `${undrawn}: slides/charts/09-list-sum-times.7.svg` },
   { file: slides, changes: [['src="charts/09-list-sum-times.2.svg"', 'src = "charts/09-list-sum-times.7.svg"']],
@@ -1775,6 +1787,15 @@ const cases = [
     expected: `${undrawn}: slides/charts/09-list-sum-times.7.svg` },
   { file: slides, changes: [['src="qr.svg"', 'src="none.svg"']],
     expected: 'ссылается на несуществующий файл: slides/none.svg' },
+  // An empty path or the path of a directory shows no picture
+  { file: slides, changes: [['src="qr.svg"', 'src=""']], expected: 'ссылается на картинку без пути' },
+  { file: slides, changes: [['src="qr.svg"', 'src="charts"']],
+    expected: 'ссылается на каталог slides/charts, а не на файл' },
+  // The page of make slides-fit takes a path from the root from the root of the file system
+  { file: slides, changes: [['src="qr.svg"', 'src="/qr.svg"']], expected: 'ссылается на путь от корня /qr.svg' },
+  // A Markdown image with an empty path and a tag without src show no picture too
+  { file: slides, changes: [['![](charts/14-stride-100m.svg)', '![]()']], expected: 'ссылается на картинку без пути' },
+  { file: slides, changes: [['src="qr.svg"', 'data-src="qr.svg"']], expected: 'ссылается на картинку без пути' },
   // A path from the directory of the slides names a chart all the same
   { file: slides, changes: [['"charts/05-live-toggle.svg"', '"./charts/none.svg"']],
     expected: `${undrawn}: slides/charts/none.svg` },

@@ -4,7 +4,7 @@
 // The captions of the charts depend on the numbers.
 // When a measurement stops confirming what a chart says, the generator fails: the chart has to be rewritten,
 // not just redrawn.
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { posix } from 'node:path';
 
 const RESULTS = 'results';
@@ -3991,9 +3991,14 @@ function listingClaims() {
 
   const blocks = [...fenced, ...[...slides.matchAll(tagged)].map(([all, path, language, body]) =>
     [all, path, language, plain(path, body)])];
-  const marks = slides.split('<!-- listing: ').length - 1;
+  // A mark with other spaces counts too: it fails the check, so its block does not drop out of it silently
+  const lone = [...slides.matchAll(/<!--\s*listing\b[^\n]*/g)]
+    .find(mark => !blocks.some(([all]) => slides.startsWith(all, mark.index)));
+  if (lone) {
+    throw new Error('Пометка listing пишется как <!-- listing: путь -->, и сразу за ней без пустой строки идёт блок'
+      + ` кода. В строке ${slides.slice(0, lone.index).split('\n').length} стоит «${lone[0]}»`);
+  }
   if (blocks.length === 0) throw new Error('На слайдах нет листингов с пометкой listing');
-  if (blocks.length !== marks) throw new Error('После пометки listing должен идти блок кода без пустой строки');
   for (const [, path, language, body] of blocks) {
     const assembly = language === 'armasm';
     const shown = body.split('\n')
@@ -5307,12 +5312,14 @@ function slideIndex() {
   // A Markdown image or an img tag. The text of the image may hold escaped brackets and pairs of brackets nested up to
   // three deep. The names of the tag and of the attribute may be in any case. The attributes of the tag may stand on
   // several lines, = may have spaces around it, and the value may stand in either quotes or in none.
-  // A value in quotes may hold >, as in markdown-it, which passes such a tag to the slide.
+  // A value in quotes may hold >, as in markdown-it, which passes such a tag to the slide. An image with an empty path
+  // and a tag without src show no picture, so they get the empty path.
   const label = [1, 2, 3].reduce(inner => String.raw`(?:\\.|[^[\]\\]|\[${inner}\])*`, String.raw`(?:\\.|[^[\]\\])*`);
   const value = String.raw`(?:"[^"]*"|'[^']*'|[^\s"'=<>\`]+)`;
   const attribute = String.raw`\s+(?!src\s*=)[a-z_:][\w:.-]*(?:\s*=\s*${value})?`;
-  const picture = new RegExp(String.raw`!\[${label}\]\(([^)]+)\)`
-    + String.raw`|<img(?:${attribute})*\s+src\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>\`]+))`, 'gi');
+  const picture = new RegExp(String.raw`!\[${label}\]\(([^)]*)\)`
+    + String.raw`|<img(?:${attribute})*\s+src\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>\`]+))`
+    + String.raw`|<img(?:${attribute})*\s*\/?()>`, 'gi');
   slideRanges().forEach(([start, end], i) => {
     let title = '';
     let open = null;
@@ -5327,6 +5334,14 @@ function slideIndex() {
       kept.push({ row, title });
     }
     const joined = kept.map(each => each.row).join('\n');
+    // markdown-it takes the path of an image like ![text][label] from a definition [label]: path. The generator finds
+    // no such image, so it refuses the definition. A selector of a style such as [data-x]:last-child is none.
+    const unstyled = joined.replace(/<style[\s\S]*?<\/style>/gi, style => style.replace(/[^\n]/g, '')).split('\n');
+    const defined = kept[unstyled.findIndex(row => /^ {0,3}\[(?:\\.|[^\\\]])+\]:/.test(row))];
+    if (defined) {
+      throw new Error(`На слайде ${i + 1} «${defined.title}» определена ссылка «${defined.row.trim()}»: генератор`
+        + ' не находит картинки по таким ссылкам. Укажите путь картинки в круглых скобках');
+    }
     for (const found of joined.matchAll(picture)) {
       const path = found.slice(1).find(each => each !== undefined);
       const line = joined.slice(0, found.index).split('\n').length - 1;
@@ -5401,15 +5416,28 @@ for (const [name, build] of Object.entries(charts)) {
 if (!wanted.length) {
   try {
     for (const [path, places] of slideIndex()) {
+      // The page of make slides-fit takes a path from the root, such as /qr.svg, from the root of the file system and
+      // not from the directory of the slides, so such a path may show another file or none
+      if (posix.isAbsolute(path)) {
+        for (const where of places) {
+          failed++;
+          console.error(`ОШИБКА   слайд ${where.number} «${where.title}» ссылается на путь от корня ${path}: страница`
+            + ' make slides-fit ищет его от корня файловой системы. Укажите путь от каталога slides');
+        }
+        continue;
+      }
       // A path like ./charts/name.svg names the same file as charts/name.svg. On a volume that ignores the case of
       // names Charts/name.svg names it too, so such a path counts as a chart and must match a drawn one exactly.
       const file = posix.join('slides', path);
       const chart = file.toLowerCase().startsWith(`${OUT.toLowerCase()}/`);
-      if (chart ? drawn.has(file) : existsSync(file)) continue;
-      const missing = chart ? 'график, который этот запуск не построил' : 'несуществующий файл';
+      // The path must name a file: an empty path or the path of a directory shows no picture
+      const found = chart ? null : statSync(file, { throwIfNoEntry: false });
+      if (chart ? drawn.has(file) : found?.isFile()) continue;
+      const missing = chart ? `график, который этот запуск не построил: ${file}` : path === '' ? 'картинку без пути'
+        : found ? `каталог ${file}, а не на файл` : `несуществующий файл: ${file}`;
       for (const where of places) {
         failed++;
-        console.error(`ОШИБКА   слайд ${where.number} «${where.title}» ссылается на ${missing}: ${file}`);
+        console.error(`ОШИБКА   слайд ${where.number} «${where.title}» ссылается на ${missing}`);
       }
     }
     const visible = visibleLines();
