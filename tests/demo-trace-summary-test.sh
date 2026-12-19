@@ -9,6 +9,24 @@
 # The task of compilation 251 has no dependency on the target of a call site, the task of 252 has one such line twice,
 # and the task of 280 has two different targets and a dependency of another type, so a count that takes the lines
 # of another task, counts repeated lines or counts other types differs from the expected one.
+# The log of the entry barrier has a line of the OSR version of scoreDynamic before the window and a line of an OSR
+# version of main inside the window. A count of the window that takes the first line or a count that takes the second
+# one differs from the expected count. The window takes the barrier lines from a millisecond before its first event
+# to a millisecond after its last one: at each end the log has a line within that millisecond and a line less than a
+# millisecond outside it.
+# The tiered log has events of the interpreter in scoreDynamic 1.4 ms and 2.5 ms before the binding: only the first one
+# belongs to the window. The timeline takes the notifications of main from the C1 code from a second before the
+# binding to two seconds after it: at each end the log has a notification within 15 ms inside and one within 10 ms
+# outside. The notification inside the start stands before the binding, so the count of the notifications after the
+# binding skips it.
+# Each case with a changed log changes one log of the fixtures. The first one takes from the tiered log the
+# notification of main at 11.180 s, so two notifications stay in the two seconds after the binding and the summary
+# counts the five events between them. Two events of the window stand before them and one after them, so a count over
+# another span differs.
+# The second case takes the notifications at 10.157 s and 11.180 s, so one notification stays and the summary says that
+# it did not count the events. Each of the others breaks the compilation log in one way: it takes away the task of a
+# compilation or the end of the last task, or it puts a copy of a task without its end before the task. The script must
+# stop and name the compilation.
 set -u -o pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 # The script writes a file next to the logs, so it gets a copy of them
@@ -27,6 +45,45 @@ if ! diff "$root/tests/fixtures/demo-trace/expected-summary.txt" <(printf '%s\n'
     exit 1
 fi
 echo "OK    the summary of the small logs matches expected-summary.txt"
+
+# Copies the logs into a directory of their own and passes one of them through a command
+changed() {
+  local dir="$logs/$1" log=$2
+  shift 2
+  mkdir "$dir" && cp "$root"/tests/fixtures/demo-trace/*.log "$dir/" \
+    && "$@" < "$root/tests/fixtures/demo-trace/$log" > "$dir/$log"
+}
+changed two-notices tiered.log \
+  grep -vE '^11\.180000: \[loop level=3 \[meetup\.jit\.ToggleLiveDemo\.main\(' || exit 1
+summary=$("$root/tools/demo-trace-summary.sh" "$logs/two-notices") \
+  || { echo "FAIL  the summary script fails with two notifications of main after the binding"; exit 1; }
+grep -qxF 'событий интерпретатора между первыми двумя уведомлениями main после привязки: 5' <<< "$summary" \
+  || { echo "FAIL  the summary with two notifications of main after the binding: $summary"; exit 1; }
+echo "OK    the summary counts the events between the only two notifications"
+changed one-notice tiered.log \
+  grep -vE '^(10\.157000|11\.180000): \[loop level=3 \[meetup\.jit\.ToggleLiveDemo\.main\(' || exit 1
+summary=$("$root/tools/demo-trace-summary.sh" "$logs/one-notice") \
+  || { echo "FAIL  the summary script fails with one notification of main after the binding"; exit 1; }
+fewer='за две секунды после привязки в журнале меньше двух уведомлений main из кода C1:'
+grep -qxF "$fewer события между ними не посчитаны" <<< "$summary" \
+  || { echo "FAIL  the summary with one notification of main after the binding: $summary"; exit 1; }
+echo "OK    the summary does not count the events between the notifications when the second one is missing"
+for broken in "missing 251 0 0" "unfinished 310 1 0" "repeated 308 2 1"; do
+  read -r name id opened closed <<< "$broken"
+  case $name in
+    missing) changed "$name" compilation.log sed "/<task compile_id='$id'/,/<\/task>/d" ;;
+    unfinished) changed "$name" compilation.log sed "/<task compile_id='$id'/,/<\/task>/{/<\/task>/d;}" ;;
+    *) changed "$name" compilation.log sed "/<task compile_id='$id'/{N;p;}" ;;
+  esac || exit 1
+  if "$root/tools/demo-trace-summary.sh" "$logs/$name" > /dev/null 2> "$logs/$name.err"; then
+      echo "FAIL  the summary script passes when the task of the compilation $id is $name"
+      exit 1
+  fi
+  grep -qxF "В compilation.log элементов task с compile_id $id: открыто $opened, закрыто $closed. Нужен ровно один\
+ полностью записанный элемент task" "$logs/$name.err" \
+    || { echo "FAIL  the summary when the task of the compilation $id is $name: $(cat "$logs/$name.err")"; exit 1; }
+done
+echo "OK    the summary script stops when a compilation task is missing, has no end or follows its unfinished copy"
 
 # make demo-trace runs the stub of the JVM from the fixtures with the reports of the demo in REPORTS
 touch "$logs/benchmarks.jar"
