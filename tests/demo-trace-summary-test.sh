@@ -39,7 +39,11 @@ trace() {
 window='t=  9.5 с  weight=0        83,429.5 нс/вызов
 t= 10.0 с  weight=0           131.7 нс/вызов'
 switch='>>> feature.weight -> 0'
-trace "t=  9.0 с  weight=3        56,659.6 нс/вызов
+# The demo starts with the weight 3 and switches it at 3 s and 6 s before the switch at 9 s
+earlier="$switch
+>>> feature.weight -> 3"
+trace "$earlier
+t=  9.0 с  weight=3        56,659.6 нс/вызов
 $switch
 $window" || { echo "FAIL  make demo-trace with a report on time: $(cat "$logs/make.log")"; exit 1; }
 if ! head -2 "$logs/trace/summary.txt" | diff - <(printf '%s\n' "$window"); then
@@ -50,7 +54,8 @@ fi
 # In the second case the report of 8.5 s comes so late that it shows 9.0 s, and the report before the switch is late.
 for late in "t=  9.2 с  weight=3        56,659.6 нс/вызов" "t=  9.0 с  weight=3        56,524.8 нс/вызов
 t=  9.2 с  weight=3        56,659.6 нс/вызов"; do
-  if trace "$late
+  if trace "$earlier
+$late
 $switch
 $window"; then
       echo "FAIL  make demo-trace passes with a late report before the switch: $late"
@@ -66,7 +71,8 @@ for mark in 9,5 10,0; do
     9,5) late=${window/t=  9.5 с/t=  9.6 с} ;;
     *) late=${window/t= 10.0 с/t= 10.1 с} ;;
   esac
-  if trace "t=  9.0 с  weight=3        56,659.6 нс/вызов
+  if trace "$earlier
+t=  9.0 с  weight=3        56,659.6 нс/вызов
 $switch
 $late"; then
       echo "FAIL  make demo-trace passes without the report of $mark s"
@@ -76,6 +82,16 @@ $late"; then
     || { echo "FAIL  make demo-trace without the report of $mark s: $(cat "$logs/make.log")"; exit 1; }
 done
 echo "OK    make demo-trace names a missing report of the window"
+# After a pause the demo makes one switch for all the missed ones: here the first switch came only at 9 s
+if trace "t=  9.0 с  weight=3        56,659.6 нс/вызов
+$switch
+$window"; then
+    echo "FAIL  make demo-trace passes with one switch of the weight"
+    exit 1
+fi
+grep -qF 'demo.txt: 0, а нужны 0, 3 и 0. Если демо приостанавливалось, повторите make demo-trace' "$logs/make.log" \
+  || { echo "FAIL  make demo-trace with one switch of the weight: $(cat "$logs/make.log")"; exit 1; }
+echo "OK    make demo-trace stops when the weight does not switch to 0, 3 and 0"
 # A failed run of the demo shows the end of its log and names the files
 if DEMO_FAILS=1 trace ''; then
     echo "FAIL  make demo-trace passes with a failing JVM"

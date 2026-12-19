@@ -388,6 +388,12 @@ demo-trace: $(JAR) ## Компилятор: демо с журналами HotSp
 	@for log in inlinecache tiered; do \
 		test -s $(TRACE)/$$log.log || { echo "Журнала $(TRACE)/$$log.log нет или он пуст" >&2; exit 1; }; \
 	done
+# The demo starts with the weight 3 and switches it at 3, 6 and 9 s: to 0, to 3 and to 0. After a pause it makes one
+# switch for all the missed ones, so another list of switches means that a switch came late.
+	@switches=$$(sed -n 's/^>>> feature.weight -> //p' $(TRACE)/demo.txt | paste -s -d ' ' -); \
+	test "$$switches" = '0 3 0' \
+		|| { echo "Переключения веса в $(TRACE)/demo.txt: $${switches:-нет}, а нужны 0, 3 и 0." \
+		"Если демо приостанавливалось, повторите make demo-trace" >&2; exit 1; }
 # The window that ends at 9.5 s starts at the report right before the switch to the weight 0, and that report
 # must be the one of 9.0 s. A late report would leave a shorter window.
 	@grep -B1 -F '>>> feature.weight -> 0' $(TRACE)/demo.txt | grep -qE 't= +9[.,]0 ' \
