@@ -45,6 +45,16 @@ class CacheProbeTest {
     }
 
     @Test
+    void controlPeriodIsPowerOfTwo() {
+        // The control pass must make no extra reads. The mask k & (period - 1) picks the multiples of the period only
+        // when the period is a power of two.
+        assertEquals(
+                1,
+                Integer.bitCount(CacheProbe.NEVER),
+                "control period " + CacheProbe.NEVER);
+    }
+
+    @Test
     void extraReadsTakeNeighboursOfWholePeriodsOfMainReads() {
         SplittableRandom random = new SplittableRandom(7);
         // The lengths cross the end of several main reads, so the last main read falls before and after a whole period
