@@ -2665,7 +2665,8 @@ charts['22-node-stride'] = () => {
         label: `шаг ${step}`,
         value: ms[i],
         mark: ms[0] / step,
-        color: step === 32 ? C.red : C.bar,
+        // Blue as on the chart of the strides of Java: the red mark of the forecast stays seen on the bar
+        color: step === 32 ? C.blue : C.bar,
       })),
     }),
   );
