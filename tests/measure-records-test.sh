@@ -122,6 +122,11 @@ checksums results results/node stride.txt > node.sum || fail "Could not compute 
 make_fake measure-node NODE_SCRIPTS=stride && fail "measure-node passes with a failing script"
 unchanged node.sum 'measure-node to keep the records outside NODE_SCRIPTS' results results/node stride.txt
 holds results/node/stride.txt old
+# A partial measurement that passes writes the record of its script and no other record
+printf "console.log('new stride');\n" > node/stride.js
+make_fake measure-node NODE_SCRIPTS=stride || fail "measure-node with a passing script: $(cat make.log)"
+unchanged node.sum 'a passing measure-node to keep the records outside NODE_SCRIPTS' results results/node stride.txt
+holds results/node/stride.txt 'new stride'
 MASK=7 make_fake node-constant || fail "node-constant: $(cat make.log)"
 grep -q '^new constant, MASK 0$' make.log || fail "node-constant passes another mask: $(cat make.log)"
 # A partial measurement refuses a version of Node other than the recorded one and keeps the record.
@@ -163,6 +168,14 @@ holds results/jmh/BranchBench.json "$(result $benchmarks BranchBench -rf json -r
 holds results/jmh/StrideBench.json old
 unchanged jmh.sum 'measure-jmh to keep the records outside BENCHES' results results/jmh BranchBench.json \
   StrideBench.json
+# A partial measurement that passes writes the record of its benchmark and no other record
+echo old > results/jmh/BranchBench.json
+checksums results results/jmh StrideBench.json > jmh.sum || fail "Could not compute checksums before make measure-jmh"
+# The failed run above left its own output here. The record must come from the new run.
+echo stale > build/records/StrideBench.json
+make_fake measure-jmh BENCHES=StrideBench || fail "measure-jmh with a passing benchmark: $(cat make.log)"
+unchanged jmh.sum 'a passing measure-jmh to keep the records outside BENCHES' results results/jmh StrideBench.json
+holds results/jmh/StrideBench.json "$(result $benchmarks StrideBench -rf json -rff build/records/StrideBench.json)"
 
 echo old > results/live/toggle.txt
 echo old > results/live/jit.txt
@@ -411,17 +424,28 @@ for image in build/toggles-native build/toggles-native-baked; do
   printf '#!/bin/sh\necho old image\n' > "$image"
   chmod +x "$image"
 done
-# Creates an executable file at the path that follows -o. When run, the file prints a line with its own name.
+# Creates an executable file at the path that follows -o. When run, the file prints a line with its own name,
+# the arguments of its build and the arguments of its run. printf %q escapes spaces in the arguments of the build, so
+# two arguments that the Makefile passes as one show a backslash.
 cat > fake-native-image <<'IMAGE'
-#!/bin/sh
+#!/bin/bash
+printf -v built '%q ' "$@"
+built=${built% }
 while [ $# -gt 0 ]; do
   [ "$1" = -o ] && image=$2
   shift
 done
-printf '#!/bin/sh\necho "new image of %s"\n' "$(basename "$image")" > "$image"
+printf '#!/bin/sh\necho "new image of %s, built with %s, run with $*"\n' "$(basename "$image")" "$built" > "$image"
 chmod +x "$image"
 IMAGE
 chmod +x fake-native-image
+# The weight 0 comes at the run of the first image and at the build of the second one, which runs with the weight 3
+classes='-cp build/classes/java/main'
+native="new image of toggles-native, built with $classes -o build/toggles-native meetup.jit.ToggleSteadyMain, \
+run with -Dfeature.weight=0"
+baked="new image of toggles-native-baked, built with -Dfeature.weight=0 \
+--initialize-at-build-time=meetup.jit.StaticFlags $classes -o build/toggles-native-baked meetup.jit.ToggleSteadyMain, \
+run with -Dfeature.weight=3"
 cat > tools/xctrace-counts.sh <<'COUNTS'
 #!/bin/bash
 # The stub escapes spaces with printf %q to show where each argument ends in the log
@@ -563,14 +587,20 @@ OVERLAP_FAILS=1 BRANCHES_PASS=1 PATH="$here/sysctl-stub:$PATH" make_fake -o chec
   measure-extra NATIVE_IMAGE="$here/fake-native-image" && fail "measure-extra succeeded with OVERLAP_FAILS set"
 grep -q 'fake-java fails' make.log || fail "make.log has no failure of fake-java: $(cat make.log)"
 holds results/extra/overlap-probe.txt old
+# One failing JVM of probe-gc stops measure-extra before its recipe, and the earlier record of the layout stays
+echo old > results/extra/gc-layout.txt
+FAILING=-XX:SurvivorRatio=2 BRANCHES_PASS=1 PATH="$here/sysctl-stub:$PATH" make_fake -o check-tools -o demo-trace \
+  measure-extra NATIVE_IMAGE="$here/fake-native-image" && fail "measure-extra succeeded with a failing run of probe-gc"
+grep -q 'fake-java fails' make.log || fail "make.log has no failure of fake-java: $(cat make.log)"
+holds results/extra/gc-layout.txt old 'a failed run of probe-gc'
 PATH="$here/sysctl-stub:$PATH" make_fake -o check-tools -o demo-trace -o probe-gc measure-extra \
   NATIVE_IMAGE="$here/fake-native-image" && fail "measure-extra passes with failing counters"
 overlap="new output of -XX:CompileCommand=quiet -XX:CompileCommand=dontinline,meetup.cpu.OverlapProbe::sum* \
 $jar meetup.cpu.OverlapProbe"
 holds results/extra/overlap-probe.txt "$overlap"
 holds results/extra/steady.txt "new output of -Dfeature.weight=0 $jar meetup.jit.ToggleSteadyMain"
-holds results/extra/native.txt 'new image of toggles-native'
-holds results/extra/native-baked.txt 'new image of toggles-native-baked'
+holds results/extra/native.txt "$native"
+holds results/extra/native-baked.txt "$baked"
 holds results/extra/l1d-misses.txt "$(stub_lines l1d)"
 holds results/extra/branch-misses.txt old
 # Every record of the passing run must be new
@@ -614,8 +644,8 @@ new output of -XX:+UseG1GC -Xms3g -Xmx3g -Xmn2g $layout
 new output of -XX:+UseSerialGC -Xms3g -Xmx3g -Xmn2g -XX:SurvivorRatio=2 -XX:+AlwaysPreTouch $layout
 new output of -XX:+UseSerialGC -Xms3g -Xmx3g -Xmn256m $layout" 'measure-extra'
 holds results/extra/steady.txt "new output of -Dfeature.weight=0 $jar meetup.jit.ToggleSteadyMain" 'measure-extra'
-holds results/extra/native.txt 'new image of toggles-native' 'measure-extra'
-holds results/extra/native-baked.txt 'new image of toggles-native-baked' 'measure-extra'
+holds results/extra/native.txt "$native" 'measure-extra'
+holds results/extra/native-baked.txt "$baked" 'measure-extra'
 holds results/extra/l1d-misses.txt "$(stub_lines l1d)" 'measure-extra'
 holds results/extra/branch-misses.txt "$(stub_lines branches)"
 holds results/extra/StrideVectorized.json "$vectorized" 'measure-extra'
